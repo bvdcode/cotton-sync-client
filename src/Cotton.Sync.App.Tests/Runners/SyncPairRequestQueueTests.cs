@@ -7,9 +7,12 @@ namespace Cotton.Sync.App.Tests.Runners
 {
     public class SyncPairRequestQueueTests
     {
-        [TestCase(false)]
-        [TestCase(true)]
-        public void SupersedeRemoteCheck_KeepsCancelledRequestAndLocalEvidence(bool cancellationAssignedFirst)
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public void SupersedeRemoteCheck_KeepsCancelledRequestAndLocalEvidence(
+            bool cancellationAssignedFirst, bool fullAlreadyQueued)
         {
             SyncPairRequestQueue queue = new(isBlocked: false);
             SyncRunRequest remote = SyncRunRequest.ForFull(SyncRunCause.RealtimeRemoteChange);
@@ -22,6 +25,10 @@ namespace Cotton.Sync.App.Tests.Runners
             if (cancellationAssignedFirst)
             {
                 queue.SetActiveCancellation(cancellation);
+            }
+            if (fullAlreadyQueued)
+            {
+                Assert.That(queue.TryStart(remote), Is.False);
             }
             Assert.That(queue.TryStart(local), Is.False);
             if (!cancellationAssignedFirst)
