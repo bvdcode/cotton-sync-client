@@ -144,7 +144,8 @@ namespace Cotton.Sync
             IReadOnlyDictionary<Guid, RemoteDirectorySnapshot> remoteDirectoriesById,
             CancellationToken cancellationToken)
         {
-            if (directoryPopulationObserver is null)
+            if (syncPair.MaterializationMode != SyncPairMaterializationMode.WindowsVirtualFiles
+                || directoryPopulationObserver is null)
             {
                 return;
             }
