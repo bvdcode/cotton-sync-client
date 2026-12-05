@@ -77,7 +77,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                     string localPath = Path.Combine(root, filePath);
                     if (hydratedFile.Value)
                     {
-                        Assert.That(await File.ReadAllBytesAsync(localPath), Is.EqualTo(content));
+                        Assert.That((await ReadExternallyAsync(localPath)).Trim().ToLowerInvariant(), Is.EqualTo(contentHash));
                         nativeApi.SetPinState(localPath, WindowsCloudFilesPinState.Pinned);
                     }
                     await stateStore.UpsertAsync(new SyncStateEntry
@@ -132,7 +132,8 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                             Path.Combine(root, filePath))).NodeFileId, Is.EqualTo(file.Id));
                         if (hydratedFile.Value)
                         {
-                            Assert.That(await File.ReadAllBytesAsync(Path.Combine(root, filePath)), Is.EqualTo(content));
+                            Assert.That((await ReadExternallyAsync(Path.Combine(root, filePath))).Trim().ToLowerInvariant(),
+                                Is.EqualTo(contentHash));
                         }
                     }
                     await engine.RunOnceAsync(syncPair);
