@@ -9,7 +9,7 @@ using static Cotton.Sync.SyncPathOperations;
 
 namespace Cotton.Sync
 {
-    internal class ObservedEmptyDirectoryRenameCoordinator(
+    internal class ObservedDirectoryRenameCoordinator(
         IRemoteDirectorySynchronizer? remoteDirectories,
         ISyncStateStore stateStore)
     {
@@ -34,9 +34,6 @@ namespace Cotton.Sync
                     || source.RemoteNodeId != remote.Node.Id
                     || !string.Equals(GetParentPath(source.RelativePath), GetParentPath(target.RelativePath),
                         StringComparison.OrdinalIgnoreCase)
-                    || HasDescendants(context.RemoteDirectoriesByPath.Keys, sourceKey)
-                    || HasDescendants(context.RemoteFilesByPath.Keys, sourceKey)
-                    || await HasStoredDescendantsAsync(context, source.RelativePath).ConfigureAwait(false)
                     || await HasStoredEntriesAsync(context, target.RelativePath).ConfigureAwait(false))
                 {
                     continue;
@@ -49,37 +46,63 @@ namespace Cotton.Sync
                     throw new InvalidDataException("Remote folder rename changed its identity or parent.");
                 }
 
-                SyncStateEntry movedState = SyncBaselineFactory.BuildDirectoryBaseline(
-                    context.SyncPair, target.RelativePath, renamed);
-                await stateStore.UpsertAsync(movedState, context.CancellationToken).ConfigureAwait(false);
-                await stateStore.DeleteAsync(context.SyncPair.SyncPairId, source.RelativePath,
-                    context.CancellationToken).ConfigureAwait(false);
-                context.DirectoryStateByPath.Remove(sourceKey);
-                context.DirectoryStateByPath[targetKey] = movedState;
-                context.RemoteDirectoriesByPath.Remove(sourceKey);
-                context.RemoteDirectoriesByPath[targetKey] = new RemoteDirectorySnapshot
-                {
-                    RelativePath = target.RelativePath,
-                    Node = renamed,
-                };
+                string sourcePath = source.RelativePath;
+                string targetPath = target.RelativePath;
+                await MoveStoredSubtreeAsync(context, sourcePath, targetPath).ConfigureAwait(false);
+                MoveRemoteSubtree(context.RemoteDirectoriesByPath, sourceKey, sourcePath, targetPath,
+                    (entry, path) => new RemoteDirectorySnapshot
+                    {
+                        RelativePath = path,
+                        Node = entry.Node.Id == renamed.Id ? renamed : entry.Node,
+                    }, entry => entry.RelativePath);
+                MoveRemoteSubtree(context.RemoteFilesByPath, sourceKey, sourcePath, targetPath,
+                    (entry, path) => new RemoteFileSnapshot { RelativePath = path, File = entry.File },
+                    entry => entry.RelativePath);
                 SyncActivityReporter.Record(context.Result, context.Options, SyncActivityKind.Converged,
                     target.RelativePath, "Renamed remote folder while preserving its identity.");
             }
         }
 
-        private async Task<bool> HasStoredDescendantsAsync(SyncRunContext context, string path)
+        private async Task MoveStoredSubtreeAsync(SyncRunContext context, string sourcePath, string targetPath)
         {
+            List<SyncStateEntry> moved = [];
             await foreach (SyncStateEntry entry in stateStore.LoadEntriesByPathPrefixAsync(
-                               context.SyncPair.SyncPairId, path, context.CancellationToken).ConfigureAwait(false))
+                               context.SyncPair.SyncPairId, sourcePath, context.CancellationToken).ConfigureAwait(false))
             {
-                if (!string.Equals(SyncPath.ToKey(entry.RelativePath), SyncPath.ToKey(path),
-                        StringComparison.OrdinalIgnoreCase))
+                string sourceKey = SyncPath.ToKey(entry.RelativePath);
+                entry.RelativePath = ReplacePathPrefix(entry.RelativePath, sourcePath, targetPath);
+                string targetKey = SyncPath.ToKey(entry.RelativePath);
+                switch (entry.Kind)
                 {
-                    return true;
+                    case SyncEntryKind.Directory:
+                        context.DirectoryStateByPath.Remove(sourceKey);
+                        context.DirectoryStateByPath[targetKey] = entry;
+                        break;
+                    case SyncEntryKind.File:
+                        context.FileStateByPath.Remove(sourceKey);
+                        context.FileStateByPath[targetKey] = entry;
+                        break;
+                    default:
+                        throw new ArgumentOutOfRangeException(nameof(entry), entry.Kind, "Unknown sync state entry kind.");
                 }
+                moved.Add(entry);
             }
 
-            return false;
+            await stateStore.UpsertManyAsync(moved, context.CancellationToken).ConfigureAwait(false);
+            await stateStore.DeleteByPathPrefixAsync(context.SyncPair.SyncPairId, sourcePath, context.CancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        private static void MoveRemoteSubtree<T>(Dictionary<string, T> entries, string sourceKey,
+            string sourcePath, string targetPath, Func<T, string, T> rebase, Func<T, string> pathSelector)
+        {
+            foreach ((string key, T entry) in entries
+                         .Where(item => IsSameOrDescendantPathKey(item.Key, sourceKey)).ToArray())
+            {
+                entries.Remove(key);
+                string path = ReplacePathPrefix(pathSelector(entry), sourcePath, targetPath);
+                entries[SyncPath.ToKey(path)] = rebase(entry, path);
+            }
         }
 
         private async Task<bool> HasStoredEntriesAsync(SyncRunContext context, string path)
@@ -91,12 +114,6 @@ namespace Cotton.Sync
             }
 
             return false;
-        }
-
-        private static bool HasDescendants(IEnumerable<string> keys, string pathKey)
-        {
-            string prefix = pathKey + "/";
-            return keys.Any(key => key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
         }
     }
 }

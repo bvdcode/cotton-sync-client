@@ -17,7 +17,7 @@ namespace Cotton.Sync
         ScopedVirtualFilesDirectoryRenamePlanner scopedDirectoryRenamePlanner,
         RemoteDirectoryDuplicateCoalescer remoteDirectoryDuplicateCoalescer,
         RemoteDirectoryMoveCoordinator remoteDirectoryMoveCoordinator,
-        ObservedEmptyDirectoryRenameCoordinator observedDirectoryRenameCoordinator,
+        ObservedDirectoryRenameCoordinator observedDirectoryRenameCoordinator,
         SyncDirectoryReconciler directoryReconciler,
         SyncStateFileHashLoader stateFileHashLoader,
         SyncOnlineOnlyPlaceholderMoveCoordinator onlineOnlyPlaceholderMoveCoordinator,

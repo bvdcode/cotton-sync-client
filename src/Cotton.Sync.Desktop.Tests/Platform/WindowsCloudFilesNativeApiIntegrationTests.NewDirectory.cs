@@ -2,19 +2,27 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Nodes;
+using Cotton.Files;
 using Cotton.Sync.App.SyncPairs;
 using Cotton.Sync.Desktop.Platform;
 using Cotton.Sync.Local;
 using Cotton.Sync.State;
+using Cotton.Sync.VirtualFiles;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Cotton.Sync.Desktop.Tests.Platform
 {
     public partial class WindowsCloudFilesNativeApiIntegrationTests
     {
-        [TestCase(false)]
-        [TestCase(true)]
+        [TestCase(false, null)]
+        [TestCase(true, null)]
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
         [Explicit("Registers a temporary Windows Cloud Files sync root.")]
-        public async Task SyncNewDirectory_ThenRenamePreservesCloudFilesIdentity(bool fullReconcile)
+        public async Task SyncNewDirectory_ThenRenamePreservesCloudFilesIdentity(bool fullReconcile, bool? hydratedFile)
         {
             string root = Path.Combine(Path.GetTempPath(), "cotton-cloud-files-new-folder-" + Guid.NewGuid().ToString("N"));
             string statePath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".db");
@@ -36,10 +44,13 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 MaterializationMode = SyncPairMaterializationMode.WindowsVirtualFiles,
             };
             Directory.CreateDirectory(root);
+            byte[] content = Encoding.UTF8.GetBytes("video contents remain unchanged after each folder rename");
+            string contentHash = Convert.ToHexStringLower(SHA256.HashData(content));
+            WindowsCloudFilesHydrationCoordinator handler = new(
+                new VersionedHydrationContentProvider(new Dictionary<string, byte[]> { [contentHash] = content }), nativeApi);
             try
             {
-                using WindowsCloudFilesConnection connection = adapter.ConnectSyncRoot(pair,
-                    new NoopWindowsCloudFilesCallbackHandler());
+                using WindowsCloudFilesConnection connection = adapter.ConnectSyncRoot(pair, handler);
                 Directory.CreateDirectory(Path.Combine(root, "Backups", "New folder"));
                 await engine.RunOnceAsync(syncPair);
                 foreach (string path in new[] { "Backups/New folder", "Backups" })
@@ -49,35 +60,86 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 }
 
                 string oldPath = "Backups/New folder";
-                string newPath = "Backups/Reports";
-                string target = Path.Combine(root, "Backups", "Reports");
                 WindowsCloudFilesDirectoryPlaceholderIdentity original = WindowsCloudFilesDirectoryPlaceholderIdentity.Parse(
                     nativeApi.GetPlaceholderIdentity(Path.Combine(root, "Backups", "New folder")));
-                Directory.Move(Path.Combine(root, "Backups", "New folder"), target);
-                LocalPathRename[] renames = [new(oldPath, newPath)];
-                SyncRunOptions options = new()
+                NodeFileManifestDto file = new()
                 {
-                    Scope = fullReconcile ? SyncRunScope.ForFull(renames)
-                        : SyncRunScope.ForLocalChangedPaths([oldPath, newPath], [], renames),
+                    Id = Guid.NewGuid(), NodeId = original.NodeId, FileManifestId = Guid.NewGuid(),
+                    Name = "video.mp4", SizeBytes = content.Length, ContentHash = contentHash, ETag = "original",
+                    CreatedAt = DateTime.UtcNow.AddMinutes(-1), UpdatedAt = DateTime.UtcNow.AddMinutes(-1),
                 };
-
-                SyncRunResult result = await engine.RunOnceAsync(syncPair, options);
-                SyncStateEntry renamedState = (await stateStore.GetAsync(pair.Id.ToString("D"), newPath))!;
-                adapter.CreateDirectoryPlaceholder(WindowsCloudFilesDirectoryRequestFactory.Create(pair, renamedState, newPath));
-                WindowsCloudFilesDirectoryPlaceholderIdentity updated = WindowsCloudFilesDirectoryPlaceholderIdentity.Parse(
-                    nativeApi.GetPlaceholderIdentity(target));
-                await engine.RunOnceAsync(syncPair);
-                Assert.Multiple(() =>
+                if (hydratedFile.HasValue)
                 {
-                    Assert.That(renamedState.RemoteNodeId, Is.EqualTo(original.NodeId));
-                    Assert.That(updated.NodeId, Is.EqualTo(original.NodeId));
-                    Assert.That(Directory.Exists(target), Is.True);
-                    Assert.That(File.GetAttributes(target).HasFlag(FileAttributes.ReparsePoint), Is.True);
-                    Assert.That(remote.Creates, Is.EqualTo(2));
-                    Assert.That(remote.Deletes, Is.Zero);
-                    Assert.That(remote.Renames, Is.EqualTo(1));
-                    Assert.That(result.RequiresUserAction, Is.False);
-                });
+                    string filePath = oldPath + "/" + file.Name;
+                    remote.AddFile(filePath, file);
+                    RemoteFilePlaceholderResult placeholder = adapter.CreateFilePlaceholder(new(
+                        syncPair.SyncPairId, root, pair.RemoteRootNodeId, filePath, file));
+                    string localPath = Path.Combine(root, filePath);
+                    if (hydratedFile.Value)
+                    {
+                        Assert.That(await File.ReadAllBytesAsync(localPath), Is.EqualTo(content));
+                        nativeApi.SetPinState(localPath, WindowsCloudFilesPinState.Pinned);
+                    }
+                    await stateStore.UpsertAsync(new SyncStateEntry
+                    {
+                        SyncPairId = syncPair.SyncPairId, RelativePath = filePath, Kind = SyncEntryKind.File,
+                        RemoteNodeId = file.NodeId, RemoteFileId = file.Id, RemoteFileManifestId = file.FileManifestId,
+                        RemoteContentHash = contentHash, RemoteETag = file.ETag, RemoteSizeBytes = file.SizeBytes,
+                        LocalContentHash = hydratedFile.Value ? contentHash : null,
+                        LocalLastWriteUtc = hydratedFile.Value ? File.GetLastWriteTimeUtc(localPath) : null,
+                        LocalSizeBytes = hydratedFile.Value ? content.Length : null,
+                        PlaceholderIdentity = placeholder.PlaceholderIdentity,
+                        PlaceholderHydrationState = hydratedFile.Value
+                            ? SyncPlaceholderHydrationState.Hydrated : SyncPlaceholderHydrationState.RemoteOnly,
+                    });
+                }
+
+                foreach (string name in new[] { "Reports", "Final reports", "Archived reports" })
+                {
+                    string newPath = "Backups/" + name;
+                    string target = Path.Combine(root, newPath);
+                    Directory.Move(Path.Combine(root, oldPath), target);
+                    LocalPathRename[] renames = [new(oldPath, newPath)];
+                    SyncRunOptions options = new()
+                    {
+                        Scope = fullReconcile ? SyncRunScope.ForFull(renames)
+                            : SyncRunScope.ForLocalChangedPaths([oldPath, newPath, "Unrelated/subtitle.srt"], [], renames),
+                    };
+
+                    SyncRunResult result = await engine.RunOnceAsync(syncPair, options);
+                    SyncStateEntry renamedState = (await stateStore.GetAsync(syncPair.SyncPairId, newPath))!;
+                    nativeApi.SetInSyncState(target);
+                    adapter.CreateDirectoryPlaceholder(WindowsCloudFilesDirectoryRequestFactory.Create(pair, renamedState, newPath));
+                    WindowsCloudFilesDirectoryPlaceholderIdentity updated = WindowsCloudFilesDirectoryPlaceholderIdentity.Parse(
+                        nativeApi.GetPlaceholderIdentity(target));
+                    Assert.Multiple(() =>
+                    {
+                        Assert.That(renamedState.RemoteNodeId, Is.EqualTo(original.NodeId));
+                        Assert.That(updated.NodeId, Is.EqualTo(original.NodeId));
+                        Assert.That(updated.RelativePath, Is.EqualTo(newPath));
+                        Assert.That(Directory.Exists(Path.Combine(root, oldPath)), Is.False);
+                        Assert.That(remote.Creates, Is.EqualTo(2));
+                        Assert.That(remote.Deletes, Is.Zero);
+                        Assert.That(result.RequiresUserAction, Is.False);
+                    });
+                    if (hydratedFile.HasValue)
+                    {
+                        string filePath = newPath + "/" + file.Name;
+                        adapter.CreateFilePlaceholder(new(syncPair.SyncPairId, root, pair.RemoteRootNodeId,
+                            filePath, file, hydratedFile.Value
+                                ? SyncPlaceholderHydrationState.Hydrated : SyncPlaceholderHydrationState.RemoteOnly));
+                        Assert.That(WindowsCloudFilesPlaceholderIdentity.Parse(nativeApi.GetPlaceholderIdentity(
+                            Path.Combine(root, filePath))).NodeFileId, Is.EqualTo(file.Id));
+                        if (hydratedFile.Value)
+                        {
+                            Assert.That(await File.ReadAllBytesAsync(Path.Combine(root, filePath)), Is.EqualTo(content));
+                        }
+                    }
+                    await engine.RunOnceAsync(syncPair);
+                    oldPath = newPath;
+                }
+                Assert.That(remote.Renames, Is.EqualTo(3));
+                Assert.That(Directory.GetDirectories(Path.Combine(root, "Backups")), Has.Length.EqualTo(1));
             }
             finally
             {

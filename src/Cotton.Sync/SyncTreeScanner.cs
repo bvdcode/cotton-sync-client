@@ -5,6 +5,7 @@ using System.Diagnostics;
 using Cotton.Nodes;
 using Cotton.Sync.Local;
 using Cotton.Sync.Remote;
+using Cotton.Sync.State;
 using Microsoft.Extensions.Logging;
 using static Cotton.Sync.SyncPathOperations;
 
@@ -141,6 +142,27 @@ namespace Cotton.Sync
                     ShouldIncludeScopedDirectoryDescendants(syncPair),
                     cancellationToken)
                 .ConfigureAwait(false);
+            string[] renamedDirectories = options.Scope.LocalRenames
+                .Select(rename => SyncPath.Normalize(rename.TargetPath))
+                .Where(path => localTreeLookups.DirectoriesByPath.ContainsKey(SyncPath.ToKey(path)))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (!ShouldIncludeScopedDirectoryDescendants(syncPair) && renamedDirectories.Length > 0)
+            {
+                LocalTreeLookupSnapshot renamedTree = await localMetadataPathLookupScanner
+                    .ScanPathMetadataLookupsAsync(syncPair.LocalRootPath, renamedDirectories,
+                        new LocalTreeScanProgressReporter(options, startedAtUtc), includeDirectoryDescendants: true,
+                        cancellationToken).ConfigureAwait(false);
+                foreach ((string key, LocalDirectorySnapshot directory) in renamedTree.DirectoriesByPath)
+                {
+                    localTreeLookups.DirectoriesByPath[key] = directory;
+                }
+                foreach ((string key, LocalFileSnapshot file) in renamedTree.FilesByPath)
+                {
+                    localTreeLookups.FilesByPath[key] = file;
+                }
+            }
+
             SyncRunProgressReporter.Report(options, SyncRunProgressStage.ScanningRemote, 0, scopedPaths.Count, null, startedAtUtc);
             RemoteTreeLookupSnapshot remoteTreeLookups = await remotePathLookupCrawler
                 .CrawlPathLookupsAsync(
