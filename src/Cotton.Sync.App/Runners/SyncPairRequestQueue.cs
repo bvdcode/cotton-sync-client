@@ -259,7 +259,9 @@ namespace Cotton.Sync.App.Runners
             const SyncRunCause backgroundCauses = SyncRunCause.Periodic
                 | SyncRunCause.RealtimeRemoteChange
                 | SyncRunCause.Resume;
-            if (_pendingScopedRequest is not null
+            bool hasPendingLocalChanges = _pendingScopedRequest is not null
+                || _pendingFullRequest is { LocalChangedPaths.Count: > 0 } or { LocalRenames.Count: > 0 };
+            if (hasPendingLocalChanges
                 && _activeRequest is { IsFull: true } activeRequest
                 && (activeRequest.Causes & ~backgroundCauses) == SyncRunCause.None)
             {
