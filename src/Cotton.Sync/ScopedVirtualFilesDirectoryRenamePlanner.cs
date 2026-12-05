@@ -120,7 +120,7 @@ namespace Cotton.Sync
             IDictionary<string, SyncStateEntry> fileStateByPath,
             CancellationToken cancellationToken)
         {
-            if (!CanExpandScopedVirtualFilesDirectoryRename(syncPair, options))
+            if (options.Scope.LocalRenames.Count > 0 || !CanExpandScopedVirtualFilesDirectoryRename(syncPair, options))
             {
                 return null;
             }

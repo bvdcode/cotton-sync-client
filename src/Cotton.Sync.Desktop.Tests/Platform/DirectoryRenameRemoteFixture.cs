@@ -13,6 +13,9 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         IRemoteTreeCrawler, IRemotePathLookupCrawler, IRemoteDirectorySynchronizer, IRemoteFileSynchronizer
     {
         private readonly Dictionary<string, NodeDto> _directories = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, NodeFileManifestDto> _files = new(StringComparer.OrdinalIgnoreCase);
+
+        public void AddFile(string path, NodeFileManifestDto file) => _files.Add(path, file);
 
         public int Creates { get; private set; }
         public int Deletes { get; private set; }
@@ -28,6 +31,11 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 {
                     RelativePath = entry.Key,
                     Node = entry.Value,
+                }).ToList(),
+                Files = _files.Select(entry => new RemoteFileSnapshot
+                {
+                    RelativePath = entry.Key,
+                    File = entry.Value,
                 }).ToList(),
             });
         }
@@ -50,6 +58,12 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             {
                 snapshot.DirectoriesByPath.Add(SyncPath.ToKey(path),
                     new RemoteDirectorySnapshot { RelativePath = path, Node = node });
+            }
+
+            foreach ((string path, NodeFileManifestDto file) in _files)
+            {
+                snapshot.FilesByPath.Add(SyncPath.ToKey(path),
+                    new RemoteFileSnapshot { RelativePath = path, File = file });
             }
 
             return Task.FromResult(snapshot);
@@ -85,6 +99,18 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 CreatedAt = source.Value.CreatedAt, UpdatedAt = DateTime.UtcNow,
             };
             _directories.Add(parentPath + name, renamed);
+            foreach ((string path, NodeDto node) in _directories
+                         .Where(entry => entry.Key.StartsWith(source.Key + "/", StringComparison.OrdinalIgnoreCase)).ToArray())
+            {
+                _directories.Remove(path);
+                _directories.Add(parentPath + name + path[source.Key.Length..], node);
+            }
+            foreach ((string path, NodeFileManifestDto file) in _files
+                         .Where(entry => entry.Key.StartsWith(source.Key + "/", StringComparison.OrdinalIgnoreCase)).ToArray())
+            {
+                _files.Remove(path);
+                _files.Add(parentPath + name + path[source.Key.Length..], file);
+            }
             Renames++;
             return Task.FromResult(renamed);
         }
