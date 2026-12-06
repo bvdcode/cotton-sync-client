@@ -14,10 +14,11 @@ namespace Cotton.Sync.Desktop.Tests.Shell
         [Test]
         public void FromException_RequestsSignInWhenBothFoldersFailSessionRenewal()
         {
-            CottonTokenRefreshException rejected = new(new CottonApiException(HttpStatusCode.Unauthorized, null, "Unauthorized"));
+            const string policy = """{"status":401,"code":"authentication_policy","instance":"/api/v1/auth/refresh"}""";
+            CottonTokenRefreshException rejected = new(new CottonApiException(HttpStatusCode.Unauthorized, policy, "Unauthorized"));
             AggregateException failures = new(rejected, rejected);
             Assert.That(DesktopActionRequiredMessageResolver.FromException(failures),
-                Is.EqualTo("Session expired. Sign in again to continue syncing."));
+                Is.EqualTo("Sign in to Cotton Cloud again to continue syncing."));
         }
 
         [Test]

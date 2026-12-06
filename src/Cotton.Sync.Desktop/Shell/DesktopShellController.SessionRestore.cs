@@ -115,7 +115,7 @@ namespace Cotton.Sync.Desktop.Shell
                 return new DesktopStoredSessionRestoreSnapshot(
                     null,
                     false,
-                    "Saved session expired. Sign in again to continue syncing.");
+                    "Sign in to Cotton Cloud again to continue syncing.");
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {

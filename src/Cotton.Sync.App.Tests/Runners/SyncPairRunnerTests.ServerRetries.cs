@@ -232,6 +232,28 @@ namespace Cotton.Sync.App.Tests.Runners
             });
         }
 
+        [TestCase(System.Net.HttpStatusCode.Unauthorized, null)]
+        [TestCase(System.Net.HttpStatusCode.NotFound, "404 page not found")]
+        [TestCase(System.Net.HttpStatusCode.NotFound, """{"code":"server_unavailable"}""")]
+        [TestCase(System.Net.HttpStatusCode.NotFound, """{"status":404,"code":"not_found","instance":"/api/v1/files"}""")]
+        [TestCase(System.Net.HttpStatusCode.NotFound, """{"status":"404","code":"not_found","instance":"/api/v1/auth/refresh"}""")]
+        [TestCase(System.Net.HttpStatusCode.Unauthorized, "{")]
+        public async Task SyncNowAsync_ResumesAfterUnconfirmedRefreshFailure(
+            System.Net.HttpStatusCode status, string? responseBody)
+        {
+            CottonApiException response = new(status, responseBody, "Token renewal failed");
+            FakeSyncPairWork work = new() { Failures = [new CottonTokenRefreshException(response)] };
+            SyncPairRunner runner = CreateRunner(CreatePair(isEnabled: true), work, NoDelayRetryOptions());
+
+            await runner.SyncNowAsync();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(work.RunCount, Is.EqualTo(2));
+                Assert.That(runner.Status.State, Is.EqualTo(SyncPairRunState.Idle));
+            });
+        }
+
         [Test]
         public async Task SyncNowAsync_RetriesHttpTimeoutAndReturnsIdleOnRecovery()
         {
