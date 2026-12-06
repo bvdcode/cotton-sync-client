@@ -9,8 +9,9 @@ namespace Cotton.Sync.Tests
 {
     public partial class SyncEngineTests
     {
-        [Test]
-        public async Task RunOnceAsync_RenameEventPendingAndTargetStillChanging_DefersSourceDeletion()
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task RunOnceAsync_RenameEventPendingAndTargetStillChanging_DefersSourceDeletion(bool withinQuietWindow)
         {
             const string sourcePath = "original.txt";
             const string targetPath = "renamed.txt";
@@ -19,7 +20,8 @@ namespace Cotton.Sync.Tests
             WriteFile(targetPath, editedContent);
             LocalFileSnapshot local = LocalFile(targetPath, editedContent);
             local.ContentHash = string.Empty;
-            bool unavailable = true;
+            local.LastWriteUtc = DateTime.UtcNow;
+            bool unavailable = !withinQuietWindow;
             FakeLocalFileScanner scanner = new(local)
             {
                 ContentHashFactory = file => unavailable
@@ -32,7 +34,11 @@ namespace Cotton.Sync.Tests
                 out SqliteSyncStateStore stateStore);
             await InsertBaselineAsync(stateStore, sourcePath, original.ContentHash, original, originalContent.Length);
 
-            SyncRunResult deferred = await engine.RunOnceAsync(Pair(), new SyncRunOptions());
+            SyncRunOptions background = new()
+            {
+                MinimumLocalUploadAge = withinQuietWindow ? TimeSpan.FromMinutes(1) : TimeSpan.Zero,
+            };
+            SyncRunResult deferred = await engine.RunOnceAsync(Pair(), background);
 
             Assert.Multiple(() =>
             {

@@ -198,6 +198,12 @@ namespace Cotton.Sync
                     continue;
                 }
 
+                if (ShouldDefer(local.Value, options, out TimeSpan remainingQuietTime))
+                {
+                    ReportDeferred(result, options, local.Value.RelativePath, remainingQuietTime);
+                    continue;
+                }
+
                 try
                 {
                     await contentHashResolver.EnsureAsync(local.Value, options, cancellationToken).ConfigureAwait(false);
