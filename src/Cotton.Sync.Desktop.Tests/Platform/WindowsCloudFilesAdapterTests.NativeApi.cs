@@ -227,6 +227,13 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 return PlaceholderIdentities[filePath];
             }
 
+            public bool ReplaceDirectoryIdentity(string directoryPath, byte[] expectedIdentity, byte[] currentIdentity)
+            {
+                Assert.That(PlaceholderIdentities[directoryPath], Is.EqualTo(expectedIdentity));
+                UpdatePlaceholderIdentity(directoryPath, currentIdentity);
+                return true;
+            }
+
             public void UpdatePlaceholderIdentity(string filePath, byte[] placeholderIdentity)
             {
                 IdentityUpdatedPaths.Add(filePath);

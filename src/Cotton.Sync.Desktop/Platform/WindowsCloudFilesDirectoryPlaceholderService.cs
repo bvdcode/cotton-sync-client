@@ -7,7 +7,7 @@ using static Cotton.Sync.Desktop.Platform.WindowsCloudFilesPlaceholderFactory;
 
 namespace Cotton.Sync.Desktop.Platform
 {
-    internal class WindowsCloudFilesDirectoryPlaceholderService(
+    internal partial class WindowsCloudFilesDirectoryPlaceholderService(
         WindowsVirtualFilesRootSafetyPolicy rootSafety,
         IWindowsCloudFilesNativeApi nativeApi,
         IWindowsCloudFilesDiagnostics diagnostics,
@@ -19,8 +19,15 @@ namespace Cotton.Sync.Desktop.Platform
         WindowsCloudFilesPathGuard pathGuard,
         WindowsCloudFilesInSyncManager inSyncManager)
     {
-        public bool EnsureDirectoryPlaceholder(RemoteDirectoryMaterializationRequest request, bool createIfMissing)
+        public void CreateDirectoryPlaceholder(RemoteDirectoryMaterializationRequest request)
         {
+            EnsureDirectoryPlaceholder(request, createIfMissing: true, out _);
+        }
+
+        private bool EnsureDirectoryPlaceholder(RemoteDirectoryMaterializationRequest request, bool createIfMissing,
+            out byte[]? displacedIdentity)
+        {
+            displacedIdentity = null;
             ArgumentNullException.ThrowIfNull(request);
             WindowsVirtualFilesRootSafetyResult safety = rootSafety.Validate(request.LocalRootPath);
             if (!safety.IsSafe)
@@ -54,10 +61,11 @@ namespace Cotton.Sync.Desktop.Platform
 
                 try
                 {
-                    ValidateExistingDirectoryPlaceholderIdentity(
-                        request,
-                        syncPairId,
-                        fullPlaceholderPath);
+                    displacedIdentity = GetDisplacedDirectoryIdentity(request, syncPairId, fullPlaceholderPath, createIfMissing);
+                    if (displacedIdentity is not null)
+                    {
+                        return false;
+                    }
                     RepairExistingDirectoryPlaceholder(
                         request,
                         safety.FullPath,
@@ -105,25 +113,30 @@ namespace Cotton.Sync.Desktop.Platform
             return true;
         }
 
-        private void ValidateExistingDirectoryPlaceholderIdentity(
-            RemoteDirectoryMaterializationRequest request,
-            Guid syncPairId,
-            string fullPlaceholderPath)
+        private byte[]? GetDisplacedDirectoryIdentity(RemoteDirectoryMaterializationRequest request,
+            Guid syncPairId, string fullPlaceholderPath, bool createIfMissing)
         {
-            WindowsCloudFilesDirectoryPlaceholderIdentity identity =
-                WindowsCloudFilesDirectoryPlaceholderIdentity.Parse(
-                    nativeApi.GetPlaceholderIdentity(fullPlaceholderPath));
-            if (identity.SyncPairId != syncPairId
-                || identity.RemoteRootNodeId != request.RemoteRootNodeId
-                || identity.NodeId != request.RemoteDirectory.Id)
+            byte[] bytes = nativeApi.GetPlaceholderIdentity(fullPlaceholderPath);
+            WindowsCloudFilesDirectoryPlaceholderIdentity identity = WindowsCloudFilesDirectoryPlaceholderIdentity.Parse(bytes);
+            if (identity.SyncPairId == syncPairId && identity.RemoteRootNodeId == request.RemoteRootNodeId)
             {
-                diagnostics.Record("validate-directory-identity", "mismatch", request.SyncPairId,
-                    request.LocalRootPath, request.RelativePath,
-                    $"Expected pair={syncPairId:D}, root={request.RemoteRootNodeId:D}, node={request.RemoteDirectory.Id:D}; "
-                    + $"found pair={identity.SyncPairId:D}, root={identity.RemoteRootNodeId:D}, node={identity.NodeId:D}, path={identity.RelativePath}.");
-                throw new InvalidOperationException(
-                    $"{request.RelativePath}: Existing Cloud Files directory placeholder has a foreign or stale identity.");
+                if (identity.NodeId == request.RemoteDirectory.Id)
+                {
+                    return null;
+                }
+
+                if (!createIfMissing && identity.NodeId != Guid.Empty && request.RemoteDirectory.Id != Guid.Empty)
+                {
+                    return bytes;
+                }
             }
+
+            diagnostics.Record("validate-directory-identity", "mismatch", request.SyncPairId,
+                request.LocalRootPath, request.RelativePath,
+                $"Expected pair={syncPairId:D}, root={request.RemoteRootNodeId:D}, node={request.RemoteDirectory.Id:D}; "
+                + $"found pair={identity.SyncPairId:D}, root={identity.RemoteRootNodeId:D}, node={identity.NodeId:D}, path={identity.RelativePath}.");
+            throw new InvalidOperationException(
+                $"{request.RelativePath}: Existing Cloud Files directory placeholder has a foreign or stale identity.");
         }
 
         private void CreateRemoteDirectoryPlaceholder(

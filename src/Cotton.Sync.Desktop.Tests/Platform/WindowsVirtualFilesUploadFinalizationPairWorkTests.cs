@@ -256,14 +256,15 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 throw new NotSupportedException();
             }
 
-            public bool EnsureDirectoryPlaceholder(RemoteDirectoryMaterializationRequest request, bool createIfMissing)
+            public ValueTask<bool> FinalizeTrackedDirectoryAsync(RemoteDirectoryMaterializationRequest request,
+                ISyncStateStore stateStore, CancellationToken cancellationToken)
             {
                 DirectoryPlaceholders.Add(request);
                 if (DirectoryException is not null)
                 {
                     throw DirectoryException;
                 }
-                return true;
+                return ValueTask.FromResult(true);
             }
 
             public void DehydratePlaceholder(SyncPairSettings syncPair, string relativePath)
