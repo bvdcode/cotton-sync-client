@@ -115,6 +115,8 @@ namespace Cotton.Sync.Desktop.Shell
             ArgumentNullException.ThrowIfNull(exception);
             switch (exception)
             {
+                case var _ when SyncFailureClassifier.IsSessionRefreshRejected(exception):
+                    return "Session expired. Sign in again to continue syncing.";
                 case CottonApiException apiException:
                     return NormalizeApiException(apiException)
                         ?? "Cotton API request failed. Check diagnostics and retry.";

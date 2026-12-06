@@ -272,6 +272,38 @@ namespace Cotton.Sync.Desktop.Tests.Shell
         }
 
         [Test]
+        public async Task ManualSync_ReturnsControlToCallerWhileLocalScanIsBusy()
+        {
+            DesktopAppPaths paths = DesktopAppPaths.CreateForDataDirectory(_tempDirectory);
+            Uri serverUrl = new("https://cotton.example.test/");
+            FakeDesktopApplicationHost host = FakeDesktopApplicationHost.Create(serverUrl);
+            using DesktopShellController controller = CreateController(paths, new QueueingDesktopSyncApplicationFactory(host.Host));
+            await controller.SignInWithBrowserAsync(serverUrl.AbsoluteUri);
+            await controller.SyncAllAsync();
+            using ManualResetEventSlim releaseScan = new();
+            TaskCompletionSource scanning = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            host.App.SyncAllStarting = () =>
+            {
+                scanning.TrySetResult();
+                releaseScan.Wait();
+            };
+
+            Task<Task> dispatch = Task.Factory.StartNew(() => controller.SyncAllAsync(), CancellationToken.None,
+                TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            try
+            {
+                await scanning.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                Task sync = await dispatch.WaitAsync(TimeSpan.FromSeconds(2));
+                Assert.That(sync.IsCompleted, Is.False);
+            }
+            finally
+            {
+                releaseScan.Set();
+                await dispatch.Unwrap().WaitAsync(TimeSpan.FromSeconds(5));
+            }
+        }
+
+        [Test]
         public async Task AddSyncPairAsync_ReturnsBeforeInitialSyncCompletes()
         {
             DesktopAppPaths paths = DesktopAppPaths.CreateForDataDirectory(_tempDirectory);

@@ -12,6 +12,15 @@ namespace Cotton.Sync.Desktop.Tests.Shell
     public partial class DesktopActionRequiredMessageResolverTests
     {
         [Test]
+        public void FromException_RequestsSignInWhenBothFoldersFailSessionRenewal()
+        {
+            CottonTokenRefreshException rejected = new(new CottonApiException(HttpStatusCode.Unauthorized, null, "Unauthorized"));
+            AggregateException failures = new(rejected, rejected);
+            Assert.That(DesktopActionRequiredMessageResolver.FromException(failures),
+                Is.EqualTo("Session expired. Sign in again to continue syncing."));
+        }
+
+        [Test]
         public void FromException_ExplainsHtmlApiResponse()
         {
             CottonApiException exception = new CottonApiException(
