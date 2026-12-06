@@ -52,46 +52,15 @@ namespace Cotton.Sync.Desktop.Platform
             }
 
             registrationManager.EnsureRegistered(request.SyncPairId, safety.FullPath, syncRootIdentity);
+            WindowsCloudFilesNativePlaceholder directoryPlaceholder = CreateDirectoryNativePlaceholder(
+                placeholderPath, directoryIdentity, request.RemoteDirectory);
             if (directoryExists && isReparsePoint(fullPlaceholderPath))
             {
-                if (!isCloudFilesReparsePoint(fullPlaceholderPath))
-                {
-                    throw new InvalidOperationException("Virtual-files directory placeholder path cannot replace a non-Cloud Files reparse point.");
-                }
-
-                try
-                {
-                    displacedIdentity = GetDisplacedDirectoryIdentity(request, syncPairId, fullPlaceholderPath, createIfMissing);
-                    if (displacedIdentity is not null)
-                    {
-                        return false;
-                    }
-                    RepairExistingDirectoryPlaceholder(
-                        request,
-                        safety.FullPath,
-                        normalizedPath,
-                        placeholderPath,
-                        fullPlaceholderPath,
-                        directoryIdentity);
-                }
-                catch (Exception exception)
-                {
-                    operationExecutor.RecordFailure(
-                        "convert-directory-placeholder",
-                        request.SyncPairId,
-                        safety.FullPath,
-                        normalizedPath,
-                        exception);
-                    throw;
-                }
-
-                return true;
+                displacedIdentity = RepairDirectoryReparsePoint(request, syncPairId, normalizedPath,
+                    fullPlaceholderPath, directoryPlaceholder, createIfMissing);
+                return displacedIdentity is null;
             }
 
-            WindowsCloudFilesNativePlaceholder directoryPlaceholder = CreateDirectoryNativePlaceholder(
-                placeholderPath,
-                directoryIdentity,
-                request.RemoteDirectory);
             if (!directoryExists || (createIfMissing && TryDeleteEmptyDirectory(fullPlaceholderPath)))
             {
                 CreateRemoteDirectoryPlaceholder(
@@ -111,6 +80,32 @@ namespace Cotton.Sync.Desktop.Platform
                 directoryIdentity,
                 directoryPlaceholder);
             return true;
+        }
+
+        private byte[]? RepairDirectoryReparsePoint(RemoteDirectoryMaterializationRequest request, Guid syncPairId,
+            string normalizedPath, string fullPath, WindowsCloudFilesNativePlaceholder placeholder, bool createIfMissing)
+        {
+            if (!isCloudFilesReparsePoint(fullPath))
+            {
+                throw new InvalidOperationException("Virtual-files directory placeholder path cannot replace a non-Cloud Files reparse point.");
+            }
+
+            try
+            {
+                byte[]? displaced = GetDisplacedDirectoryIdentity(request, syncPairId, fullPath, createIfMissing);
+                if (displaced is null)
+                {
+                    RepairExistingDirectoryPlaceholder(request, request.LocalRootPath, normalizedPath, fullPath, placeholder);
+                }
+
+                return displaced;
+            }
+            catch (Exception exception)
+            {
+                operationExecutor.RecordFailure("convert-directory-placeholder", request.SyncPairId,
+                    request.LocalRootPath, normalizedPath, exception);
+                throw;
+            }
         }
 
         private byte[]? GetDisplacedDirectoryIdentity(RemoteDirectoryMaterializationRequest request,
@@ -284,9 +279,8 @@ namespace Cotton.Sync.Desktop.Platform
             RemoteDirectoryMaterializationRequest request,
             string localRootPath,
             string normalizedPath,
-            PlaceholderPath placeholderPath,
             string fullPlaceholderPath,
-            byte[] directoryIdentity)
+            WindowsCloudFilesNativePlaceholder directoryPlaceholder)
         {
             WindowsCloudFilesPlaceholderState state = nativeApi.GetPlaceholderState(fullPlaceholderPath);
             if (!state.HasFlag(WindowsCloudFilesPlaceholderState.InSync))
@@ -302,10 +296,6 @@ namespace Cotton.Sync.Desktop.Platform
             }
 
             WindowsCloudFilesPinState? existingPinState = pinStateResolver.ReadExisting(fullPlaceholderPath);
-            WindowsCloudFilesNativePlaceholder directoryPlaceholder = CreateDirectoryNativePlaceholder(
-                placeholderPath,
-                directoryIdentity,
-                request.RemoteDirectory);
             operationExecutor.ExecuteWithTransientPathRetry(
                 () => nativeApi.UpdatePlaceholder(directoryPlaceholder),
                 "update-directory-placeholder",
