@@ -61,8 +61,9 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             });
         }
 
-        [Test]
-        public async Task LoadAsync_ClearsStoredSessionWhenRestoreIsUnauthorized()
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task LoadAsync_ClearsStoredSessionWhenRestoreIsUnauthorized(bool duringRefresh)
         {
             DesktopAppPaths paths = DesktopAppPaths.CreateForDataDirectory(_tempDirectory);
             Uri serverUrl = new("https://cotton.example.test/");
@@ -73,10 +74,8 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 RememberedServerUrl = serverUrl,
             });
             FakeDesktopApplicationHost host = FakeDesktopApplicationHost.Create(serverUrl);
-            host.App.RestoreSessionException = new CottonApiException(
-                HttpStatusCode.Unauthorized,
-                null,
-                "Unauthorized");
+            CottonApiException unauthorized = new(HttpStatusCode.Unauthorized, null, "Unauthorized");
+            host.App.RestoreSessionException = duringRefresh ? new CottonTokenRefreshException(unauthorized) : unauthorized;
             QueueingDesktopSyncApplicationFactory factory = new QueueingDesktopSyncApplicationFactory(host.Host);
             using DesktopShellController controller = CreateController(paths, factory);
 
@@ -200,8 +199,9 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             });
         }
 
-        [Test]
-        public async Task LoadAsync_ReportsTransientSessionRestoreFailureInsteadOfSigningOut()
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task LoadAsync_ReportsTransientSessionRestoreFailureInsteadOfSigningOut(bool duringRefresh)
         {
             DesktopAppPaths paths = DesktopAppPaths.CreateForDataDirectory(_tempDirectory);
             Uri serverUrl = new("https://cotton.example.test/");
@@ -212,10 +212,8 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 RememberedServerUrl = serverUrl,
             });
             FakeDesktopApplicationHost host = FakeDesktopApplicationHost.Create(serverUrl);
-            host.App.RestoreSessionException = new CottonApiException(
-                HttpStatusCode.InternalServerError,
-                null,
-                "Internal Server Error");
+            CottonApiException unavailable = new(HttpStatusCode.InternalServerError, null, "Internal Server Error");
+            host.App.RestoreSessionException = duringRefresh ? new CottonTokenRefreshException(unavailable) : unavailable;
             QueueingDesktopSyncApplicationFactory factory = new QueueingDesktopSyncApplicationFactory(host.Host);
             using DesktopShellController controller = CreateController(paths, factory);
 

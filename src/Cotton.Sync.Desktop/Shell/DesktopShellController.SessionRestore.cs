@@ -106,7 +106,7 @@ namespace Cotton.Sync.Desktop.Shell
                 StartSessionSyncInBackground(host, "session restore");
                 return new DesktopStoredSessionRestoreSnapshot(restoredSession.Session, true, null);
             }
-            catch (Cotton.Sdk.CottonApiException exception) when (IsAuthSessionRejected(exception))
+            catch (HttpRequestException exception) when (IsAuthSessionRejected(exception))
             {
                 Trace.TraceWarning("Failed to restore desktop session: {0}", exception);
                 DesktopAuthDiagnosticsState.RecordSessionRestoreRejected(attempts: 1, exception);
@@ -224,9 +224,10 @@ namespace Cotton.Sync.Desktop.Shell
                 or HttpStatusCode.GatewayTimeout;
         }
 
-        private static bool IsAuthSessionRejected(Cotton.Sdk.CottonApiException exception)
+        private static bool IsAuthSessionRejected(HttpRequestException exception)
         {
-            return exception.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden;
+            return exception is CottonApiException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden }
+                || SyncFailureClassifier.IsSessionRefreshRejected(exception);
         }
     }
 }

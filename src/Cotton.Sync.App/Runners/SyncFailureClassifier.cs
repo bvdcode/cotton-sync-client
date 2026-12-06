@@ -30,6 +30,23 @@ namespace Cotton.Sync.App.Runners
             };
         }
 
+        /// <summary>
+        /// Returns whether the server rejected renewal of the current session credentials.
+        /// </summary>
+        public static bool IsSessionRefreshRejected(Exception exception)
+        {
+            return exception switch
+            {
+                CottonTokenRefreshException
+                {
+                    InnerException: CottonApiException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden },
+                } => true,
+                AggregateException aggregate when aggregate.InnerExceptions.Count > 0
+                    => aggregate.InnerExceptions.All(IsSessionRefreshRejected),
+                _ => false,
+            };
+        }
+
         internal static bool IsTransientRemoteStateFailure(Exception exception)
         {
             ArgumentNullException.ThrowIfNull(exception);
