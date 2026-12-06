@@ -197,13 +197,15 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 throw new NotSupportedException();
             }
 
-            public void CreateDirectoryPlaceholder(RemoteDirectoryMaterializationRequest request)
+            public bool EnsureDirectoryPlaceholder(RemoteDirectoryMaterializationRequest request, bool createIfMissing)
             {
+                Assert.That(createIfMissing, Is.False, "Metadata repair must preserve local deletions.");
                 DirectoryPlaceholders.Add(request);
                 if (DirectoryException is not null)
                 {
                     throw DirectoryException;
                 }
+                return true;
             }
 
             public void DehydratePlaceholder(SyncPairSettings syncPair, string relativePath)

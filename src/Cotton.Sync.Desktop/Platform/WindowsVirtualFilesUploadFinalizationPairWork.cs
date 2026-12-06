@@ -331,7 +331,9 @@ namespace Cotton.Sync.Desktop.Platform
                 return;
             }
 
-            _cloudFiles.CreateDirectoryPlaceholder(WindowsCloudFilesDirectoryRequestFactory.Create(syncPair, directoryState, relativePath));
+            _cloudFiles.EnsureDirectoryPlaceholder(
+                WindowsCloudFilesDirectoryRequestFactory.Create(syncPair, directoryState, relativePath),
+                createIfMissing: false);
         }
 
         private void PublishFinalizationProgress(

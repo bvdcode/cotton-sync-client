@@ -207,6 +207,7 @@ namespace Cotton.Sync.Desktop.Platform
                 .OfType<SyncStateEntry>()
                 .OrderByDescending(static entry => GetPathDepth(entry.RelativePath))
                 .ToArray();
+            int completedCount = 0;
             foreach (SyncStateEntry entry in completedDirectories)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -219,11 +220,17 @@ namespace Cotton.Sync.Desktop.Platform
                 else
                 {
                     _localChangeSuppression?.SuppressProviderDirectoryWrite(syncPair.Id, syncPair.LocalRootPath, entry.RelativePath);
-                    _cloudFiles.CreateDirectoryPlaceholder(WindowsCloudFilesDirectoryRequestFactory.Create(syncPair, entry, entry.RelativePath));
+                    if (!_cloudFiles.EnsureDirectoryPlaceholder(
+                        WindowsCloudFilesDirectoryRequestFactory.Create(syncPair, entry, entry.RelativePath),
+                        createIfMissing: false))
+                    {
+                        continue;
+                    }
                 }
+                completedCount++;
             }
 
-            return completedDirectories.Length;
+            return completedCount;
         }
 
         private void RecordAvailabilityRecoveryCompleted(

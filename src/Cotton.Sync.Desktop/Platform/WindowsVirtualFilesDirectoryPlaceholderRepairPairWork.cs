@@ -106,6 +106,7 @@ namespace Cotton.Sync.Desktop.Platform
             }
 
             int repairedCount = 0;
+            int processedCount = 0;
             DateTime startedAtUtc = DateTime.UtcNow;
             PublishRepairProgress(syncPair.Id, request, startedAtUtc, repairedCount, directories.Count, isCompleted: false);
             try
@@ -122,9 +123,14 @@ namespace Cotton.Sync.Desktop.Platform
                         syncPair.Id,
                         syncPair.LocalRootPath,
                         directory.RelativePath);
-                    _cloudFiles.CreateDirectoryPlaceholder(WindowsCloudFilesDirectoryRequestFactory.Create(syncPair, directory, directory.RelativePath));
-                    repairedCount++;
-                    PublishRepairProgress(syncPair.Id, request, startedAtUtc, repairedCount, directories.Count, isCompleted: false);
+                    if (_cloudFiles.EnsureDirectoryPlaceholder(
+                        WindowsCloudFilesDirectoryRequestFactory.Create(syncPair, directory, directory.RelativePath),
+                        createIfMissing: false))
+                    {
+                        repairedCount++;
+                    }
+                    processedCount++;
+                    PublishRepairProgress(syncPair.Id, request, startedAtUtc, processedCount, directories.Count, isCompleted: false);
                 }
 
                 _cloudFiles.SetSyncRootInSyncState(syncPair);
@@ -136,7 +142,7 @@ namespace Cotton.Sync.Desktop.Platform
                     syncPair.Id,
                     request,
                     startedAtUtc,
-                    repairedCount,
+                    processedCount,
                     directories.Count,
                     isCompleted: true);
                 RecordRepairSummary(
@@ -150,7 +156,7 @@ namespace Cotton.Sync.Desktop.Platform
             }
 
             stopwatch.Stop();
-            PublishRepairProgress(syncPair.Id, request, startedAtUtc, repairedCount, directories.Count, isCompleted: true);
+            PublishRepairProgress(syncPair.Id, request, startedAtUtc, processedCount, directories.Count, isCompleted: true);
             RecordRepairSummary(
                 syncPair,
                 status: "completed",

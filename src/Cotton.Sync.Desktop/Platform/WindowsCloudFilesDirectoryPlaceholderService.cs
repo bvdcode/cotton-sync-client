@@ -19,7 +19,7 @@ namespace Cotton.Sync.Desktop.Platform
         WindowsCloudFilesPathGuard pathGuard,
         WindowsCloudFilesInSyncManager inSyncManager)
     {
-        public void CreateDirectoryPlaceholder(RemoteDirectoryMaterializationRequest request)
+        public bool EnsureDirectoryPlaceholder(RemoteDirectoryMaterializationRequest request, bool createIfMissing)
         {
             ArgumentNullException.ThrowIfNull(request);
             WindowsVirtualFilesRootSafetyResult safety = rootSafety.Validate(request.LocalRootPath);
@@ -35,11 +35,16 @@ namespace Cotton.Sync.Desktop.Platform
             byte[] syncRootIdentity = CreateSyncRootIdentity(syncPairId, request.RemoteRootNodeId);
             byte[] directoryIdentity = CreateDirectoryIdentity(request, normalizedPath);
 
-            registrationManager.EnsureRegistered(request.SyncPairId, safety.FullPath, syncRootIdentity);
             string fullPlaceholderPath = Path.Combine(
                 placeholderPath.BaseDirectoryPath,
                 placeholderPath.RelativeFileName);
-            bool directoryExists = Directory.Exists(fullPlaceholderPath);
+            bool directoryExists = IsExistingDirectory(fullPlaceholderPath);
+            if (!directoryExists && !createIfMissing)
+            {
+                return false;
+            }
+
+            registrationManager.EnsureRegistered(request.SyncPairId, safety.FullPath, syncRootIdentity);
             if (directoryExists && isReparsePoint(fullPlaceholderPath))
             {
                 if (!isCloudFilesReparsePoint(fullPlaceholderPath))
@@ -72,14 +77,14 @@ namespace Cotton.Sync.Desktop.Platform
                     throw;
                 }
 
-                return;
+                return true;
             }
 
             WindowsCloudFilesNativePlaceholder directoryPlaceholder = CreateDirectoryNativePlaceholder(
                 placeholderPath,
                 directoryIdentity,
                 request.RemoteDirectory);
-            if (!directoryExists || TryDeleteEmptyDirectory(fullPlaceholderPath))
+            if (!directoryExists || (createIfMissing && TryDeleteEmptyDirectory(fullPlaceholderPath)))
             {
                 CreateRemoteDirectoryPlaceholder(
                     request,
@@ -87,7 +92,7 @@ namespace Cotton.Sync.Desktop.Platform
                     normalizedPath,
                     fullPlaceholderPath,
                     directoryPlaceholder);
-                return;
+                return true;
             }
 
             ConvertExistingDirectoryPlaceholder(
@@ -97,6 +102,7 @@ namespace Cotton.Sync.Desktop.Platform
                 fullPlaceholderPath,
                 directoryIdentity,
                 directoryPlaceholder);
+            return true;
         }
 
         private void ValidateExistingDirectoryPlaceholderIdentity(
@@ -228,6 +234,18 @@ namespace Cotton.Sync.Desktop.Platform
                 localRootPath,
                 normalizedPath,
                 completedDetails);
+        }
+
+        private static bool IsExistingDirectory(string path)
+        {
+            try
+            {
+                return (File.GetAttributes(path) & FileAttributes.Directory) != 0;
+            }
+            catch (IOException exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+            {
+                return false;
+            }
         }
 
         private static bool TryDeleteEmptyDirectory(string directoryPath)
