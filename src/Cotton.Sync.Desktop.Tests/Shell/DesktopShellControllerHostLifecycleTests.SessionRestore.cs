@@ -61,9 +61,11 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             });
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public async Task LoadAsync_ClearsStoredSessionWhenRestoreIsUnauthorized(bool duringRefresh)
+        [TestCase(HttpStatusCode.Unauthorized, null, false)]
+        [TestCase(HttpStatusCode.Unauthorized, """{"status":401,"code":"authentication_policy","instance":"/api/v1/auth/refresh"}""", true)]
+        [TestCase(HttpStatusCode.NotFound, """{"status":404,"code":"not_found","instance":"/api/v1/auth/refresh"}""", true)]
+        public async Task LoadAsync_RequestsSignInWhenServerRejectsSession(
+            HttpStatusCode status, string? body, bool duringRefresh)
         {
             DesktopAppPaths paths = DesktopAppPaths.CreateForDataDirectory(_tempDirectory);
             Uri serverUrl = new("https://cotton.example.test/");
@@ -74,8 +76,8 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 RememberedServerUrl = serverUrl,
             });
             FakeDesktopApplicationHost host = FakeDesktopApplicationHost.Create(serverUrl);
-            CottonApiException unauthorized = new(HttpStatusCode.Unauthorized, null, "Unauthorized");
-            host.App.RestoreSessionException = duringRefresh ? new CottonTokenRefreshException(unauthorized) : unauthorized;
+            CottonApiException response = new(status, body, "Session rejected");
+            host.App.RestoreSessionException = duringRefresh ? new CottonTokenRefreshException(response) : response;
             QueueingDesktopSyncApplicationFactory factory = new QueueingDesktopSyncApplicationFactory(host.Host);
             using DesktopShellController controller = CreateController(paths, factory);
 
@@ -127,8 +129,12 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             });
         }
 
-        [Test]
-        public async Task RestoreStoredSessionAsync_ReconnectsAfterTemporaryServerLock()
+        [TestCase(HttpStatusCode.Locked, """{"locked":true}""", false)]
+        [TestCase(HttpStatusCode.Unauthorized, null, true)]
+        [TestCase(HttpStatusCode.NotFound, "404 page not found", true)]
+        [TestCase(HttpStatusCode.Forbidden, "<html>Access denied</html>", true)]
+        public async Task RestoreStoredSessionAsync_ReconnectsAfterServerRecovers(
+            HttpStatusCode status, string? body, bool duringRefresh)
         {
             DesktopAppPaths paths = DesktopAppPaths.CreateForDataDirectory(_tempDirectory);
             Uri serverUrl = new("https://cotton.example.test/");
@@ -139,13 +145,11 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 RememberedServerUrl = serverUrl,
             });
             FakeCottonTokenStore tokenStore = new FakeCottonTokenStore();
-            FakeDesktopApplicationHost lockedHost = FakeDesktopApplicationHost.Create(serverUrl, tokenStore);
-            lockedHost.App.RestoreSessionException = new CottonApiException(
-                HttpStatusCode.Locked,
-                "{\"locked\":true}",
-                "Cotton API request GET /api/v1/auth/me failed with status 423 (Locked).");
+            FakeDesktopApplicationHost unavailableHost = FakeDesktopApplicationHost.Create(serverUrl, tokenStore);
+            CottonApiException response = new(status, body, "Request failed");
+            unavailableHost.App.RestoreSessionException = duringRefresh ? new CottonTokenRefreshException(response) : response;
             FakeDesktopApplicationHost restoredHost = FakeDesktopApplicationHost.Create(serverUrl, tokenStore);
-            QueueingDesktopSyncApplicationFactory factory = new QueueingDesktopSyncApplicationFactory(lockedHost.Host, restoredHost.Host);
+            QueueingDesktopSyncApplicationFactory factory = new QueueingDesktopSyncApplicationFactory(unavailableHost.Host, restoredHost.Host);
             await using DesktopShellController controller = CreateController(
                 paths,
                 factory,

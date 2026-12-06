@@ -85,19 +85,6 @@ namespace Cotton.Sync.Desktop.Shell
                 : string.Empty;
         }
 
-        public static string FromSyncPairStatus(DesktopSyncPairStatusSnapshot pair)
-        {
-            return RequiresUserAction(pair)
-                ? Normalize(pair.LastError) ?? GenericSyncErrorMessage
-                : string.Empty;
-        }
-
-        internal static bool RequiresUserAction(DesktopSyncPairStatusSnapshot pair)
-        {
-            return pair.Status == "Error"
-                || (pair.Status is "Scanning" or "Syncing" && !string.IsNullOrWhiteSpace(pair.LastError));
-        }
-
         public static string FromSelfTest(DesktopSelfTestSnapshot selfTest)
         {
             ArgumentNullException.ThrowIfNull(selfTest);
@@ -116,7 +103,9 @@ namespace Cotton.Sync.Desktop.Shell
             switch (exception)
             {
                 case var _ when SyncFailureClassifier.IsSessionRefreshRejected(exception):
-                    return "Session expired. Sign in again to continue syncing.";
+                    return "Sign in to Cotton Cloud again to continue syncing.";
+                case CottonTokenRefreshException when SyncFailureClassifier.IsTransientConnectionFailure(exception):
+                    return TemporaryServerUnavailableMessage;
                 case CottonApiException apiException:
                     return NormalizeApiException(apiException)
                         ?? "Cotton API request failed. Check diagnostics and retry.";

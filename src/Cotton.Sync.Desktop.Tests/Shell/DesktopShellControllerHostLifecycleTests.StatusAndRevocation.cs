@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using System.Collections.Concurrent;
 using System.IO.Compression;
 using System.Net;
 using System.Text.Json;
@@ -48,8 +49,8 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             FakeDesktopApplicationHost host = FakeDesktopApplicationHost.Create(serverUrl);
             QueueingDesktopSyncApplicationFactory factory = new QueueingDesktopSyncApplicationFactory(host.Host);
             using DesktopShellController controller = CreateController(paths, factory);
-            List<DesktopSyncStatusSnapshot> statusEvents = new List<DesktopSyncStatusSnapshot>();
-            controller.StatusChanged += (_, status) => statusEvents.Add(status);
+            ConcurrentQueue<DesktopSyncStatusSnapshot> statusEvents = new();
+            controller.StatusChanged += (_, status) => statusEvents.Enqueue(status);
             Guid syncPairId = Guid.NewGuid();
             DateTime completedAtUtc = new(2026, 6, 4, 9, 0, 0, DateTimeKind.Utc);
 
@@ -68,7 +69,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 ],
                 DateTime.UtcNow));
 
-            DesktopSyncPairStatusSnapshot pairStatus = statusEvents.Last().SyncPairs.Single();
+            DesktopSyncPairStatusSnapshot pairStatus = statusEvents.SelectMany(status => status.SyncPairs).Last(pair => pair.Id == syncPairId);
             Assert.Multiple(() =>
             {
                 Assert.That(pairStatus.Id, Is.EqualTo(syncPairId));
@@ -120,8 +121,8 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             FakeDesktopApplicationHost host = FakeDesktopApplicationHost.Create(serverUrl);
             QueueingDesktopSyncApplicationFactory factory = new QueueingDesktopSyncApplicationFactory(host.Host);
             using DesktopShellController controller = CreateController(paths, factory);
-            List<DesktopSyncStatusSnapshot> statusEvents = new List<DesktopSyncStatusSnapshot>();
-            controller.StatusChanged += (_, status) => statusEvents.Add(status);
+            ConcurrentQueue<DesktopSyncStatusSnapshot> statusEvents = new();
+            controller.StatusChanged += (_, status) => statusEvents.Enqueue(status);
             Guid syncPairId = Guid.NewGuid();
             const string message = "Local file is not ready yet: Drafts/report.docx. Sync will retry.";
 
@@ -139,13 +140,14 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 ],
                 DateTime.UtcNow));
 
-            DesktopSyncPairStatusSnapshot pairStatus = statusEvents.Last().SyncPairs.Single();
+            DesktopSyncStatusSnapshot waiting = statusEvents.Last(status => status.SyncPairs.Any(pair => pair.Id == syncPairId));
+            DesktopSyncPairStatusSnapshot pairStatus = waiting.SyncPairs.Single();
             Assert.Multiple(() =>
             {
                 Assert.That(pairStatus.Status, Is.EqualTo("Waiting"));
                 Assert.That(pairStatus.LastError, Is.EqualTo(message));
                 Assert.That(pairStatus.CurrentOperation, Is.EqualTo(message));
-                Assert.That(DesktopActionRequiredMessageResolver.FromStatus(statusEvents.Last()), Is.Empty);
+                Assert.That(DesktopActionRequiredMessageResolver.FromStatus(waiting), Is.Empty);
             });
         }
 
@@ -190,8 +192,8 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             FakeDesktopApplicationHost host = FakeDesktopApplicationHost.Create(serverUrl);
             QueueingDesktopSyncApplicationFactory factory = new(host.Host);
             using DesktopShellController controller = CreateController(paths, factory, syncPairStore: syncPairStore);
-            List<DesktopSyncStatusSnapshot> statusEvents = [];
-            controller.StatusChanged += (_, status) => statusEvents.Add(status);
+            ConcurrentQueue<DesktopSyncStatusSnapshot> statusEvents = new();
+            controller.StatusChanged += (_, status) => statusEvents.Enqueue(status);
 
             await controller.LoadAsync();
             host.StatusPublisher.Publish(new SyncAppStatus(
@@ -207,7 +209,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 ],
                 DateTime.UtcNow));
 
-            DesktopSyncPairStatusSnapshot pairStatus = statusEvents.Last().SyncPairs.Single();
+            DesktopSyncPairStatusSnapshot pairStatus = statusEvents.SelectMany(status => status.SyncPairs).Last(pair => pair.Id == syncPair.Id);
             Assert.Multiple(() =>
             {
                 Assert.That(pairStatus.Status, Is.EqualTo("Error"));

@@ -80,7 +80,7 @@ namespace Cotton.Sync.App.Runners
                 _ when SyncFailureClassifier.IsTransientConnectionFailure(exception)
                     => "Cotton Cloud is temporarily unavailable. Cotton Sync will retry automatically.",
                 _ when SyncFailureClassifier.IsSessionRefreshRejected(exception)
-                    => "Session expired. Sign in again to continue syncing.",
+                    => "Sign in to Cotton Cloud again to continue syncing.",
                 CottonApiException apiException when apiException.StatusCode == HttpStatusCode.Unauthorized
                     => "Session expired. Sign in again to continue syncing.",
                 CottonApiException apiException when apiException.StatusCode == HttpStatusCode.Forbidden
