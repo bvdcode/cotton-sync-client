@@ -296,8 +296,11 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 return StartSyncRelease?.Task ?? Task.CompletedTask;
             }
 
+            public Action? SyncAllStarting { get; set; }
+
             public Task SyncAllAsync(CancellationToken cancellationToken = default)
             {
+                SyncAllStarting?.Invoke();
                 return Task.CompletedTask;
             }
 

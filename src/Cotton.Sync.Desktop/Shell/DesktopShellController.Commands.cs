@@ -45,6 +45,7 @@ namespace Cotton.Sync.Desktop.Shell
             }
 
             DesktopSyncApplicationHost host = RequireHost();
+            await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
             await EnsureSyncStartedAsync(host, cancellationToken).ConfigureAwait(false);
             if (syncPairId.HasValue)
             {
