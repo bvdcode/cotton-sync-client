@@ -81,11 +81,11 @@ namespace Cotton.Sync.Desktop.Platform
             }
 
             await FlushAvailabilityStateAsync(hydratedEntries, cancellationToken).ConfigureAwait(false);
-            int completedDirectories = CompleteRecoveredDirectories(
+            int completedDirectories = await CompleteRecoveredDirectoriesAsync(
                 syncPair,
                 directoryEntries,
                 completedDirectoryKeys.Except(failedDirectoryKeys, StringComparer.OrdinalIgnoreCase),
-                cancellationToken);
+                cancellationToken).ConfigureAwait(false);
             RecordAvailabilityRecoveryCompleted(
                 syncPair,
                 hydratedFiles,
@@ -196,7 +196,7 @@ namespace Cotton.Sync.Desktop.Platform
             hydratedEntries.Clear();
         }
 
-        private int CompleteRecoveredDirectories(
+        private async Task<int> CompleteRecoveredDirectoriesAsync(
             SyncPairSettings syncPair,
             IReadOnlyDictionary<string, SyncStateEntry> directoryEntries,
             IEnumerable<string> completedDirectoryKeys,
@@ -220,9 +220,9 @@ namespace Cotton.Sync.Desktop.Platform
                 else
                 {
                     _localChangeSuppression?.SuppressProviderDirectoryWrite(syncPair.Id, syncPair.LocalRootPath, entry.RelativePath);
-                    if (!_cloudFiles.EnsureDirectoryPlaceholder(
+                    if (!await _cloudFiles.FinalizeTrackedDirectoryAsync(
                         WindowsCloudFilesDirectoryRequestFactory.Create(syncPair, entry, entry.RelativePath),
-                        createIfMissing: false))
+                        _stateStore, cancellationToken).ConfigureAwait(false))
                     {
                         continue;
                     }

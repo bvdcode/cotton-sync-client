@@ -158,6 +158,11 @@ namespace Cotton.Sync.Desktop.Platform
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
             using SafeFileHandle handle = OpenPlaceholderForRead(filePath);
+            return ReadPlaceholderIdentity(handle);
+        }
+
+        private static byte[] ReadPlaceholderIdentity(SafeFileHandle handle)
+        {
             int bufferLength = PlaceholderBasicInfoIdentityOffset
                 + WindowsCloudFilesPlaceholderIdentity.MaximumIdentityLength;
             IntPtr buffer = Marshal.AllocHGlobal(bufferLength);
@@ -208,29 +213,34 @@ namespace Cotton.Sync.Desktop.Platform
             ThrowIfFailed(openResult, nameof(CfOpenFileWithOplock));
             try
             {
-                PinnedBuffer identity = PinnedBuffer.Pin(placeholderIdentity);
-                try
-                {
-                    int result = CfUpdatePlaceholderIdentity(
-                        protectedHandle,
-                        IntPtr.Zero,
-                        identity.Pointer,
-                        identity.Length,
-                        IntPtr.Zero,
-                        0,
-                        CfUpdateFlags.VerifyInSync | CfUpdateFlags.MarkInSync,
-                        IntPtr.Zero,
-                        IntPtr.Zero);
-                    ThrowIfFailed(result, nameof(CfUpdatePlaceholder));
-                }
-                finally
-                {
-                    identity.Dispose();
-                }
+                WritePlaceholderIdentity(protectedHandle, placeholderIdentity, CfUpdateFlags.VerifyInSync | CfUpdateFlags.MarkInSync);
             }
             finally
             {
                 CfCloseHandle(protectedHandle);
+            }
+        }
+
+        private static void WritePlaceholderIdentity(IntPtr handle, byte[] placeholderIdentity, CfUpdateFlags flags)
+        {
+            PinnedBuffer identity = PinnedBuffer.Pin(placeholderIdentity);
+            try
+            {
+                int result = CfUpdatePlaceholderIdentity(
+                    handle,
+                    IntPtr.Zero,
+                    identity.Pointer,
+                    identity.Length,
+                    IntPtr.Zero,
+                    0,
+                    flags,
+                    IntPtr.Zero,
+                    IntPtr.Zero);
+                ThrowIfFailed(result, nameof(CfUpdatePlaceholder));
+            }
+            finally
+            {
+                identity.Dispose();
             }
         }
 

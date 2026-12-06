@@ -36,10 +36,18 @@ namespace Cotton.Sync.Desktop.Platform
 
         void CreateDirectoryPlaceholder(RemoteDirectoryMaterializationRequest request)
         {
-            EnsureDirectoryPlaceholder(request, createIfMissing: true);
+            MarkDirectoryInSync(request);
         }
 
-        bool EnsureDirectoryPlaceholder(RemoteDirectoryMaterializationRequest request, bool createIfMissing)
+        ValueTask<bool> FinalizeTrackedDirectoryAsync(RemoteDirectoryMaterializationRequest request,
+            ISyncStateStore stateStore, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            MarkDirectoryInSync(request);
+            return ValueTask.FromResult(true);
+        }
+
+        private void MarkDirectoryInSync(RemoteDirectoryMaterializationRequest request)
         {
             ArgumentNullException.ThrowIfNull(request);
             if (!Guid.TryParse(request.SyncPairId, out Guid syncPairId))
@@ -59,7 +67,6 @@ namespace Cotton.Sync.Desktop.Platform
                     IsEnabled = true,
                 },
                 request.RelativePath);
-            return true;
         }
 
         void DehydratePlaceholder(SyncPairSettings syncPair, string relativePath);

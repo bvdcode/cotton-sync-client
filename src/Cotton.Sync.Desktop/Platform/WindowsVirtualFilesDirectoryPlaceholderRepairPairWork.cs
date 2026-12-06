@@ -123,9 +123,9 @@ namespace Cotton.Sync.Desktop.Platform
                         syncPair.Id,
                         syncPair.LocalRootPath,
                         directory.RelativePath);
-                    if (_cloudFiles.EnsureDirectoryPlaceholder(
+                    if (await _cloudFiles.FinalizeTrackedDirectoryAsync(
                         WindowsCloudFilesDirectoryRequestFactory.Create(syncPair, directory, directory.RelativePath),
-                        createIfMissing: false))
+                        _stateStore, cancellationToken).ConfigureAwait(false))
                     {
                         repairedCount++;
                     }

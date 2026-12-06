@@ -241,7 +241,7 @@ namespace Cotton.Sync.Desktop.Platform
                         .ConfigureAwait(false);
                     return;
                 case SyncEntryKind.Directory:
-                    FinalizeDirectoryPlaceholder(syncPair, relativePath, state);
+                    await FinalizeDirectoryPlaceholderAsync(syncPair, relativePath, state, cancellationToken).ConfigureAwait(false);
                     return;
                 default:
                     throw CreateMissingFinalizationStateException(relativePath);
@@ -294,7 +294,7 @@ namespace Cotton.Sync.Desktop.Platform
                     .ConfigureAwait(false);
                 if (directoryState is { Kind: SyncEntryKind.Directory })
                 {
-                    FinalizeDirectoryPlaceholder(syncPair, directoryPath, directoryState);
+                    await FinalizeDirectoryPlaceholderAsync(syncPair, directoryPath, directoryState, cancellationToken).ConfigureAwait(false);
                     recordFinalizedPath();
                     continue;
                 }
@@ -320,10 +320,11 @@ namespace Cotton.Sync.Desktop.Platform
                 + ".");
         }
 
-        private void FinalizeDirectoryPlaceholder(
+        private async ValueTask FinalizeDirectoryPlaceholderAsync(
             SyncPairSettings syncPair,
             string relativePath,
-            SyncStateEntry directoryState)
+            SyncStateEntry directoryState,
+            CancellationToken cancellationToken)
         {
             if (directoryState.RemoteNodeId is null)
             {
@@ -331,9 +332,9 @@ namespace Cotton.Sync.Desktop.Platform
                 return;
             }
 
-            _cloudFiles.EnsureDirectoryPlaceholder(
+            await _cloudFiles.FinalizeTrackedDirectoryAsync(
                 WindowsCloudFilesDirectoryRequestFactory.Create(syncPair, directoryState, relativePath),
-                createIfMissing: false);
+                _stateStore, cancellationToken).ConfigureAwait(false);
         }
 
         private void PublishFinalizationProgress(

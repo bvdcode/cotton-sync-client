@@ -146,12 +146,13 @@ namespace Cotton.Sync.Desktop.Platform
 
         public void CreateDirectoryPlaceholder(RemoteDirectoryMaterializationRequest request)
         {
-            EnsureDirectoryPlaceholder(request, createIfMissing: true);
+            _directoryPlaceholderService.CreateDirectoryPlaceholder(request);
         }
 
-        public bool EnsureDirectoryPlaceholder(RemoteDirectoryMaterializationRequest request, bool createIfMissing)
+        public ValueTask<bool> FinalizeTrackedDirectoryAsync(RemoteDirectoryMaterializationRequest request,
+            ISyncStateStore stateStore, CancellationToken cancellationToken)
         {
-            return _directoryPlaceholderService.EnsureDirectoryPlaceholder(request, createIfMissing);
+            return _directoryPlaceholderService.FinalizeTrackedDirectoryAsync(request, stateStore, cancellationToken);
         }
 
         public void DehydratePlaceholder(SyncPairSettings syncPair, string relativePath)

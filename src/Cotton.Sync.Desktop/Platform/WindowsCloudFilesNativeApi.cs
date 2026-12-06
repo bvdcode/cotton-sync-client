@@ -239,6 +239,7 @@ namespace Cotton.Sync.Desktop.Platform
         [Flags]
         private enum CfUpdateFlags : uint
         {
+            None = 0,
             VerifyInSync = 0x00000001,
             MarkInSync = 0x00000002,
             Dehydrate = 0x00000004,

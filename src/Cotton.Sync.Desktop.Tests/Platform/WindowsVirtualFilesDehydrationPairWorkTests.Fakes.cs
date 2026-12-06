@@ -149,11 +149,12 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 
             public List<RemoteDirectoryMaterializationRequest> CreatedDirectories { get; } = [];
 
-            public bool EnsureDirectoryPlaceholder(RemoteDirectoryMaterializationRequest request, bool createIfMissing)
+            public ValueTask<bool> FinalizeTrackedDirectoryAsync(RemoteDirectoryMaterializationRequest request,
+                ISyncStateStore stateStore, CancellationToken cancellationToken)
             {
                 CreatedDirectories.Add(request);
                 InSyncPaths.Add(request.RelativePath);
-                return true;
+                return ValueTask.FromResult(true);
             }
 
             public RemoteFilePlaceholderResult CreateFilePlaceholder(RemoteFilePlaceholderRequest request)

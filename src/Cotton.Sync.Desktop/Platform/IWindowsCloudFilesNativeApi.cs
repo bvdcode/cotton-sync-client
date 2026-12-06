@@ -45,6 +45,11 @@ namespace Cotton.Sync.Desktop.Platform
             throw new NotSupportedException("Cloud Files placeholder identity inspection is not supported by this native API.");
         }
 
+        bool ReplaceDirectoryIdentity(string directoryPath, byte[] expectedIdentity, byte[] currentIdentity)
+        {
+            throw new NotSupportedException("Directory identity replacement is not supported by this native API.");
+        }
+
         void UpdatePlaceholderIdentity(string filePath, byte[] placeholderIdentity)
         {
             throw new NotSupportedException("Cloud Files placeholder identity updates are not supported by this native API.");
