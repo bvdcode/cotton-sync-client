@@ -43,6 +43,21 @@ namespace Cotton.Sync.Desktop.Platform
         }
 
         [StructLayout(LayoutKind.Sequential)]
+        private struct CfPlaceholderStandardInfo
+        {
+            public long OnDiskDataSize;
+            public long ValidatedDataSize;
+            public long ModifiedDataSize;
+            public long PropertiesSize;
+            public CfPinState PinState;
+            public CfInSyncState InSyncState;
+            public long FileId;
+            public long SyncRootFileId;
+            public uint FileIdentityLength;
+            public byte FileIdentity;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
         private readonly struct CfFsMetadata
         {
             private readonly FileBasicInfo _basicInfo;
@@ -70,6 +85,11 @@ namespace Cotton.Sync.Desktop.Platform
                         FileAttributes = (uint)FileAttributes.Archive,
                     },
                     fileSize);
+            }
+
+            public static CfFsMetadata UpdateRemoteOnlyFile(long fileSize, DateTime updatedAtUtc)
+            {
+                return new CfFsMetadata(new FileBasicInfo { LastWriteTime = ToFileTimeUtc(updatedAtUtc) }, fileSize);
             }
 
             public static CfFsMetadata CreateDirectory(DateTime createdAtUtc, DateTime updatedAtUtc)

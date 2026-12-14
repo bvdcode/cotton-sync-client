@@ -188,6 +188,7 @@ namespace Cotton.Sync.Desktop.Platform
         private enum CfPlaceholderInfoClass
         {
             Basic = 0,
+            Standard = 1,
         }
 
         [Flags]

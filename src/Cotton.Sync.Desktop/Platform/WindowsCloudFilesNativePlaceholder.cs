@@ -10,5 +10,6 @@ namespace Cotton.Sync.Desktop.Platform
         long FileSizeBytes,
         DateTime CreatedAtUtc,
         DateTime UpdatedAtUtc,
-        bool IsDirectory = false);
+        bool IsDirectory = false,
+        byte[]? ExistingFileIdentity = null);
 }
