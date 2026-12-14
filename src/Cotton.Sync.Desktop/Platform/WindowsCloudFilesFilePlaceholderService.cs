@@ -352,10 +352,9 @@ namespace Cotton.Sync.Desktop.Platform
                 placeholderPath.BaseDirectoryPath,
                 placeholderPath.RelativeFileName);
             bool updateExistingPlaceholder = File.Exists(fullPlaceholderPath) && isReparsePoint(fullPlaceholderPath);
-            if (updateExistingPlaceholder)
-            {
-                ValidateExistingFilePlaceholderIdentity(request, syncPairId, normalizedPath, fullPlaceholderPath);
-            }
+            byte[]? existingIdentity = updateExistingPlaceholder
+                ? ValidateExistingFilePlaceholderIdentity(request, syncPairId, normalizedPath, fullPlaceholderPath)
+                : null;
 
             WindowsCloudFilesNativePlaceholder nativePlaceholder = new(
                 placeholderPath.BaseDirectoryPath,
@@ -363,7 +362,8 @@ namespace Cotton.Sync.Desktop.Platform
                 fileIdentity,
                 request.RemoteFile.SizeBytes,
                 request.RemoteFile.CreatedAt,
-                request.RemoteFile.UpdatedAt);
+                request.RemoteFile.UpdatedAt,
+                ExistingFileIdentity: existingIdentity);
 
             return new PreparedFilePlaceholder(
                 index,
@@ -377,7 +377,7 @@ namespace Cotton.Sync.Desktop.Platform
                 request.ExistingHydrationState);
         }
 
-        private void ValidateExistingFilePlaceholderIdentity(
+        private byte[]? ValidateExistingFilePlaceholderIdentity(
             RemoteFilePlaceholderRequest request,
             Guid syncPairId,
             string normalizedPath,
@@ -390,8 +390,8 @@ namespace Cotton.Sync.Desktop.Platform
                     "An existing non-Cloud Files reparse point blocks this cloud item.");
             }
 
-            WindowsCloudFilesPlaceholderIdentity identity = WindowsCloudFilesPlaceholderIdentity.Parse(
-                nativeApi.GetPlaceholderIdentity(fullPlaceholderPath));
+            byte[] existingIdentity = nativeApi.GetPlaceholderIdentity(fullPlaceholderPath);
+            WindowsCloudFilesPlaceholderIdentity identity = WindowsCloudFilesPlaceholderIdentity.Parse(existingIdentity);
             if (!identity.CanRefresh(request))
             {
                 diagnostics.Record("validate-file-identity", "mismatch", request.SyncPairId,
@@ -409,6 +409,9 @@ namespace Cotton.Sync.Desktop.Platform
                     request.LocalRootPath, normalizedPath,
                     $"The remote file at this path was replaced: previous file={identity.NodeFileId:D}, current file={request.RemoteFile.Id:D}.");
             }
+
+            return string.Equals(SyncPath.Normalize(identity.RelativePath), normalizedPath, StringComparison.OrdinalIgnoreCase)
+                ? existingIdentity : null;
         }
     }
 }

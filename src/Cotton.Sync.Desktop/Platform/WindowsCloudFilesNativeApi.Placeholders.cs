@@ -142,7 +142,9 @@ namespace Cotton.Sync.Desktop.Platform
                         nameof(CreateFile), HResultFromWin32(Marshal.GetLastWin32Error()));
                 }
 
-                UpdatePlaceholderMetadata(handle.DangerousGetHandle(), placeholder);
+                CfFsMetadata directory = CfFsMetadata.CreateDirectory(placeholder.CreatedAtUtc, placeholder.UpdatedAtUtc);
+                ThrowIfFailed(UpdatePlaceholderMetadata(handle.DangerousGetHandle(), placeholder.FileIdentity,
+                    directory, CreateUpdateFlags(isDirectory: true)), nameof(CfUpdatePlaceholder));
                 return;
             }
 
@@ -151,43 +153,41 @@ namespace Cotton.Sync.Desktop.Platform
                 CfOpenFileFlags.Exclusive | CfOpenFileFlags.WriteAccess,
                 out IntPtr protectedHandle);
             ThrowIfFailed(openResult, nameof(CfOpenFileWithOplock));
+            int result;
             try
             {
-                UpdatePlaceholderMetadata(protectedHandle, placeholder);
+                CfFsMetadata file = CfFsMetadata.CreateFile(
+                    placeholder.FileSizeBytes, placeholder.CreatedAtUtc, placeholder.UpdatedAtUtc);
+                result = UpdatePlaceholderMetadata(protectedHandle, placeholder.FileIdentity, file, CreateUpdateFlags(isDirectory: false));
             }
             finally
             {
                 CfCloseHandle(protectedHandle);
             }
+
+            if (result == CloudFileNotInSync && placeholder.ExistingFileIdentity is not null)
+            {
+                result = UpdateUnmodifiedRemoteOnlyFile(filePath, placeholder, placeholder.ExistingFileIdentity);
+            }
+
+            ThrowIfFailed(result, nameof(CfUpdatePlaceholder));
         }
 
-        private static void UpdatePlaceholderMetadata(IntPtr handle, WindowsCloudFilesNativePlaceholder placeholder)
+        private static int UpdatePlaceholderMetadata(
+            IntPtr handle, byte[] identity, CfFsMetadata metadata, CfUpdateFlags flags, long updateUsn = 0)
         {
-            PinnedBuffer fileIdentity = PinnedBuffer.Pin(placeholder.FileIdentity);
-            try
-            {
-                CfFsMetadata metadata = placeholder.IsDirectory
-                    ? CfFsMetadata.CreateDirectory(placeholder.CreatedAtUtc, placeholder.UpdatedAtUtc)
-                    : CfFsMetadata.CreateFile(
-                        placeholder.FileSizeBytes,
-                        placeholder.CreatedAtUtc,
-                        placeholder.UpdatedAtUtc);
-                int result = CfUpdatePlaceholder(
-                    handle,
-                    ref metadata,
-                    fileIdentity.Pointer,
-                    fileIdentity.Length,
-                    IntPtr.Zero,
-                    0,
-                    CreateUpdateFlags(placeholder.IsDirectory),
-                    IntPtr.Zero,
-                    IntPtr.Zero);
-                ThrowIfFailed(result, nameof(CfUpdatePlaceholder));
-            }
-            finally
-            {
-                fileIdentity.Dispose();
-            }
+            using PinnedBuffer fileIdentity = PinnedBuffer.Pin(identity);
+            using PinnedBuffer usn = PinnedBuffer.Pin(updateUsn == 0 ? null : BitConverter.GetBytes(updateUsn));
+            return CfUpdatePlaceholder(
+                handle,
+                ref metadata,
+                fileIdentity.Pointer,
+                fileIdentity.Length,
+                IntPtr.Zero,
+                0,
+                flags,
+                usn.Pointer,
+                IntPtr.Zero);
         }
     }
 }

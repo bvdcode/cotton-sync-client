@@ -25,6 +25,11 @@ namespace Cotton.Sync.Desktop.Platform
             out FileAttributeTagInfo lpFileInformation,
             uint dwBufferSize);
 
+        [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
+        private static extern bool DeviceIoControl(
+            SafeFileHandle handle, uint controlCode, IntPtr inputBuffer, uint inputLength,
+            [Out] byte[] outputBuffer, uint outputLength, out uint returned, IntPtr overlapped);
+
         [DllImport("CldApi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
         private static extern int CfRegisterSyncRoot(
             string SyncRootPath,

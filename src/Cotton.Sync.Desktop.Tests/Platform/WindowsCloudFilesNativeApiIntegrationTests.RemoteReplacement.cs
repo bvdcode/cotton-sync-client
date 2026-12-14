@@ -18,9 +18,13 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         [TestCase(true, false, false, false)]
         [TestCase(true, true, false, false)]
         [TestCase(true, false, false, true)]
+        [TestCase(false, false, false, false, true, false)]
+        [TestCase(false, false, true, false, true, false)]
+        [TestCase(false, false, false, false, true, true)]
         [Explicit("Registers a temporary Windows Cloud Files sync root.")]
         public async Task RefreshPlaceholder_AfterRemoteFileReplacementPreservesAvailabilityAndLocalEdits(
-            bool hydrated, bool pinned, bool sameContent, bool locallyEdited)
+            bool hydrated, bool pinned, bool sameContent, bool locallyEdited,
+            bool clearInSync = false, bool changeTimestamp = false)
         {
             string root = Path.Combine(Path.GetTempPath(), "cotton-cloud-files-reuploaded-" + Guid.NewGuid().ToString("N"));
             Guid pairId = Guid.NewGuid();
@@ -61,7 +65,18 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                     Assert.That((await ReadExternallyAsync(path)).Trim().ToLowerInvariant(), Is.EqualTo(originalHash));
                 }
 
-                nativeApi.SetInSyncState(path);
+                DateTime localTimestamp = remote.UpdatedAt.AddHours(1);
+                if (changeTimestamp)
+                {
+                    File.SetLastWriteTimeUtc(path, localTimestamp);
+                }
+
+                nativeApi.SetInSyncState(path, inSync: !clearInSync);
+                if (clearInSync)
+                {
+                    Assert.That(nativeApi.GetPlaceholderState(path).HasFlag(WindowsCloudFilesPlaceholderState.InSync), Is.False);
+                    Assert.That(File.GetAttributes(path).HasFlag(FileAttributes.Offline), Is.True);
+                }
                 if (pinned)
                 {
                     nativeApi.SetPinState(path, WindowsCloudFilesPinState.Pinned);
@@ -73,11 +88,29 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                     ContentHash = replacementHash, SizeBytes = replacement.Length, ETag = "replacement",
                     CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow,
                 };
+                if (clearInSync && sameContent)
+                {
+                    reuploaded = remote;
+                }
+
                 request = request with
                 {
                     RemoteFile = reuploaded,
                     ExistingHydrationState = hydrated ? SyncPlaceholderHydrationState.Hydrated : SyncPlaceholderHydrationState.RemoteOnly,
                 };
+                if (changeTimestamp)
+                {
+                    WindowsCloudFilesNativeException? exception = Assert.Throws<WindowsCloudFilesNativeException>(
+                        () => adapter.CreateFilePlaceholder(request));
+                    Assert.Multiple(() =>
+                    {
+                        Assert.That(exception!.HResult, Is.EqualTo(unchecked((int)0x80070179)));
+                        Assert.That(File.GetLastWriteTimeUtc(path), Is.EqualTo(localTimestamp));
+                        Assert.That(nativeApi.GetPlaceholderIdentity(path), Is.EqualTo(previous.PlaceholderIdentity));
+                    });
+                    return;
+                }
+
                 if (locallyEdited)
                 {
                     const string localContent = "Local changes must survive remote replacement";
@@ -109,6 +142,13 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                     Assert.That(((int)File.GetAttributes(path) & 0x00080000) != 0, Is.EqualTo(pinned));
                     Assert.That(nativeApi.GetPlaceholderState(path).HasFlag(WindowsCloudFilesPlaceholderState.InSync), Is.True);
                 });
+                if (clearInSync)
+                {
+                    Assert.That(File.GetAttributes(path).HasFlag(FileAttributes.Offline), Is.True);
+                    Assert.That(new FileInfo(path).Length, Is.EqualTo(replacement.Length));
+                    Assert.That(provider.DownloadCount, Is.Zero);
+                }
+
                 Assert.That((await ReadExternallyAsync(path)).Trim().ToLowerInvariant(), Is.EqualTo(replacementHash));
             }
             finally
