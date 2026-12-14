@@ -174,10 +174,9 @@ namespace Cotton.Sync.Desktop.Platform
         }
 
         private static int UpdatePlaceholderMetadata(
-            IntPtr handle, byte[] identity, CfFsMetadata metadata, CfUpdateFlags flags, long updateUsn = 0)
+            IntPtr handle, byte[] identity, CfFsMetadata metadata, CfUpdateFlags flags)
         {
             using PinnedBuffer fileIdentity = PinnedBuffer.Pin(identity);
-            using PinnedBuffer usn = PinnedBuffer.Pin(updateUsn == 0 ? null : BitConverter.GetBytes(updateUsn));
             return CfUpdatePlaceholder(
                 handle,
                 ref metadata,
@@ -186,7 +185,7 @@ namespace Cotton.Sync.Desktop.Platform
                 IntPtr.Zero,
                 0,
                 flags,
-                usn.Pointer,
+                IntPtr.Zero,
                 IntPtr.Zero);
         }
     }
