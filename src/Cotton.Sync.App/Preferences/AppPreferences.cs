@@ -43,6 +43,9 @@ namespace Cotton.Sync.App.Preferences
         /// </summary>
         public AppThemeMode ThemeMode { get; set; } = AppThemeMode.Dark;
 
+        /// <summary>Gets the network settings saved separately from general preferences.</summary>
+        public BandwidthPreferences Bandwidth { get; internal init; } = BandwidthPreferences.Default;
+
         /// <summary>
         /// Gets or sets the UTC creation timestamp.
         /// </summary>

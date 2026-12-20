@@ -176,6 +176,13 @@ namespace Cotton.Sync.Desktop.Shell
             await _preferencesStore.SaveAsync(preferences, cancellationToken).ConfigureAwait(false);
         }
 
+        public async Task SetBandwidthAsync(BandwidthPreferences preferences, CancellationToken cancellationToken = default)
+        {
+            await _preferencesStore.InitializeAsync(cancellationToken).ConfigureAwait(false);
+            await _preferencesStore.SaveBandwidthAsync(preferences, cancellationToken).ConfigureAwait(false);
+            _factory.Bandwidth.Apply(preferences);
+        }
+
         public async Task SetThemeModeAsync(AppThemeMode themeMode, CancellationToken cancellationToken = default)
         {
             ValidateThemeMode(themeMode);

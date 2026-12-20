@@ -1532,53 +1532,95 @@
                        Focusable="True"
                        IsTabStop="True"
                        TabIndex="1">
-                <StackPanel Margin="0,10,0,0"
-                            Spacing="14">
-                  <StackPanel Spacing="6">
-                    <TextBlock Text="Appearance"
-                               FontWeight="SemiBold" />
-                    <ComboBox SelectedIndex="{Binding ThemeModeIndex}"
-                              HorizontalAlignment="Stretch">
-                      <ComboBoxItem Content="System" />
-                      <ComboBoxItem Content="Light" />
-                      <ComboBoxItem Content="Dark" />
-                    </ComboBox>
+                <ScrollViewer Margin="0,10,-12,0"
+                              VerticalScrollBarVisibility="Auto">
+                  <StackPanel Spacing="14" Margin="0,0,12,0">
+                    <StackPanel Spacing="6">
+                      <TextBlock Text="Bandwidth"
+                                 FontWeight="SemiBold" />
+                      <ComboBox SelectedIndex="{Binding BandwidthModeIndex}"
+                                AutomationProperties.Name="Bandwidth mode"
+                                HorizontalAlignment="Stretch">
+                        <ComboBoxItem Content="Adaptive" />
+                        <ComboBoxItem Content="Manual limits" />
+                        <ComboBoxItem Content="Unlimited" />
+                      </ComboBox>
+                      <Grid ColumnDefinitions="*,*" ColumnSpacing="10"
+                            IsVisible="{Binding IsManualBandwidth}">
+                        <StackPanel Spacing="4">
+                          <TextBlock Text="Download (Mbps)" Classes="secondary" FontSize="12" />
+                          <NumericUpDown x:Name="DownloadLimit"
+                                         Value="{Binding DownloadLimitMbps, Mode=TwoWay}"
+                                         Minimum="{Binding MinimumBandwidthMbps}"
+                                         Maximum="{Binding MaximumBandwidthMbps}"
+                                         FormatString="0" ParsingNumberStyle="Integer"
+                                         ClipValueToMinMax="True"
+                                         LostFocus="OnBandwidthLimitLostFocus"
+                                         AutomationProperties.Name="Download limit in Mbps" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="4">
+                          <TextBlock Text="Upload (Mbps)" Classes="secondary" FontSize="12" />
+                          <NumericUpDown x:Name="UploadLimit"
+                                         Value="{Binding UploadLimitMbps, Mode=TwoWay}"
+                                         Minimum="{Binding MinimumBandwidthMbps}"
+                                         Maximum="{Binding MaximumBandwidthMbps}"
+                                         FormatString="0" ParsingNumberStyle="Integer"
+                                         ClipValueToMinMax="True"
+                                         LostFocus="OnBandwidthLimitLostFocus"
+                                         AutomationProperties.Name="Upload limit in Mbps" />
+                        </StackPanel>
+                      </Grid>
+                    </StackPanel>
+
+                    <Border Height="1"
+                            Background="{DynamicResource CottonBorderBrush}" />
+
+                    <StackPanel Spacing="6">
+                      <TextBlock Text="Appearance"
+                                 FontWeight="SemiBold" />
+                      <ComboBox SelectedIndex="{Binding ThemeModeIndex}"
+                                HorizontalAlignment="Stretch">
+                        <ComboBoxItem Content="System" />
+                        <ComboBoxItem Content="Light" />
+                        <ComboBoxItem Content="Dark" />
+                      </ComboBox>
+                    </StackPanel>
+
+                    <Border Height="1"
+                            Background="{DynamicResource CottonBorderBrush}" />
+
+                    <StackPanel Spacing="6">
+                      <TextBlock Text="Notifications"
+                                 FontWeight="SemiBold" />
+                      <CheckBox Content="Show notifications"
+                                IsChecked="{Binding EnableNotifications}" />
+                      <TextBlock Text="Initial sync, conflicts, and action-required errors."
+                                 Classes="secondary"
+                                 FontSize="12"
+                                 TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <Border Height="1"
+                            Background="{DynamicResource CottonBorderBrush}" />
+
+                    <StackPanel Spacing="6">
+                      <TextBlock Text="Startup"
+                                 FontWeight="SemiBold" />
+                      <CheckBox Content="Launch on startup"
+                                IsVisible="{Binding IsStartWithOperatingSystemSupported}"
+                                IsChecked="{Binding StartWithOperatingSystem}" />
+                      <TextBlock Text="{Binding AutostartStatusText}"
+                                 Classes="secondary"
+                                 FontSize="12"
+                                 TextWrapping="Wrap" />
+                      <TextBlock Text="{Binding TrayLifecycleStatusText}"
+                                 Classes="secondary"
+                                 FontSize="12"
+                                 TextWrapping="Wrap"
+                                 IsVisible="{Binding IsTrayLifecycleUnsupported}" />
+                    </StackPanel>
                   </StackPanel>
-
-                  <Border Height="1"
-                          Background="{DynamicResource CottonBorderBrush}" />
-
-                  <StackPanel Spacing="6">
-                    <TextBlock Text="Notifications"
-                               FontWeight="SemiBold" />
-                    <CheckBox Content="Show notifications"
-                              IsChecked="{Binding EnableNotifications}" />
-                    <TextBlock Text="Initial sync, conflicts, and action-required errors."
-                               Classes="secondary"
-                               FontSize="12"
-                               TextWrapping="Wrap" />
-                  </StackPanel>
-
-                  <Border Height="1"
-                          Background="{DynamicResource CottonBorderBrush}" />
-
-                  <StackPanel Spacing="6">
-                    <TextBlock Text="Startup"
-                               FontWeight="SemiBold" />
-                    <CheckBox Content="Launch on startup"
-                              IsVisible="{Binding IsStartWithOperatingSystemSupported}"
-                              IsChecked="{Binding StartWithOperatingSystem}" />
-                    <TextBlock Text="{Binding AutostartStatusText}"
-                               Classes="secondary"
-                               FontSize="12"
-                               TextWrapping="Wrap" />
-                    <TextBlock Text="{Binding TrayLifecycleStatusText}"
-                               Classes="secondary"
-                               FontSize="12"
-                               TextWrapping="Wrap"
-                               IsVisible="{Binding IsTrayLifecycleUnsupported}" />
-                  </StackPanel>
-                </StackPanel>
+                </ScrollViewer>
               </TabItem>
 
               <TabItem Header="Diagnostics"

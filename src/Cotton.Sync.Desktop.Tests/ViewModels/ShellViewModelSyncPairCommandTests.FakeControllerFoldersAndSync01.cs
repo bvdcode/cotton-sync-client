@@ -161,6 +161,14 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
                 throw new NotSupportedException();
             }
 
+            public BandwidthPreferences? SavedBandwidth { get; private set; }
+
+            public Task SetBandwidthAsync(BandwidthPreferences preferences, CancellationToken cancellationToken = default)
+            {
+                SavedBandwidth = preferences;
+                return Task.CompletedTask;
+            }
+
             public Task SetThemeModeAsync(AppThemeMode themeMode, CancellationToken cancellationToken = default)
             {
                 throw new NotSupportedException();

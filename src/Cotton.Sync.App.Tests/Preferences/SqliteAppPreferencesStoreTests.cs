@@ -2,6 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using System.Data.Common;
+using Microsoft.EntityFrameworkCore;
 using Cotton.Sync.App.Preferences;
 using Cotton.Sync.App.SyncPairs;
 using Cotton.Sync.App.State;
@@ -26,6 +27,58 @@ namespace Cotton.Sync.App.Tests.Preferences
             {
                 Directory.Delete(_tempDirectory, recursive: true);
             }
+        }
+
+        [Test]
+        public async Task InitializeAsync_UpgradesExistingSettingsToAdaptiveWithoutChangingOtherPreferences()
+        {
+            SqliteAppPreferencesStore store = CreateStore();
+            await store.InitializeAsync();
+            await store.SaveAsync(new AppPreferences { RememberedUsername = "sample", EnableNotifications = false });
+            await using (SyncAppDbContext context = new SqliteSyncAppDbContextFactory(DatabasePath()).Create())
+            {
+                await context.Database.MigrateAsync("20260822015346_AdoptBaseEntities");
+            }
+
+            await store.InitializeAsync();
+            AppPreferences upgraded = await store.GetAsync();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(upgraded.Bandwidth.Mode, Is.EqualTo(BandwidthMode.Adaptive));
+                Assert.That(upgraded.RememberedUsername, Is.EqualTo("sample"));
+                Assert.That(upgraded.EnableNotifications, Is.False);
+            });
+        }
+
+        [Test]
+        public async Task SaveBandwidthAsync_PreservesBothKindsOfSettingsAcrossReopenAndStaleGeneralSave()
+        {
+            SqliteAppPreferencesStore store = CreateStore();
+            await store.InitializeAsync();
+            AppPreferences original = await store.GetAsync();
+            BandwidthPreferences limits = new(BandwidthMode.Manual, 500, 12);
+            await store.SaveBandwidthAsync(limits);
+            original.ThemeMode = AppThemeMode.Light;
+            await store.SaveAsync(original);
+
+            SqliteAppPreferencesStore reopened = CreateStore();
+            await reopened.InitializeAsync();
+            AppPreferences saved = await reopened.GetAsync();
+            Assert.Multiple(() =>
+            {
+                Assert.That(original.Bandwidth.Mode, Is.EqualTo(BandwidthMode.Adaptive));
+                Assert.That(saved.Bandwidth, Is.EqualTo(limits));
+                Assert.That(saved.ThemeMode, Is.EqualTo(AppThemeMode.Light));
+            });
+        }
+
+        [TestCase(BandwidthMode.Adaptive, 0, 25)]
+        [TestCase(BandwidthMode.Manual, 1, 10001)]
+        [TestCase((BandwidthMode)15, 10, 10)]
+        public void BandwidthPreferences_RejectsInvalidValues(BandwidthMode mode, int down, int up)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new BandwidthPreferences(mode, down, up));
         }
 
         [Test]

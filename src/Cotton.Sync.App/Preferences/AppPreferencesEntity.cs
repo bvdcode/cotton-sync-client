@@ -39,6 +39,15 @@ namespace Cotton.Sync.App.Preferences
         [Column("is_sync_paused")]
         public bool IsSyncPaused { get; set; }
 
+        [Column("bandwidth_mode")]
+        public BandwidthMode BandwidthMode { get; set; }
+
+        [Column("download_limit_mbps")]
+        public int? DownloadLimitMbps { get; set; }
+
+        [Column("upload_limit_mbps")]
+        public int? UploadLimitMbps { get; set; }
+
         [Column("theme_mode")]
         public AppThemeMode ThemeMode { get; set; }
     }

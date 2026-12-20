@@ -253,11 +253,7 @@ namespace Cotton.Sync.Desktop.Startup
             return new DesktopShellController(
                 paths,
                 new DesktopSyncApplicationFactory(paths, loggerFactory, platformCommands,
-                    () => new HttpClient(new LiveSyncBarrierHttpMessageHandler(
-                        manifestBarrier, DesktopHttpClientFactory.CreateHandler()))
-                    {
-                        Timeout = TimeSpan.FromSeconds(30),
-                    }),
+                    bandwidth => new LiveSyncBarrierHttpMessageHandler(manifestBarrier, DesktopHttpClientFactory.CreateHandler(bandwidth))),
                 new SqliteAppPreferencesStore(paths.AppDatabasePath),
                 new SqliteSyncPairSettingsStore(paths.AppDatabasePath),
                 platformCommands,

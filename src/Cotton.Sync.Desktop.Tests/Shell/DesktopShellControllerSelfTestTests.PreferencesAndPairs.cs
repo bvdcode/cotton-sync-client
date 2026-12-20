@@ -22,6 +22,30 @@ namespace Cotton.Sync.Desktop.Tests.Shell
     public partial class DesktopShellControllerSelfTestTests
     {
         [Test]
+        public async Task Bandwidth_AppliesLiveAndRestoresBeforeStartingTheNextSession()
+        {
+            DesktopAppPaths paths = DesktopAppPaths.CreateForDataDirectory(_tempDirectory);
+            DesktopSyncApplicationFactory factory = new(paths);
+            BandwidthPreferences preferences = new(BandwidthMode.Manual, 320, 24);
+            using (DesktopShellController controller = CreateController(paths,
+                new SqliteSyncPairSettingsStore(paths.AppDatabasePath), factory: factory))
+            {
+                await controller.LoadAsync();
+                await controller.SetBandwidthAsync(preferences);
+                Assert.That(factory.Bandwidth.Download.BytesPerSecond, Is.EqualTo(40_000_000));
+                Assert.That(factory.Bandwidth.Upload.BytesPerSecond, Is.EqualTo(3_000_000));
+            }
+
+            DesktopSyncApplicationFactory restarted = new(paths);
+            using DesktopShellController next = CreateController(paths,
+                new SqliteSyncPairSettingsStore(paths.AppDatabasePath), factory: restarted);
+            DesktopShellSnapshot snapshot = await next.LoadAsync();
+            Assert.That(snapshot.Bandwidth, Is.EqualTo(preferences));
+            Assert.That(restarted.Bandwidth.Download.BytesPerSecond, Is.EqualTo(40_000_000));
+            Assert.That(restarted.Bandwidth.Upload.BytesPerSecond, Is.EqualTo(3_000_000));
+        }
+
+        [Test]
         public async Task LoadAsync_IncludesDiagnosticsFieldsForSyncPairs()
         {
             DesktopAppPaths paths = DesktopAppPaths.CreateForDataDirectory(_tempDirectory);

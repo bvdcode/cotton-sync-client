@@ -268,6 +268,7 @@ namespace Cotton.Sync.Desktop.ViewModels
             StartWithOperatingSystem = snapshot.StartWithOperatingSystem;
             EnableNotifications = snapshot.EnableNotifications;
             ThemeModeIndex = (int)snapshot.ThemeMode;
+            LoadBandwidth(snapshot.Bandwidth);
             DeviceName = string.IsNullOrWhiteSpace(snapshot.DeviceName)
                 ? "Cotton Sync Desktop"
                 : snapshot.DeviceName.Trim();

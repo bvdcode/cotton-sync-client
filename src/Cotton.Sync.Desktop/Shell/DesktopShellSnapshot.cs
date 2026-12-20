@@ -19,5 +19,8 @@ namespace Cotton.Sync.Desktop.Shell
         IReadOnlyList<DesktopSyncPairSnapshot> SyncPairs,
         string DeviceName = "Cotton Sync Desktop",
         string? StartupErrorMessage = null,
-        bool HasStoredSession = false);
+        bool HasStoredSession = false)
+    {
+        public BandwidthPreferences Bandwidth { get; init; } = BandwidthPreferences.Default;
+    }
 }

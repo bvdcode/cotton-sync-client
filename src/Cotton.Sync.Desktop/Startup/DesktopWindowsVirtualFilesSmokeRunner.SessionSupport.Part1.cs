@@ -24,6 +24,7 @@ using Cotton.Sync.App.SyncApplication;
 using Cotton.Sync.App.SyncPairs;
 using Cotton.Sync.Desktop.Auth;
 using Cotton.Sync.Desktop.Composition;
+using Cotton.Sync.Desktop.Network;
 using Cotton.Sync.Desktop.Diagnostics;
 using Cotton.Sync.Desktop.Platform;
 using Cotton.Sync.Desktop.Shell;
@@ -58,6 +59,8 @@ namespace Cotton.Sync.Desktop.Startup
                 _statusPublisher = statusPublisher ?? throw new ArgumentNullException(nameof(statusPublisher));
                 _expectedServerUrl = expectedServerUrl ?? throw new ArgumentNullException(nameof(expectedServerUrl));
             }
+
+            public TransferBandwidth Bandwidth { get; } = new();
 
             public List<Uri> CreatedServerUrls { get; } = [];
 

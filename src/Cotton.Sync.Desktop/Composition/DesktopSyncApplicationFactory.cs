@@ -18,6 +18,7 @@ using Cotton.Sync.App.SyncPairs;
 using Cotton.Sync.Desktop.Auth;
 using Cotton.Sync.Desktop.Diagnostics;
 using Cotton.Sync.Desktop.Platform;
+using Cotton.Sync.Desktop.Network;
 using Cotton.Sync.Local;
 using Cotton.Sync.Remote;
 using Cotton.Sync.State;
@@ -31,7 +32,7 @@ namespace Cotton.Sync.Desktop.Composition
         private static readonly TimeSpan HttpRequestTimeout = TimeSpan.FromSeconds(30);
 
         private readonly IPlatformCommandService? _browserAuthPlatformCommands;
-        private readonly Func<HttpClient> _httpClientFactory;
+        private readonly Func<TransferBandwidth, HttpMessageHandler> _handlerFactory;
         private readonly ILoggerFactory _loggerFactory;
         private readonly DesktopAppPaths _paths;
         private readonly DesktopTokenStorage _tokenStorage;
@@ -40,21 +41,26 @@ namespace Cotton.Sync.Desktop.Composition
             DesktopAppPaths paths,
             ILoggerFactory? loggerFactory = null,
             IPlatformCommandService? browserAuthPlatformCommands = null,
-            Func<HttpClient>? httpClientFactory = null,
+            Func<TransferBandwidth, HttpMessageHandler>? handlerFactory = null,
             DesktopTokenStorage? tokenStorage = null)
         {
             _paths = paths ?? throw new ArgumentNullException(nameof(paths));
             _tokenStorage = tokenStorage ?? new DesktopTokenStorage(paths.TokenStorePath);
             _loggerFactory = loggerFactory ?? new DesktopTraceLoggerFactory();
             _browserAuthPlatformCommands = browserAuthPlatformCommands;
-            _httpClientFactory = httpClientFactory ?? (() => DesktopHttpClientFactory.Create(HttpRequestTimeout));
+            _handlerFactory = handlerFactory ?? DesktopHttpClientFactory.CreateHandler;
         }
+
+        public TransferBandwidth Bandwidth { get; } = new();
 
         public DesktopSyncApplicationHost Create(Uri serverUrl)
         {
             ArgumentNullException.ThrowIfNull(serverUrl);
 
-            HttpClient httpClient = _httpClientFactory();
+            HttpClient httpClient = new(new BandwidthHttpHandler(_handlerFactory(Bandwidth), Bandwidth, HttpRequestTimeout))
+            {
+                Timeout = Timeout.InfiniteTimeSpan,
+            };
             FileCottonTokenStore tokenStore = new(_paths.TokenStorePath, _tokenStorage);
             CottonSdkOptions sdkOptions = new()
             {
