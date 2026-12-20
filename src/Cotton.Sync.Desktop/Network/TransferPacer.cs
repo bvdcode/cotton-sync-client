@@ -99,7 +99,7 @@ namespace Cotton.Sync.Desktop.Network
                         TimeSpan now = _clock.Elapsed;
                         double elapsed = (now - _lastRefill).TotalSeconds;
                         _lastRefill = now;
-                        _credit = Math.Min(Math.Max(bytes, _rate * MaximumBurstSeconds), _credit + elapsed * _rate);
+                        _credit = Math.Min(Math.Max(bytes, _rate * MaximumBurstSeconds), _credit + (elapsed * _rate));
                         if (_credit >= bytes)
                         {
                             _credit -= bytes;
