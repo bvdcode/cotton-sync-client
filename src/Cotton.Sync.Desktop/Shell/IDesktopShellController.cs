@@ -72,6 +72,8 @@ namespace Cotton.Sync.Desktop.Shell
 
         Task SetNotificationsEnabledAsync(bool enabled, CancellationToken cancellationToken = default);
 
+        Task SetBandwidthAsync(BandwidthPreferences preferences, CancellationToken cancellationToken = default);
+
         Task SetThemeModeAsync(AppThemeMode themeMode, CancellationToken cancellationToken = default);
 
         Task<DesktopSelfTestSnapshot> RunSelfTestAsync(CancellationToken cancellationToken = default);

@@ -19,6 +19,14 @@ dotnet publish src/Cotton.Sync.Desktop/Cotton.Sync.Desktop.csproj /p:PublishProf
 dotnet publish src/Cotton.Sync.Cli/Cotton.Sync.Cli.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:PublishTrimmed=false -p:PublishReadyToRun=false
 ```
 
+## Desktop bandwidth
+
+Choose a mode in **Settings → Preferences → Bandwidth**. Changes apply to ongoing sync transfers across all folders, including Windows on-demand reads.
+
+- **Adaptive** is enabled by default. It adjusts upload and download rates independently using transfer speed and server response times. It periodically increases the rate to check for spare capacity, so brief peaks are possible.
+- **Manual limits** sets separate download and upload limits from 1 to 10,000 Mbps. Parallel transfers share the limit for their direction.
+- **Unlimited** removes both limits. Switching modes preserves the last manual values.
+
 ## Windows Virtual Files
 
 The first public Windows release is a normal full-mirror sync client. Windows virtual files/placeholders are tracked separately in the QA report and must not be treated as release-ready without the relevant installed-client evidence. See `docs/qa.md`.

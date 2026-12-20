@@ -39,6 +39,7 @@ namespace Cotton.Sync.Desktop.Shell
             await InitializeSyncStateStoreAsync(cancellationToken).ConfigureAwait(false);
             Trace.TraceInformation("Desktop local storage initialized. ProcessId={0}.", Environment.ProcessId);
             AppPreferences preferences = await _preferencesStore.GetAsync(cancellationToken).ConfigureAwait(false);
+            _factory.Bandwidth.Apply(preferences.Bandwidth);
             bool startWithOperatingSystem = await ResolveStartWithOperatingSystemAsync(
                 preferences,
                 cancellationToken).ConfigureAwait(false);
@@ -78,7 +79,10 @@ namespace Cotton.Sync.Desktop.Shell
                 syncPairSnapshots,
                 DesktopDeviceIdentity.CreateDeviceName(),
                 sessionRestore.ErrorMessage,
-                sessionRestore.HasStoredSession);
+                sessionRestore.HasStoredSession)
+            {
+                Bandwidth = preferences.Bandwidth,
+            };
         }
 
         public void Dispose()

@@ -42,12 +42,13 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             IAutostartService? autostartService = null,
             TimeSpan? serverProbeTimeout = null,
             IDesktopUpdateService? updateService = null,
-            IDesktopUpdateInstaller? updateInstaller = null)
+            IDesktopUpdateInstaller? updateInstaller = null,
+            DesktopSyncApplicationFactory? factory = null)
         {
             DesktopTraceLoggerFactory loggerFactory = new DesktopTraceLoggerFactory();
             return new DesktopShellController(
                 paths,
-                new DesktopSyncApplicationFactory(paths, loggerFactory),
+                factory ?? new DesktopSyncApplicationFactory(paths, loggerFactory),
                 new SqliteAppPreferencesStore(paths.AppDatabasePath),
                 syncPairStore,
                 new FakePlatformCommandService(),

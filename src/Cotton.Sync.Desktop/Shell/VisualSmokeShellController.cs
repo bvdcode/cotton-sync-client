@@ -228,6 +228,12 @@ namespace Cotton.Sync.Desktop.Shell
             return Task.CompletedTask;
         }
 
+        public Task SetBandwidthAsync(BandwidthPreferences preferences, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.CompletedTask;
+        }
+
         public Task SetThemeModeAsync(AppThemeMode themeMode, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();

@@ -174,6 +174,21 @@ namespace Cotton.Sync.Desktop
             }
         }
 
+        private void OnBandwidthLimitLostFocus(object? sender, Avalonia.Interactivity.RoutedEventArgs args)
+        {
+            if (sender is NumericUpDown input)
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (input.Value is null && !input.IsKeyboardFocusWithin)
+                    {
+                        decimal? limit = input == DownloadLimit ? _viewModel.DownloadLimitMbps : _viewModel.UploadLimitMbps;
+                        input.SetCurrentValue(NumericUpDown.ValueProperty, limit);
+                    }
+                });
+            }
+        }
+
         private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
             if (sender is not ShellViewModel viewModel)
