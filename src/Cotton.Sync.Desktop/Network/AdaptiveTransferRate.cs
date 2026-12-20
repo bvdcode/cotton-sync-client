@@ -10,6 +10,7 @@ namespace Cotton.Sync.Desktop.Network
         private const double SaturationThreshold = 0.94;
         private const double CapacityShare = 0.75;
         private static readonly TimeSpan SamplePeriod = TimeSpan.FromMilliseconds(500);
+        private static readonly TimeSpan DrainPeriod = TimeSpan.FromSeconds(1.5);
         private static readonly TimeSpan CruisePeriod = TimeSpan.FromSeconds(6);
         private static readonly TimeSpan IdlePeriod = TimeSpan.FromSeconds(3);
         private readonly double _initialRate;
@@ -55,7 +56,11 @@ namespace Cotton.Sync.Desktop.Network
             _activeTime = TimeSpan.Zero;
             if (observed < BytesPerSecond * SaturationThreshold)
             {
-                BackOff(now, observed);
+                // Let outstanding writes drain before interpreting a short sample as another slowdown.
+                if (_lastBackoff == TimeSpan.Zero || now - _lastBackoff >= DrainPeriod)
+                {
+                    BackOff(now, Math.Max(observed, BytesPerSecond / 3));
+                }
             }
             else if (now >= _nextIncrease)
             {

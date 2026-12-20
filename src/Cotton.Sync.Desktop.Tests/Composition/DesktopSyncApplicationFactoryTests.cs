@@ -10,6 +10,7 @@ using Cotton.Sync.App.RemoteChanges;
 using Cotton.Sync.App.Runners;
 using Cotton.Sync.App.SyncApplication;
 using Cotton.Sync.Desktop.Composition;
+using Cotton.Sync.Desktop.Network;
 using Cotton.Sync.Desktop.Platform;
 
 namespace Cotton.Sync.Desktop.Tests.Composition
@@ -50,7 +51,7 @@ namespace Cotton.Sync.Desktop.Tests.Composition
         {
             DesktopAppPaths paths = DesktopAppPaths.CreateForDataDirectory(_tempDirectory);
             int calls = 0;
-            Func<HttpMessageHandler> handlerFactory = () =>
+            Func<TransferBandwidth, HttpMessageHandler> handlerFactory = _ =>
             {
                 calls++;
                 return new HttpClientHandler();

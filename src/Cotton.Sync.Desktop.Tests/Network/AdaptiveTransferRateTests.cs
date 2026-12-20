@@ -45,6 +45,17 @@ namespace Cotton.Sync.Desktop.Tests.Network
         }
 
         [Test]
+        public void Congestion_DelayedWritesDuringBackoffDoNotCompoundTheSameDrop()
+        {
+            AdaptiveTransferRate rate = new(4 * MiB);
+            rate.RecordTransfer(TimeSpan.Zero, TimeSpan.FromSeconds(0.5), MiB);
+            rate.RecordTransfer(TimeSpan.Zero, TimeSpan.FromSeconds(1.1), 1024);
+            Assert.That(rate.BytesPerSecond, Is.EqualTo(1.5 * MiB));
+            rate.RecordTransfer(TimeSpan.FromSeconds(1.1), TimeSpan.FromSeconds(2.2), MiB / 2);
+            Assert.That(rate.BytesPerSecond, Is.LessThan(MiB));
+        }
+
+        [Test]
         public void UploadResponse_SlowAcknowledgementAccountsForAllBufferedStreamsOnlyOnce()
         {
             AdaptiveTransferRate rate = new(8 * MiB);

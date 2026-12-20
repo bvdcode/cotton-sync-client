@@ -32,7 +32,7 @@ namespace Cotton.Sync.Desktop.Composition
         private static readonly TimeSpan HttpRequestTimeout = TimeSpan.FromSeconds(30);
 
         private readonly IPlatformCommandService? _browserAuthPlatformCommands;
-        private readonly Func<HttpMessageHandler> _handlerFactory;
+        private readonly Func<TransferBandwidth, HttpMessageHandler> _handlerFactory;
         private readonly ILoggerFactory _loggerFactory;
         private readonly DesktopAppPaths _paths;
         private readonly DesktopTokenStorage _tokenStorage;
@@ -41,7 +41,7 @@ namespace Cotton.Sync.Desktop.Composition
             DesktopAppPaths paths,
             ILoggerFactory? loggerFactory = null,
             IPlatformCommandService? browserAuthPlatformCommands = null,
-            Func<HttpMessageHandler>? handlerFactory = null,
+            Func<TransferBandwidth, HttpMessageHandler>? handlerFactory = null,
             DesktopTokenStorage? tokenStorage = null)
         {
             _paths = paths ?? throw new ArgumentNullException(nameof(paths));
@@ -57,7 +57,7 @@ namespace Cotton.Sync.Desktop.Composition
         {
             ArgumentNullException.ThrowIfNull(serverUrl);
 
-            HttpClient httpClient = new(new BandwidthHttpHandler(_handlerFactory(), Bandwidth, HttpRequestTimeout))
+            HttpClient httpClient = new(new BandwidthHttpHandler(_handlerFactory(Bandwidth), Bandwidth, HttpRequestTimeout))
             {
                 Timeout = Timeout.InfiniteTimeSpan,
             };

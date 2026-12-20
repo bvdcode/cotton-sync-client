@@ -187,7 +187,7 @@ namespace Cotton.Sync.Desktop.Tests.Live
             LiveSmokePlatformCommandService commands = new(TestContext.Progress, TimeSpan.Zero);
             return new DesktopShellController(paths,
                 new DesktopSyncApplicationFactory(paths, new DesktopTraceLoggerFactory(), commands,
-                    () => new LiveTransferHandler(gate, DesktopHttpClientFactory.CreateHandler())),
+                    bandwidth => new LiveTransferHandler(gate, DesktopHttpClientFactory.CreateHandler(bandwidth))),
                 new SqliteAppPreferencesStore(paths.AppDatabasePath),
                 new SqliteSyncPairSettingsStore(paths.AppDatabasePath), commands,
                 new UnsupportedAutostartService());

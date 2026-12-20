@@ -1,8 +1,10 @@
 ﻿// SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using Cotton.Sync.Desktop.Network;
 
 namespace Cotton.Sync.Desktop.Composition
 {
@@ -36,12 +38,12 @@ namespace Cotton.Sync.Desktop.Composition
             };
         }
 
-        internal static SocketsHttpHandler CreateHandler()
+        internal static SocketsHttpHandler CreateHandler(TransferBandwidth? bandwidth = null)
         {
             return new SocketsHttpHandler
             {
                 AllowAutoRedirect = false,
-                ConnectCallback = ConnectAsync,
+                ConnectCallback = (context, token) => ConnectAsync(context, bandwidth, token),
             };
         }
 
@@ -53,6 +55,7 @@ namespace Cotton.Sync.Desktop.Composition
 
         private static async ValueTask<Stream> ConnectAsync(
             SocketsHttpConnectionContext context,
+            TransferBandwidth? bandwidth,
             CancellationToken cancellationToken)
         {
             IPAddress[] addresses = await Dns.GetHostAddressesAsync(
@@ -76,7 +79,7 @@ namespace Cotton.Sync.Desktop.Composition
                     {
                         if (attempt.ConnectTask.IsCompletedSuccessfully)
                         {
-                            return attempt.CreateStream();
+                            return attempt.CreateStream(bandwidth);
                         }
 
                         lastException = attempt.ConnectTask.Exception?.GetBaseException();
@@ -90,7 +93,7 @@ namespace Cotton.Sync.Desktop.Composition
                         .ConfigureAwait(false);
                     if (completedAttempt.ConnectTask.IsCompletedSuccessfully)
                     {
-                        return completedAttempt.CreateStream();
+                        return completedAttempt.CreateStream(bandwidth);
                     }
 
                     lastException = completedAttempt.ConnectTask.Exception?.GetBaseException();
@@ -200,6 +203,7 @@ namespace Cotton.Sync.Desktop.Composition
 
         internal class ConnectAttempt : IDisposable
         {
+            private readonly long _started = Stopwatch.GetTimestamp();
             private bool _completed;
 
             public ConnectAttempt(IPAddress address, Socket socket, Task connectTask)
@@ -217,10 +221,13 @@ namespace Cotton.Sync.Desktop.Composition
 
             public Task CleanupTask { get; private set; } = Task.CompletedTask;
 
-            public NetworkStream CreateStream()
+            public NetworkStream CreateStream(TransferBandwidth? bandwidth)
             {
+                NetworkStream stream = bandwidth is null
+                    ? new NetworkStream(Socket, ownsSocket: true)
+                    : new BandwidthNetworkStream(Socket, bandwidth, Stopwatch.GetElapsedTime(_started));
                 _completed = true;
-                return new NetworkStream(Socket, ownsSocket: true);
+                return stream;
             }
 
             public void Dispose()
