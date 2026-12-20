@@ -27,9 +27,17 @@ namespace Cotton.Sync.App.State.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("id");
 
+                    b.Property<int>("BandwidthMode")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("bandwidth_mode");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT")
                         .HasColumnName("created_at");
+
+                    b.Property<int?>("DownloadLimitMbps")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("download_limit_mbps");
 
                     b.Property<bool>("EnableNotifications")
                         .HasColumnType("INTEGER")
@@ -64,6 +72,10 @@ namespace Cotton.Sync.App.State.Migrations
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("TEXT")
                         .HasColumnName("updated_at");
+
+                    b.Property<int?>("UploadLimitMbps")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("upload_limit_mbps");
 
                     b.HasKey("Id");
 

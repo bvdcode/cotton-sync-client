@@ -45,23 +45,38 @@ namespace Cotton.Sync.App.Preferences
         {
             ArgumentNullException.ThrowIfNull(preferences);
             EnsureSupportedServerUrl(preferences.RememberedServerUrl);
-            await _contextFactory.ExecuteWriteAsync(
-                    async (context, token) =>
-                    {
-                        AppPreferencesEntity? entity = await context.AppPreferences
-                            .SingleOrDefaultAsync(item => item.Id == PreferencesId, token)
-                            .ConfigureAwait(false);
-                        if (entity is null)
-                        {
-                            entity = new AppPreferencesEntity(PreferencesId);
-                            context.AppPreferences.Add(entity);
-                        }
+            await SaveChangesAsync(entity => UpdateEntity(entity, preferences), cancellationToken).ConfigureAwait(false);
+        }
 
-                        UpdateEntity(entity, preferences);
-                        await context.SaveChangesAsync(token).ConfigureAwait(false);
-                    },
-                    cancellationToken)
-                .ConfigureAwait(false);
+        /// <summary>Updates only the transfer limits, preserving concurrent changes to other settings.</summary>
+        public Task SaveBandwidthAsync(BandwidthPreferences bandwidth, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(bandwidth);
+            return SaveChangesAsync(entity =>
+            {
+                entity.BandwidthMode = bandwidth.Mode;
+                entity.DownloadLimitMbps = bandwidth.DownloadMbps;
+                entity.UploadLimitMbps = bandwidth.UploadMbps;
+            }, cancellationToken);
+        }
+
+        private Task SaveChangesAsync(Action<AppPreferencesEntity> update, CancellationToken cancellationToken)
+        {
+            return _contextFactory.ExecuteWriteAsync(async (context, token) =>
+            {
+                AppPreferencesEntity? entity = await context.AppPreferences
+                    .SingleOrDefaultAsync(item => item.Id == PreferencesId, token)
+                    .ConfigureAwait(false);
+                if (entity is null)
+                {
+                    entity = new AppPreferencesEntity(PreferencesId);
+                    UpdateEntity(entity, new AppPreferences());
+                    context.AppPreferences.Add(entity);
+                }
+
+                update(entity);
+                await context.SaveChangesAsync(token).ConfigureAwait(false);
+            }, cancellationToken);
         }
 
         private static void UpdateEntity(AppPreferencesEntity entity, AppPreferences preferences)
@@ -88,6 +103,10 @@ namespace Cotton.Sync.App.Preferences
                 EnableNotifications = entity.EnableNotifications,
                 IsSyncPaused = entity.IsSyncPaused,
                 ThemeMode = entity.ThemeMode,
+                Bandwidth = new BandwidthPreferences(
+                    entity.BandwidthMode,
+                    entity.DownloadLimitMbps ?? BandwidthPreferences.Default.DownloadMbps,
+                    entity.UploadLimitMbps ?? BandwidthPreferences.Default.UploadMbps),
                 CreatedAtUtc = UtcDateTime.Normalize(entity.CreatedAt),
                 UpdatedAtUtc = UtcDateTime.Normalize(entity.UpdatedAt),
             };
