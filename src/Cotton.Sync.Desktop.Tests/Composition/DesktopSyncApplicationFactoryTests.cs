@@ -46,16 +46,16 @@ namespace Cotton.Sync.Desktop.Tests.Composition
         }
 
         [Test]
-        public async Task Create_UsesInjectedHttpClientFactoryOnce()
+        public async Task Create_UsesInjectedHandlerFactoryOnce()
         {
             DesktopAppPaths paths = DesktopAppPaths.CreateForDataDirectory(_tempDirectory);
             int calls = 0;
-            Func<HttpClient> httpClientFactory = () =>
+            Func<HttpMessageHandler> handlerFactory = () =>
             {
                 calls++;
-                return new HttpClient();
+                return new HttpClientHandler();
             };
-            DesktopSyncApplicationFactory factory = new(paths, httpClientFactory: httpClientFactory);
+            DesktopSyncApplicationFactory factory = new(paths, handlerFactory: handlerFactory);
 
             await using DesktopSyncApplicationHost host = factory.Create(new Uri("https://cotton.example.test/"));
 

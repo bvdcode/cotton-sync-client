@@ -23,6 +23,7 @@ using Cotton.Sync.App.SyncApplication;
 using Cotton.Sync.App.SyncPairs;
 using Cotton.Sync.Desktop.Auth;
 using Cotton.Sync.Desktop.Composition;
+using Cotton.Sync.Desktop.Network;
 using Cotton.Sync.Desktop.Diagnostics;
 using Cotton.Sync.Desktop.Platform;
 using Cotton.Sync.Desktop.Shell;
@@ -125,6 +126,8 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             {
                 _hosts = new Queue<DesktopSyncApplicationHost>(hosts);
             }
+
+            public TransferBandwidth Bandwidth { get; } = new();
 
             public List<Uri> CreatedServerUrls { get; } = [];
 
