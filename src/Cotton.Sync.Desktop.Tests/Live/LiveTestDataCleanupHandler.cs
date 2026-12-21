@@ -55,23 +55,29 @@ namespace Cotton.Sync.Desktop.Tests.Live
                 Guid id = request.RequestUri.Query.Contains("trash", StringComparison.Ordinal) ? TrashId : RootId;
                 return Task.FromResult(JsonResponse(new NodeDto { Id = id, Name = "Root" }));
             }
+            return Task.FromResult(ChildrenResponse(request.RequestUri));
+        }
+
+        private HttpResponseMessage ChildrenResponse(Uri uri)
+        {
+            Guid listingId = Guid.Parse(uri.Segments[^2].TrimEnd('/'));
+            bool firstPage = uri.Query.Contains("page=1&", StringComparison.Ordinal);
             NodeContentDto content = new();
             int total;
-            if (path.Contains(RootId.ToString(), StringComparison.Ordinal))
+            if (listingId == RootId)
             {
-                bool firstPage = request.RequestUri.Query.Contains("page=1&", StringComparison.Ordinal);
                 content.Nodes = firstPage
                     ? [Namespace(FirstNamespaceId)]
                     : [Namespace(SecondNamespaceId), new NodeDto { Id = Guid.NewGuid(), Name = "Documents" },
                         new NodeDto { Id = Guid.NewGuid(), Name = LiveTestDataCleanup.NamespacePrefix + "notes" }, .. ExtraRoots];
                 total = 4 + ExtraRoots.Count;
             }
-            else if (path.Contains(TrashId.ToString(), StringComparison.Ordinal))
+            else if (listingId == TrashId)
             {
                 content.Nodes = [new NodeDto { Id = WrapperId, Name = "Trash item" }];
                 total = 1;
             }
-            else if (path.Contains(WrapperId.ToString(), StringComparison.Ordinal))
+            else if (listingId == WrapperId)
             {
                 content.Files =
                 [
@@ -83,15 +89,14 @@ namespace Cotton.Sync.Desktop.Tests.Live
                 ];
                 total = content.Files.Count;
             }
-            else if (Guid.TryParse(request.RequestUri.Segments[^2].TrimEnd('/'), out Guid listingId)
-                && Children.TryGetValue(listingId, out NodeContentDto? listing))
+            else if (Children.TryGetValue(listingId, out NodeContentDto? listing))
             {
                 content = listing;
                 total = content.Nodes.Count + content.Files.Count;
                 if (IncompleteListing == listingId)
                 {
                     total++;
-                    if (!request.RequestUri.Query.Contains("page=1&", StringComparison.Ordinal))
+                    if (!firstPage)
                     {
                         content = new();
                     }
@@ -99,11 +104,11 @@ namespace Cotton.Sync.Desktop.Tests.Live
             }
             else
             {
-                throw new InvalidOperationException("Unexpected test request: " + path);
+                throw new InvalidOperationException("Unexpected test request: " + uri.AbsolutePath);
             }
             HttpResponseMessage response = JsonResponse(content);
             response.Headers.Add("X-Total-Count", total.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            return Task.FromResult(response);
+            return response;
         }
 
         public NodeDto AddFolder(Guid parentId, string name)
