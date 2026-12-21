@@ -200,10 +200,7 @@ namespace Cotton.Sync.Desktop.ViewModels
         {
             lock (_progressDispatchGate)
             {
-                _lastVisibleTransferProgressAtUtc = null;
-                _visibleTransferSyncPairId = null;
-                _visibleTransferDirection = SyncTransferDirection.Unknown;
-                _visibleTransferRelativePath = string.Empty;
+                _visibleTransferTimes.Clear();
             }
 
             HasCurrentTransfer = false;
