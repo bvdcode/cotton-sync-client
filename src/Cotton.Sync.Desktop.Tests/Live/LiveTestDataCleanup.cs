@@ -29,10 +29,18 @@ namespace Cotton.Sync.Desktop.Tests.Live
             {
                 throw new InvalidOperationException("Abandoned-test cleanup requires a public QA instance.");
             }
-            await ClearAsync(null, cancellationToken);
+            long before = await ReadUsedBytesAsync(cancellationToken);
+            await ClearCoreAsync(null, cancellationToken);
+            long after = await ReadUsedBytesAsync(cancellationToken);
+            TestContext.Progress.WriteLine($"Abandoned test cleanup: before={before}, after={after}, reclaimed={before - after} bytes.");
         }
 
-        public async Task ClearAsync(Guid? namespaceId, CancellationToken cancellationToken)
+        public Task ClearAsync(Guid namespaceId, CancellationToken cancellationToken)
+        {
+            return ClearCoreAsync(namespaceId, cancellationToken);
+        }
+
+        private async Task ClearCoreAsync(Guid? namespaceId, CancellationToken cancellationToken)
         {
             NodeDto activeRoot = await client.Nodes.ResolveAsync(cancellationToken: cancellationToken);
             List<NodeDto> folders = [];
@@ -41,10 +49,57 @@ namespace Cotton.Sync.Desktop.Tests.Live
             {
                 folders.AddRange(page.Nodes.Where(node => IsNamespace(node.Name)
                     && (!namespaceId.HasValue || node.Id == namespaceId.Value)));
+                if (namespaceId is null)
+                {
+                    await CollectReleasesAsync(activeRoot.Id, page.Nodes, folders, cancellationToken);
+                }
             }
-            await CollectTrashAsync(namespaceId, folders, files, cancellationToken);
+            await CollectTrashAsync(namespaceId, folders, files, cancellationToken, activeRoot.Id);
 
             await DeleteCollectedAsync(folders, files, cancellationToken);
+        }
+
+        private async Task CollectReleasesAsync(Guid rootId, List<NodeDto> nodes, List<NodeDto> folders,
+            CancellationToken cancellationToken)
+        {
+            foreach (NodeDto node in nodes.Where(node => node.ParentId == rootId && LiveReleaseTestData.IsNamespace(node.Name)))
+            {
+                if (await IsReleaseTreeAsync(node, cancellationToken))
+                {
+                    folders.Add(node);
+                }
+                else
+                {
+                    TestContext.Progress.WriteLine("Preserved a release namespace with an unrecognized layout.");
+                }
+            }
+        }
+
+        private async Task<bool> IsReleaseTreeAsync(NodeDto root, CancellationToken cancellationToken)
+        {
+            Queue<(NodeDto Node, string Path)> pending = new([(root, string.Empty)]);
+            HashSet<string> paths = new(StringComparer.Ordinal);
+            while (pending.TryDequeue(out (NodeDto Node, string Path) item))
+            {
+                await foreach (NodeContentDto page in ReadPagesAsync(item.Node.Id, trash: false, cancellationToken))
+                {
+                    if (!LiveReleaseTestData.MatchesPage(page, item.Node, item.Path))
+                    {
+                        return false;
+                    }
+                    foreach (NodeDto child in page.Nodes)
+                    {
+                        string path = item.Path.Length == 0 ? child.Name : item.Path + "/" + child.Name;
+                        if (child.ParentId != item.Node.Id || child.Name.Contains('/')
+                            || !paths.Add(path) || !LiveReleaseTestData.IsDirectory(path))
+                        {
+                            return false;
+                        }
+                        pending.Enqueue((child, path));
+                    }
+                }
+            }
+            return paths.Count > 0;
         }
 
         public async Task ClearTrashAsync(Guid namespaceId, CancellationToken cancellationToken)
@@ -70,7 +125,7 @@ namespace Cotton.Sync.Desktop.Tests.Live
         }
 
         private async Task CollectTrashAsync(Guid? namespaceId, List<NodeDto> folders,
-            List<NodeFileManifestDto> files, CancellationToken cancellationToken)
+            List<NodeFileManifestDto> files, CancellationToken cancellationToken, Guid? activeRootId = null)
         {
             NodeDto trashRoot = await GetAsync<NodeDto>("api/v1/layouts/resolver?nodeType=trash", cancellationToken);
             Queue<Guid> pending = new([trashRoot.Id]);
@@ -83,7 +138,7 @@ namespace Cotton.Sync.Desktop.Tests.Live
                 }
                 await foreach (NodeContentDto page in ReadPagesAsync(nodeId, trash: true, cancellationToken))
                 {
-                    files.AddRange(page.Files.Where(file => BelongsToNamespace(file.Metadata, namespaceId)));
+                    files.AddRange(page.Files.Where(file => BelongsToNamespace(file.Metadata, namespaceId, activeRootId, file)));
                     foreach (NodeDto child in page.Nodes)
                     {
                         if ((IsNamespace(child.Name) && (!namespaceId.HasValue || child.Id == namespaceId.Value))
@@ -126,7 +181,8 @@ namespace Cotton.Sync.Desktop.Tests.Live
                 && Guid.TryParseExact(name[NamespacePrefix.Length..], "N", out _);
         }
 
-        internal static bool BelongsToNamespace(IReadOnlyDictionary<string, string> metadata, Guid? namespaceId)
+        private static bool BelongsToNamespace(IReadOnlyDictionary<string, string> metadata, Guid? namespaceId,
+            Guid? activeRootId = null, NodeFileManifestDto? file = null)
         {
             if (!metadata.TryGetValue(OriginalParentsKey, out string? savedParents))
             {
@@ -142,14 +198,16 @@ namespace Cotton.Sync.Desktop.Tests.Live
                     return true;
                 }
             }
-            return false;
+            return namespaceId is null && activeRootId is Guid root && file is not null
+                && LiveReleaseTestData.IsTrashedFile(parents.RootElement, root, file);
         }
 
         private async IAsyncEnumerable<NodeContentDto> ReadPagesAsync(
             Guid nodeId, bool trash,
             [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
         {
-            int seen = 0;
+            HashSet<Guid> seen = [];
+            int? expectedTotal = null;
             for (int page = 1; ; page++)
             {
                 string kind = trash ? "trash" : "default";
@@ -159,16 +217,19 @@ namespace Cotton.Sync.Desktop.Tests.Live
                 NodeContentDto content = await response.Content.ReadFromJsonAsync<NodeContentDto>(cancellationToken)
                     ?? throw new InvalidDataException("Empty test-account directory listing.");
                 int total = int.Parse(response.Headers.GetValues("X-Total-Count").Single(), CultureInfo.InvariantCulture);
-                int count = content.Nodes.Count + content.Files.Count;
-                seen += count;
-                yield return content;
-                if (seen == total)
-                {
-                    yield break;
-                }
-                if (count == 0 || seen > total)
+                expectedTotal ??= total;
+                int previous = seen.Count;
+                seen.UnionWith(content.Nodes.Select(node => node.Id));
+                seen.UnionWith(content.Files.Select(file => file.Id));
+                if (expectedTotal != total || seen.Count > total || seen.Count - previous != content.Nodes.Count + content.Files.Count
+                    || (seen.Count == previous && seen.Count != total))
                 {
                     throw new InvalidDataException("Test-account directory listing changed during cleanup.");
+                }
+                yield return content;
+                if (seen.Count == total)
+                {
+                    yield break;
                 }
             }
         }
