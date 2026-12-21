@@ -377,7 +377,7 @@ namespace Cotton.Sync.Desktop.Platform
                 request.ExistingHydrationState);
         }
 
-        private byte[]? ValidateExistingFilePlaceholderIdentity(
+        private byte[] ValidateExistingFilePlaceholderIdentity(
             RemoteFilePlaceholderRequest request,
             Guid syncPairId,
             string normalizedPath,
@@ -410,8 +410,7 @@ namespace Cotton.Sync.Desktop.Platform
                     $"The remote file at this path was replaced: previous file={identity.NodeFileId:D}, current file={request.RemoteFile.Id:D}.");
             }
 
-            return string.Equals(SyncPath.Normalize(identity.RelativePath), normalizedPath, StringComparison.OrdinalIgnoreCase)
-                ? existingIdentity : null;
+            return existingIdentity;
         }
     }
 }

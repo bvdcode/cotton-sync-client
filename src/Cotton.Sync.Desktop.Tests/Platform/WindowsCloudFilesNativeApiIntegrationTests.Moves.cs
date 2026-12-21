@@ -11,9 +11,12 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 {
     public partial class WindowsCloudFilesNativeApiIntegrationTests
     {
-        [Test]
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
         [Explicit("Registers a temporary Windows Cloud Files sync root.")]
-        public void RefreshPlaceholders_AfterDirectoryMovePreservesOwnershipAndUpdatesPaths()
+        public void RefreshPlaceholders_AfterDirectoryMovePreservesOwnershipAndUpdatesPaths(
+            bool clearInSync, bool changeTimestamp)
         {
             string root = Path.Combine(Path.GetTempPath(), "cotton-cloud-files-move-" + Guid.NewGuid().ToString("N"));
             Guid pairId = Guid.NewGuid();
@@ -43,7 +46,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                         Mode = SyncPairMode.WindowsVirtualFiles, IsEnabled = true,
                     }, new NoopWindowsCloudFilesCallbackHandler());
                 adapter.CreateDirectoryPlaceholder(directoryRequest);
-                adapter.CreateFilePlaceholder(fileRequest);
+                RemoteFilePlaceholderResult previous = adapter.CreateFilePlaceholder(fileRequest);
                 Directory.CreateDirectory(Path.Combine(root, "Archive"));
                 Directory.Move(Path.Combine(root, "Projects"), Path.Combine(root, "Archive", "Projects"));
                 string movedDirectory = Path.Combine(root, "Archive", "Projects");
@@ -51,7 +54,32 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 nativeApi.SetInSyncState(movedDirectory);
 
                 adapter.CreateDirectoryPlaceholder(directoryRequest with { RelativePath = "Archive/Projects" });
-                adapter.CreateFilePlaceholder(fileRequest with { RelativePath = "Archive/Projects/report.txt" });
+                RemoteFilePlaceholderRequest movedRequest = fileRequest with { RelativePath = "Archive/Projects/report.txt" };
+                DateTime editedAt = timestamp.AddHours(1);
+                if (changeTimestamp)
+                {
+                    File.SetLastWriteTimeUtc(movedFile, editedAt);
+                }
+                if (clearInSync)
+                {
+                    nativeApi.SetInSyncState(movedFile, inSync: false);
+                    Assert.That(nativeApi.GetPlaceholderState(movedFile).HasFlag(WindowsCloudFilesPlaceholderState.InSync), Is.False);
+                }
+                if (changeTimestamp)
+                {
+                    WindowsCloudFilesNativeException? failure = Assert.Throws<WindowsCloudFilesNativeException>(
+                        () => adapter.CreateFilePlaceholder(movedRequest));
+                    Assert.Multiple(() =>
+                    {
+                        Assert.That(failure!.HResult, Is.EqualTo(unchecked((int)0x80070179)));
+                        Assert.That(File.GetLastWriteTimeUtc(movedFile), Is.EqualTo(editedAt));
+                        Assert.That(nativeApi.GetPlaceholderIdentity(movedFile), Is.EqualTo(previous.PlaceholderIdentity));
+                        Assert.That(nativeApi.GetPlaceholderState(movedFile).HasFlag(WindowsCloudFilesPlaceholderState.InSync), Is.False);
+                    });
+                    return;
+                }
+
+                adapter.CreateFilePlaceholder(movedRequest);
 
                 WindowsCloudFilesDirectoryPlaceholderIdentity directoryIdentity =
                     WindowsCloudFilesDirectoryPlaceholderIdentity.Parse(nativeApi.GetPlaceholderIdentity(movedDirectory));
@@ -65,6 +93,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                     Assert.That(fileIdentity.NodeFileId, Is.EqualTo(fileRequest.RemoteFile.Id));
                     Assert.That(fileIdentity.SyncPairId, Is.EqualTo(pairId));
                     Assert.That(new FileInfo(movedFile).Length, Is.EqualTo(12));
+                    Assert.That(File.GetAttributes(movedFile).HasFlag(FileAttributes.Offline), Is.True);
                     Assert.That(nativeApi.GetPlaceholderState(movedFile).HasFlag(WindowsCloudFilesPlaceholderState.InSync), Is.True);
                     Assert.That(Directory.Exists(Path.Combine(root, "Projects")), Is.False);
                 });

@@ -18,6 +18,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.WriteAllText(target, string.Empty);
             TrackExistingFilePlaceholder(nativeApi, target, CreateRequest(root, oldPath));
+            byte[] originalIdentity = nativeApi.PlaceholderIdentities[target];
             WindowsCloudFilesAdapter adapter = new(
                 CreatePolicy(), nativeApi,
                 isReparsePoint: path => path == target,
@@ -31,6 +32,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             {
                 Assert.That(identity.RelativePath, Is.EqualTo(newPath));
                 Assert.That(nativeApi.UpdatedPlaceholders, Has.Count.EqualTo(1));
+                Assert.That(nativeApi.UpdatedPlaceholders.Single().ExistingFileIdentity, Is.EqualTo(originalIdentity));
                 Assert.That(nativeApi.Placeholders, Is.Empty);
             });
         }
