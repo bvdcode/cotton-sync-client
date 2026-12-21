@@ -13,6 +13,58 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 {
     public partial class WindowsVirtualFilesUploadFinalizationPairWorkTests
     {
+        [TestCase(0)]
+        [TestCase(2)]
+        [TestCase(3)]
+        public async Task RunOnceAsync_FileRemovedDuringFinalizationDoesNotBlockOtherTransfers(int nativeError)
+        {
+            SyncPairSettings syncPair = CreateSyncPair(SyncPairMode.WindowsVirtualFiles);
+            InMemoryAppActivityPublisher publisher = new();
+            const string removed = "Archive/lesson.mp4";
+            const string retained = "Notes/report.txt";
+            PublishingSyncPairWork inner = new(publisher, removed) { AdditionalUploadedPaths = [retained] };
+            FakeSyncStateStore store = new();
+            store.UpsertFile(syncPair, removed);
+            store.UpsertFile(syncPair, retained);
+            RecordingCloudFilesAdapter adapter = new();
+            adapter.FileFailures.Add(removed, nativeError == 0
+                ? new FileNotFoundException("File moved", removed)
+                : new WindowsCloudFilesNativeException("CreateFile", unchecked((int)0x80070000) | nativeError));
+            WindowsVirtualFilesUploadFinalizationPairWork work = new(inner, publisher, store, adapter);
+
+            await work.RunOnceAsync(syncPair, SyncRunRequest.Full);
+
+            SyncStateEntry? previous = await store.GetAsync(syncPair.Id.ToString("D"), removed);
+            SyncStateEntry? completed = await store.GetAsync(syncPair.Id.ToString("D"), retained);
+            Assert.Multiple(() =>
+            {
+                Assert.That(previous, Is.Not.Null);
+                Assert.That(previous!.PlaceholderIdentity, Is.Null);
+                Assert.That(completed!.PlaceholderIdentity, Is.Not.Empty);
+                Assert.That(adapter.InSyncPaths, Is.EquivalentTo(new[] { retained, "Notes" }));
+                Assert.That(adapter.SyncRootInSyncPairs, Is.Empty);
+            });
+        }
+
+        [Test]
+        public async Task RunOnceAsync_ParentRemovedAfterFileFinalizationIsNotMarkedInSync()
+        {
+            SyncPairSettings syncPair = CreateSyncPair(SyncPairMode.WindowsVirtualFiles);
+            InMemoryAppActivityPublisher publisher = new();
+            const string path = "Archive/lesson.mp4";
+            PublishingSyncPairWork inner = new(publisher, path);
+            FakeSyncStateStore store = new();
+            store.UpsertFile(syncPair, path);
+            store.UpsertDirectory(syncPair, "Archive", Guid.NewGuid());
+            RecordingCloudFilesAdapter adapter = new() { DirectoryException = new DirectoryNotFoundException() };
+            WindowsVirtualFilesUploadFinalizationPairWork work = new(inner, publisher, store, adapter);
+
+            await work.RunOnceAsync(syncPair, SyncRunRequest.Full);
+
+            Assert.That(adapter.InSyncPaths, Is.EquivalentTo(new[] { path }));
+            Assert.That(adapter.SyncRootInSyncPairs, Is.Empty);
+        }
+
         [Test]
         public async Task RunOnceAsync_FileSystemLimitationFinalizesOtherFilesAndKeepsFailedStateForRetry()
         {

@@ -71,11 +71,9 @@ namespace Cotton.Sync.Desktop.Platform
 
         private static void EnsureLocalFileExists(string fullPlaceholderPath)
         {
-            if (!File.Exists(fullPlaceholderPath))
+            if ((File.GetAttributes(fullPlaceholderPath) & FileAttributes.Directory) != 0)
             {
-                throw new FileNotFoundException(
-                    "Uploaded Cloud Files placeholder finalization requires the uploaded local file.",
-                    fullPlaceholderPath);
+                throw new IOException("A directory replaced the uploaded local file: " + fullPlaceholderPath);
             }
         }
 

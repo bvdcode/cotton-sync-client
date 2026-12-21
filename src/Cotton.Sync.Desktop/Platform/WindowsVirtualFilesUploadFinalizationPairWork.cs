@@ -82,6 +82,7 @@ namespace Cotton.Sync.Desktop.Platform
             }
 
             HashSet<string> finalizedPaths = new(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> missingPaths = new(StringComparer.OrdinalIgnoreCase);
             IReadOnlyList<string> finalizationPaths = await GetFinalizationPathsAsync(syncPair, collector, cancellationToken)
                 .ConfigureAwait(false);
             if (finalizationPaths.Count == 0)
@@ -108,7 +109,7 @@ namespace Cotton.Sync.Desktop.Platform
             try
             {
                 (List<string> failures, bool canResumeFromState) = await FinalizePathsAsync(
-                    syncPair, finalizationPaths, finalizedPaths, RecordFinalizedPath, cancellationToken).ConfigureAwait(false);
+                    syncPair, finalizationPaths, finalizedPaths, missingPaths, RecordFinalizedPath, cancellationToken).ConfigureAwait(false);
 
                 cancellationToken.ThrowIfCancellationRequested();
                 ThrowIfFinalizationFailed(failures, canResumeFromState, syncFailure);
@@ -116,13 +117,16 @@ namespace Cotton.Sync.Desktop.Platform
                 foreach (string relativePath in finalizationPaths)
                 {
                     await FinalizeAncestorDirectoriesAsync(
-                            syncPair, relativePath, finalizedPaths, RecordFinalizedPath, cancellationToken)
+                            syncPair, relativePath, finalizedPaths, missingPaths, RecordFinalizedPath, cancellationToken)
                         .ConfigureAwait(false);
                 }
 
                 cancellationToken.ThrowIfCancellationRequested();
-                _cloudFiles.SetSyncRootInSyncState(syncPair);
-                finalizedCount++;
+                if (missingPaths.Count == 0)
+                {
+                    _cloudFiles.SetSyncRootInSyncState(syncPair);
+                    finalizedCount++;
+                }
             }
             finally
             {
@@ -163,6 +167,7 @@ namespace Cotton.Sync.Desktop.Platform
 
         private async Task<(List<string> Failures, bool CanResumeFromState)> FinalizePathsAsync(
             SyncPairSettings syncPair, IReadOnlyList<string> finalizationPaths, ISet<string> finalizedPaths,
+            HashSet<string> missingPaths,
             Action recordFinalizedPath, CancellationToken cancellationToken)
         {
             List<string> failures = [];
@@ -171,7 +176,11 @@ namespace Cotton.Sync.Desktop.Platform
             {
                 try
                 {
-                    await FinalizeTrackedPathAsync(syncPair, relativePath, cancellationToken).ConfigureAwait(false);
+                    if (missingPaths.Contains(relativePath))
+                    {
+                        continue;
+                    }
+                    await FinalizeTrackedPathAsync(syncPair, relativePath, missingPaths, cancellationToken).ConfigureAwait(false);
                     finalizedPaths.Add(relativePath);
                     recordFinalizedPath();
                 }
@@ -222,6 +231,7 @@ namespace Cotton.Sync.Desktop.Platform
         private async Task FinalizeTrackedPathAsync(
             SyncPairSettings syncPair,
             string relativePath,
+            HashSet<string> missingPaths,
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -237,11 +247,11 @@ namespace Cotton.Sync.Desktop.Platform
             switch (state.Kind)
             {
                 case SyncEntryKind.File:
-                    await FinalizeFilePlaceholderAsync(syncPair, relativePath, state, cancellationToken)
+                    await FinalizeFilePlaceholderAsync(syncPair, relativePath, state, missingPaths, cancellationToken)
                         .ConfigureAwait(false);
                     return;
                 case SyncEntryKind.Directory:
-                    await FinalizeDirectoryPlaceholderAsync(syncPair, relativePath, state, cancellationToken).ConfigureAwait(false);
+                    await FinalizeDirectoryPlaceholderAsync(syncPair, relativePath, state, missingPaths, cancellationToken).ConfigureAwait(false);
                     return;
                 default:
                     throw CreateMissingFinalizationStateException(relativePath);
@@ -252,11 +262,20 @@ namespace Cotton.Sync.Desktop.Platform
             SyncPairSettings syncPair,
             string relativePath,
             SyncStateEntry state,
+            HashSet<string> missingPaths,
             CancellationToken cancellationToken)
         {
-            RemoteFilePlaceholderResult placeholder = await _cloudFiles
-                .FinalizeUploadedFilePlaceholderAsync(syncPair, state, cancellationToken)
-                .ConfigureAwait(false);
+            RemoteFilePlaceholderResult placeholder;
+            try
+            {
+                placeholder = await _cloudFiles.FinalizeUploadedFilePlaceholderAsync(syncPair, state, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception exception) when (IsMissingPath(exception))
+            {
+                RecordMissingPath(missingPaths, relativePath, exception);
+                return;
+            }
             if (placeholder.PlaceholderIdentity is not { Length: > 0 })
             {
                 throw new InvalidOperationException(
@@ -277,12 +296,13 @@ namespace Cotton.Sync.Desktop.Platform
             SyncPairSettings syncPair,
             string relativePath,
             HashSet<string> finalizedPaths,
+            HashSet<string> missingPaths,
             Action recordFinalizedPath,
             CancellationToken cancellationToken)
         {
             foreach (string directoryPath in CreateAncestorDirectoryPaths(relativePath).Reverse())
             {
-                if (!finalizedPaths.Add(directoryPath))
+                if (missingPaths.Contains(directoryPath) || !finalizedPaths.Add(directoryPath))
                 {
                     continue;
                 }
@@ -292,16 +312,23 @@ namespace Cotton.Sync.Desktop.Platform
                 SyncStateEntry? directoryState = await _stateStore
                     .GetAsync(syncPair.Id.ToString("D"), directoryPath, cancellationToken)
                     .ConfigureAwait(false);
-                if (directoryState is { Kind: SyncEntryKind.Directory })
-                {
-                    await FinalizeDirectoryPlaceholderAsync(syncPair, directoryPath, directoryState, cancellationToken).ConfigureAwait(false);
-                    recordFinalizedPath();
-                    continue;
-                }
-
-                _cloudFiles.SetInSyncState(syncPair, directoryPath);
+                await FinalizeDirectoryPlaceholderAsync(syncPair, directoryPath, directoryState, missingPaths, cancellationToken)
+                    .ConfigureAwait(false);
                 recordFinalizedPath();
             }
+        }
+
+        private static bool IsMissingPath(Exception exception) =>
+            exception is WindowsCloudFilesNativeException { IsMissingPath: true }
+                or FileNotFoundException or DirectoryNotFoundException;
+
+        private static void RecordMissingPath(HashSet<string> missingPaths, string path, Exception exception)
+        {
+            missingPaths.Add(path);
+            missingPaths.UnionWith(CreateAncestorDirectoryPaths(path));
+            System.Diagnostics.Trace.TraceInformation(
+                "Skipping Cloud Files finalization for a path that disappeared during sync: {0} ({1})",
+                path, exception.Message);
         }
 
         private void SuppressMetadataWrite(SyncPairSettings syncPair, string relativePath)
@@ -323,18 +350,26 @@ namespace Cotton.Sync.Desktop.Platform
         private async ValueTask FinalizeDirectoryPlaceholderAsync(
             SyncPairSettings syncPair,
             string relativePath,
-            SyncStateEntry directoryState,
+            SyncStateEntry? directoryState,
+            HashSet<string> missingPaths,
             CancellationToken cancellationToken)
         {
-            if (directoryState.RemoteNodeId is null)
+            try
             {
-                _cloudFiles.SetInSyncState(syncPair, relativePath);
-                return;
-            }
+                if (directoryState is not { Kind: SyncEntryKind.Directory, RemoteNodeId: not null })
+                {
+                    _cloudFiles.SetInSyncState(syncPair, relativePath);
+                    return;
+                }
 
-            await _cloudFiles.FinalizeTrackedDirectoryAsync(
-                WindowsCloudFilesDirectoryRequestFactory.Create(syncPair, directoryState, relativePath),
-                _stateStore, cancellationToken).ConfigureAwait(false);
+                await _cloudFiles.FinalizeTrackedDirectoryAsync(
+                    WindowsCloudFilesDirectoryRequestFactory.Create(syncPair, directoryState, relativePath),
+                    _stateStore, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (IsMissingPath(exception))
+            {
+                RecordMissingPath(missingPaths, relativePath, exception);
+            }
         }
 
         private void PublishFinalizationProgress(
@@ -380,61 +415,6 @@ namespace Cotton.Sync.Desktop.Platform
             for (int length = 1; length < segments.Length; length++)
             {
                 yield return string.Join("/", segments.Take(length));
-            }
-        }
-
-        private class CloudFilesFinalizationActivityCollector : IObserver<AppSyncActivity>
-        {
-            private readonly Guid _syncPairId;
-            private readonly object _gate = new();
-            private readonly Dictionary<string, SyncActivityKind> _activities = new(StringComparer.OrdinalIgnoreCase);
-
-            public CloudFilesFinalizationActivityCollector(Guid syncPairId)
-            {
-                _syncPairId = syncPairId;
-            }
-
-            public void OnCompleted()
-            {
-            }
-
-            public void OnError(Exception error)
-            {
-            }
-
-            public void OnNext(AppSyncActivity value)
-            {
-                ArgumentNullException.ThrowIfNull(value);
-                if (value.SyncPairId != _syncPairId
-                    || value.Type is not (SyncActivityKind.Uploaded or SyncActivityKind.Converged
-                        or SyncActivityKind.Downloaded or SyncActivityKind.Conflict)
-                    || string.IsNullOrWhiteSpace(value.ItemPath))
-                {
-                    return;
-                }
-
-                string normalizedPath;
-                try
-                {
-                    normalizedPath = SyncPath.Normalize(value.ItemPath);
-                }
-                catch (ArgumentException)
-                {
-                    return;
-                }
-
-                lock (_gate)
-                {
-                    _activities[normalizedPath] = value.Type;
-                }
-            }
-
-            public IReadOnlyList<KeyValuePair<string, SyncActivityKind>> GetActivities()
-            {
-                lock (_gate)
-                {
-                    return [.. _activities.OrderBy(static activity => activity.Key, StringComparer.OrdinalIgnoreCase)];
-                }
             }
         }
     }
