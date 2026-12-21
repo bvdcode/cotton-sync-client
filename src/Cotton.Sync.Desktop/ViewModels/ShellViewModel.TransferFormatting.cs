@@ -22,6 +22,12 @@ namespace Cotton.Sync.Desktop.ViewModels
 {
     internal partial class ShellViewModel
     {
+        private static string FormatReadyCloudItems(int count)
+        {
+            return count.ToString(CultureInfo.CurrentCulture)
+                + (count == 1 ? " cloud item ready" : " cloud items ready");
+        }
+
         private static string CreateRunProgressDetails(DesktopRunProgressSnapshot progress)
         {
             if (progress.FilesTotal.HasValue)
@@ -35,8 +41,7 @@ namespace Cotton.Sync.Desktop.ViewModels
                             + " \u00B7 scanning cloud \u00B7 creating placeholders \u00B7 saving state";
                     }
 
-                    return readyCount.ToString(CultureInfo.CurrentCulture)
-                        + (readyCount == 1 ? " cloud item ready" : " cloud items ready")
+                    return FormatReadyCloudItems(readyCount)
                         + " \u00B7 scanning cloud \u00B7 saving state";
                 }
 

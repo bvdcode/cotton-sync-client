@@ -231,10 +231,20 @@ namespace Cotton.Sync.Desktop.ViewModels
                 ? !TryCalculateAggregateTransferProgressValue(out _)
                 : HasCurrentTransfer ? IsCurrentTransferIndeterminate : HasCurrentWorkProgress;
 
-        public string CurrentWorkProgressAutomationName =>
-            HasOpenEndedCloudFileProgress
-                ? "Open-ended cloud file progress"
-                : "Sync progress";
+        public string CurrentWorkProgressAutomationName
+        {
+            get
+            {
+                if (!HasOpenEndedCloudFileProgress)
+                {
+                    return "Sync progress";
+                }
+
+                return _runProgressByPair.Count == 1
+                    ? CreateRunStageDetails(_runProgressByPair.Values.First())
+                    : "Open-ended cloud file progress";
+            }
+        }
 
         private bool HasOpenEndedCloudFileProgress =>
             HasCurrentRunProgress

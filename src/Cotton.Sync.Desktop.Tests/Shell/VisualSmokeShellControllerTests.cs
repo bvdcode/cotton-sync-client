@@ -1,6 +1,7 @@
 ﻿// SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Sync.App.SyncPairs;
 using Cotton.Sync.Desktop.Shell;
 using Cotton.Sync.Desktop.Startup;
 
@@ -245,6 +246,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 Assert.That(snapshot.IsSignedIn, Is.True);
                 Assert.That(snapshot.SyncPairs, Has.Count.EqualTo(2));
                 Assert.That(snapshot.SyncPairs[0].Status, Is.EqualTo("Syncing"));
+                Assert.That(snapshot.SyncPairs[0].Mode, Is.EqualTo(SyncPairMode.WindowsVirtualFiles));
                 Assert.That(snapshot.SyncPairs[0].LastError, Is.Null);
             });
         }
