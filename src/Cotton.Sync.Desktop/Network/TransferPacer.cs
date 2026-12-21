@@ -9,7 +9,7 @@ namespace Cotton.Sync.Desktop.Network
     internal class TransferPacer(double initialRate, SyncTransferDirection direction)
     {
         private const int BytesPerMegabit = 1_000_000 / 8;
-        private const int MaximumBlockSize = 64 * 1024;
+        internal const int MaximumBlockSize = 64 * 1024;
         private const double MaximumBurstSeconds = 0.032;
         private static readonly TimeSpan ReportInterval = TimeSpan.FromSeconds(15);
         private readonly double _initialRate = initialRate;

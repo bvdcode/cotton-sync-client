@@ -10,6 +10,66 @@ namespace Cotton.Sync.Desktop.Tests.Network
         private const int MiB = 1024 * 1024;
 
         [Test]
+        public void IsolatedStall_RecoversToAShareOfMeasuredThroughputBeforeProbingAgain()
+        {
+            AdaptiveTransferRate rate = CreateStalledTransfer();
+            Assert.That(rate.BytesPerSecond, Is.EqualTo(1.2 * MiB));
+            DeliverSamples(rate, 5, 15);
+            Assert.That(rate.BytesPerSecond, Is.EqualTo(1.2 * MiB));
+            DeliverSamples(rate, 16, 22);
+            Assert.That(rate.BytesPerSecond, Is.EqualTo(2.4 * MiB));
+        }
+
+        [Test]
+        public void SlowerLinkDuringRecovery_DiscardsPreviousCapacity()
+        {
+            AdaptiveTransferRate rate = CreateStalledTransfer();
+            DeliverSamples(rate, 5, 16);
+            rate.RecordTransfer(TimeSpan.FromSeconds(8), TimeSpan.FromSeconds(8.5), MiB / 2);
+            Assert.That(rate.BytesPerSecond, Is.EqualTo(0.6 * MiB));
+            DeliverSamples(rate, 18, 30);
+            Assert.That(rate.BytesPerSecond, Is.LessThan(0.7 * MiB));
+        }
+
+        [Test]
+        public void DelayedAcknowledgement_CancelsStallRecovery()
+        {
+            AdaptiveTransferRate rate = CreateStalledTransfer();
+            rate.RecordUploadResponse(TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2.5),
+                TimeSpan.FromSeconds(3), MiB);
+            DeliverSamples(rate, 7, 19);
+            Assert.That(rate.BytesPerSecond, Is.LessThan(0.7 * MiB));
+        }
+
+        [Test]
+        public void NewCongestion_CancelsStallRecovery()
+        {
+            AdaptiveTransferRate rate = CreateStalledTransfer();
+            rate.RecordLatency(TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(20));
+            rate.RecordLatency(TimeSpan.FromSeconds(2.5), TimeSpan.FromMilliseconds(160));
+            rate.RecordLatency(TimeSpan.FromSeconds(3), TimeSpan.FromMilliseconds(140));
+            DeliverSamples(rate, 7, 19);
+            Assert.That(rate.BytesPerSecond, Is.LessThan(0.8 * MiB));
+        }
+
+        private static AdaptiveTransferRate CreateStalledTransfer()
+        {
+            AdaptiveTransferRate rate = new(4 * MiB);
+            rate.RecordTransfer(TimeSpan.Zero, TimeSpan.FromSeconds(0.5), 2 * MiB);
+            rate.RecordTransfer(TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(2), 1024);
+            return rate;
+        }
+
+        private static void DeliverSamples(AdaptiveTransferRate rate, int first, int last)
+        {
+            for (int sample = first; sample <= last; sample++)
+            {
+                rate.RecordTransfer(TimeSpan.FromSeconds((sample - 1) / 2d), TimeSpan.FromSeconds(sample / 2d),
+                    (int)(rate.BytesPerSecond / 2));
+            }
+        }
+
+        [Test]
         public void Recovery_ProbesBrieflyWithoutReturningToFullLinkSpeed()
         {
             AdaptiveTransferRate rate = new(4 * MiB);

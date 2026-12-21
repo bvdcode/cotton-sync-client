@@ -32,6 +32,7 @@ namespace Cotton.Sync.Desktop.Tests.Network
             await RoundTripAsync(stream, peer.GetStream(), timeout.Token);
             int limitedReceive = socket.ReceiveBufferSize;
             int fastSend = socket.SendBufferSize;
+            Assert.That(limitedReceive, Is.GreaterThanOrEqualTo(TransferPacer.MaximumBlockSize));
             bandwidth.Apply(new BandwidthPreferences(BandwidthMode.Manual, 50, 1));
             await RoundTripAsync(stream, peer.GetStream(), timeout.Token);
             Assert.That(socket.ReceiveBufferSize, Is.GreaterThan(limitedReceive));
