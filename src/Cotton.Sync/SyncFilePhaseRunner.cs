@@ -26,18 +26,7 @@ namespace Cotton.Sync
             {
                 pathKeys = pathKeys.Where(key => !deletePlan.ScopedDirectoryDelete.CoversFile(key)).ToArray();
             }
-            EnsureEnoughLocalFreeSpaceForPlannedDownloads(
-                context.SyncPair,
-                pathKeys,
-                context.LocalFilesByPath,
-                context.RemoteFilesByPath,
-                context.FileStateByPath);
-            long plannedTransferBytesTotal = CalculatePlannedTransferBytesTotal(
-                context.SyncPair,
-                pathKeys,
-                context.LocalFilesByPath,
-                context.RemoteFilesByPath,
-                context.FileStateByPath);
+            long plannedTransferBytesTotal = Preflight(context, pathKeys);
             SyncFileReconciliationProgress progress = new(plannedTransferBytesTotal);
             IReadOnlyDictionary<SyncRunProgressStage, int> fileCountsByStage = CountFileRunProgressStages(
                 context,
@@ -66,12 +55,7 @@ namespace Cotton.Sync
             string relativePath = local?.RelativePath ?? remote?.RelativePath ?? state?.RelativePath ?? pathKey;
             SyncRunProgressStage progressStage = ResolveFileRunProgressStage(context.SyncPair, local, remote, state);
             int stageFileCount = fileCountsByStage[progressStage];
-            long plannedTransferBytes = CalculatePlannedTransferBytes(
-                context.SyncPair,
-                pathKey,
-                context.LocalFilesByPath,
-                context.RemoteFilesByPath,
-                context.FileStateByPath);
+            long plannedTransferBytes = Estimate(context.SyncPair, local, remote, state).TransferBytes;
             ReportSyncFileProgress(context, progress, progressStage, stageFileCount, relativePath);
             if (!context.Result.IsLocalPathDeferred(relativePath))
             {
