@@ -7,8 +7,6 @@ namespace Cotton.Sync.Desktop.Platform
         IWindowsCloudFilesDiagnostics diagnostics,
         Action<TimeSpan> transientRetryDelay)
     {
-        private const int HResultFileNotFound = unchecked((int)0x80070002);
-        private const int HResultPathNotFound = unchecked((int)0x80070003);
         private const int HResultSharingViolation = unchecked((int)0x80070020);
         private const int HResultLockViolation = unchecked((int)0x80070021);
         private const int HResultFileSystemLimitation = unchecked((int)0x80070299);
@@ -82,7 +80,7 @@ namespace Cotton.Sync.Desktop.Platform
         private static bool IsTransientPathOpenFailure(WindowsCloudFilesNativeException exception)
         {
             return exception.Operation == "CreateFile"
-                && (exception.HResult == HResultFileNotFound || exception.HResult == HResultPathNotFound);
+                && exception.IsMissingPath;
         }
     }
 }

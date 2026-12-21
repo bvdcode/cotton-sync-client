@@ -11,8 +11,6 @@ namespace Cotton.Sync.Desktop.Platform
         IWindowsStorageProviderSyncRootRegistrar? storageProviderRegistrar,
         IWindowsCloudFilesDiagnostics diagnostics)
     {
-        private const int HResultFileNotFound = unchecked((int)0x80070002);
-        private const int HResultPathNotFound = unchecked((int)0x80070003);
         private const int HResultCloudFileInvalidOperation = unchecked((int)0x8007017C);
         private readonly object _registrationGate = new();
         private readonly HashSet<string> _registeredRootPaths = new(StringComparer.OrdinalIgnoreCase);
@@ -197,7 +195,7 @@ namespace Cotton.Sync.Desktop.Platform
         private static bool IsMissingSyncRoot(WindowsCloudFilesNativeException exception)
         {
             return exception.Operation == "CfUnregisterSyncRoot"
-                && (exception.HResult == HResultFileNotFound || exception.HResult == HResultPathNotFound);
+                && exception.IsMissingPath;
         }
     }
 }

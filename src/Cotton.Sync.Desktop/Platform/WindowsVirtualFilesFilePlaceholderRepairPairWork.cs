@@ -11,8 +11,6 @@ namespace Cotton.Sync.Desktop.Platform
 {
     internal class WindowsVirtualFilesFilePlaceholderRepairPairWork : ISyncPairWork
     {
-        private const int HResultFileNotFound = unchecked((int)0x80070002);
-        private const int HResultPathNotFound = unchecked((int)0x80070003);
         private const int ProgressInterval = 512;
 
         private readonly ISyncPairWork _inner;
@@ -245,7 +243,7 @@ namespace Cotton.Sync.Desktop.Platform
             {
                 return _cloudFiles.GetPlaceholderState(syncPair, relativePath);
             }
-            catch (WindowsCloudFilesNativeException exception) when (IsMissingPath(exception.HResult))
+            catch (WindowsCloudFilesNativeException exception) when (exception.IsMissingPath)
             {
                 return null;
             }
@@ -338,11 +336,6 @@ namespace Cotton.Sync.Desktop.Platform
             return Path.Combine(
                 localRootPath,
                 relativePath.Replace('/', Path.DirectorySeparatorChar));
-        }
-
-        private static bool IsMissingPath(int hResult)
-        {
-            return hResult == HResultFileNotFound || hResult == HResultPathNotFound;
         }
     }
 }

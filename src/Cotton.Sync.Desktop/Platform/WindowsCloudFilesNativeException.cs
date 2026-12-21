@@ -7,6 +7,9 @@ namespace Cotton.Sync.Desktop.Platform
 {
     internal class WindowsCloudFilesNativeException : Exception
     {
+        private const int HResultFileNotFound = unchecked((int)0x80070002);
+        private const int HResultPathNotFound = unchecked((int)0x80070003);
+
         public WindowsCloudFilesNativeException(string operation, int hresult)
             : base(CreateMessage(operation, hresult))
         {
@@ -15,6 +18,8 @@ namespace Cotton.Sync.Desktop.Platform
         }
 
         public string Operation { get; }
+
+        public bool IsMissingPath => HResult is HResultFileNotFound or HResultPathNotFound;
 
         private static string CreateMessage(string operation, int hresult)
         {
