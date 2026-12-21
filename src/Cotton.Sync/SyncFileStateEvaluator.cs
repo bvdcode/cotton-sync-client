@@ -120,28 +120,37 @@ namespace Cotton.Sync
             };
         }
 
-        public static bool HasMissingRemoteOnlyPlaceholder(
+        public static IReadOnlySet<string> GetMissingPlaceholderHashes(
             SyncPair syncPair,
             IReadOnlyDictionary<string, LocalFileSnapshot> localByPath,
             IReadOnlyDictionary<string, RemoteFileSnapshot> remoteByPath,
             IReadOnlyDictionary<string, SyncStateEntry> stateByPath)
         {
+            HashSet<string> hashes = new(StringComparer.OrdinalIgnoreCase);
             if (syncPair.MaterializationMode != SyncPairMaterializationMode.WindowsVirtualFiles)
             {
-                return false;
+                return hashes;
             }
 
-            foreach (KeyValuePair<string, SyncStateEntry> state in stateByPath)
+            foreach ((string key, SyncStateEntry state) in stateByPath)
             {
-                if (IsOnlineOnlyPlaceholderState(state.Value)
-                    && !localByPath.ContainsKey(state.Key)
-                    && remoteByPath.ContainsKey(state.Key))
+                if (!IsOnlineOnlyPlaceholderState(state) || localByPath.ContainsKey(key)
+                    || !remoteByPath.TryGetValue(key, out RemoteFileSnapshot? remote))
                 {
-                    return true;
+                    continue;
+                }
+
+                if (!string.IsNullOrWhiteSpace(state.RemoteContentHash))
+                {
+                    hashes.Add(state.RemoteContentHash);
+                }
+                if (!string.IsNullOrWhiteSpace(remote.File.ContentHash))
+                {
+                    hashes.Add(remote.File.ContentHash);
                 }
             }
 
-            return false;
+            return hashes;
         }
 
         public static bool IsOnlineOnlyPlaceholderBaseline(SyncPair syncPair, SyncStateEntry state)

@@ -32,6 +32,7 @@ namespace Cotton.Sync.Tests.Remote
             Assert.Multiple(() =>
             {
                 Assert.That(snapshot.DirectoriesByPath.Keys, Is.EqualTo(new[] { "LIBRARY" }));
+                Assert.That(snapshot.DirectoriesByPath["LIBRARY"].HasCompleteChildListing, Is.True);
                 Assert.That(snapshot.FilesByPath, Has.Count.EqualTo(101));
                 Assert.That(snapshot.FilesByPath.ContainsKey("LIBRARY/FILE-000.TXT"), Is.True);
                 Assert.That(snapshot.FilesByPath.ContainsKey("LIBRARY/FILE-100.TXT"), Is.True);

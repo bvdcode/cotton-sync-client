@@ -30,6 +30,7 @@ namespace Cotton.Sync.Remote
             while (pending.TryPop(out RemotePathLookupFrame? frame))
             {
                 HashSet<string> remaining = new(frame.Scope.Children.Keys, StringComparer.OrdinalIgnoreCase);
+                int initialCount = snapshot.DirectoriesByPath.Count + snapshot.FilesByPath.Count;
                 int page = 1;
                 int loaded = 0;
                 int? expectedTotalCount = null;
@@ -49,6 +50,11 @@ namespace Cotton.Sync.Remote
                     loaded += result.Children.Nodes.Count + result.Children.Files.Count;
                     if (loaded == result.TotalCount)
                     {
+                        if (frame.Scope.IncludesDescendants && frame.RelativePath.Length > 0)
+                        {
+                            int added = snapshot.DirectoriesByPath.Count + snapshot.FilesByPath.Count - initialCount;
+                            snapshot.DirectoriesByPath[SyncPath.ToKey(frame.RelativePath)].HasCompleteChildListing = added == loaded;
+                        }
                         break;
                     }
 

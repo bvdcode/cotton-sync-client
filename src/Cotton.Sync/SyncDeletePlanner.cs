@@ -91,7 +91,7 @@ namespace Cotton.Sync
             List<string> remoteDeleteItems = [];
             foreach (KeyValuePair<string, SyncStateEntry> state in stateByPath)
             {
-                if (scopedDirectoryDelete?.FileKeys.Contains(state.Key) == true)
+                if (scopedDirectoryDelete?.CoversFile(state.Key) == true)
                 {
                     continue;
                 }
@@ -145,7 +145,7 @@ namespace Cotton.Sync
             List<string> remoteDeleteItems = [];
             foreach (KeyValuePair<string, SyncStateEntry> state in directoryStateByPath)
             {
-                if (scopedDirectoryDelete?.DirectoryKeys.Contains(state.Key) == true)
+                if (scopedDirectoryDelete?.CoversDirectory(state.Key) == true)
                 {
                     continue;
                 }
