@@ -44,18 +44,27 @@ namespace Cotton.Sync.Desktop.Tests.Live
             }
             if (parts.Length == 1)
             {
-                return file.SizeBytes is > 0 and <= MaxMutationBytes
-                    && file.Name is "local-upload.txt" or "local-renamed.txt" or "remote-origin.txt" or "remote-renamed.txt"
-                        or "local-upload.txt.rename-stage" or "remote-origin.txt.rename-stage";
+                return IsMutationFile(file);
             }
-            string seedPath = parts[1] + "/" + file.Name;
-            if (!SeedPaths.Contains(seedPath))
+            return IsSeedFile(parts[1] + "/" + file.Name, file.SizeBytes);
+        }
+
+        private static bool IsMutationFile(NodeFileManifestDto file)
+        {
+            return file.SizeBytes is > 0 and <= MaxMutationBytes
+                && file.Name is "local-upload.txt" or "local-renamed.txt" or "remote-origin.txt" or "remote-renamed.txt"
+                    or "local-upload.txt.rename-stage" or "remote-origin.txt.rename-stage";
+        }
+
+        private static bool IsSeedFile(string path, long sizeBytes)
+        {
+            if (!SeedPaths.Contains(path))
             {
                 return false;
             }
-            return seedPath == "pre-existing/large/content.bin"
-                ? file.SizeBytes is >= 8 * 1024 * 1024 and <= 9 * 1024 * 1024
-                : file.SizeBytes is >= 0 and <= 1024;
+            return path == "pre-existing/large/content.bin"
+                ? sizeBytes is >= 8 * 1024 * 1024 and <= 9 * 1024 * 1024
+                : sizeBytes is >= 0 and <= 1024;
         }
 
         public static bool IsTrashedFile(JsonElement parents, Guid rootId, NodeFileManifestDto file)
