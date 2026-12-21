@@ -219,6 +219,7 @@ namespace Cotton.Sync
                 _remoteDirectories,
                 _stateStore);
             _onlineOnlyPlaceholderMoveCoordinator = new SyncOnlineOnlyPlaceholderMoveCoordinator(
+                _remoteFilePlaceholderWriter as ILocalPlaceholderFileIdReader,
                 _fileMaterializer,
                 _stateStore,
                 _remoteFiles,

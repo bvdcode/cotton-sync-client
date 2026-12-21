@@ -85,7 +85,8 @@ namespace Cotton.Sync
                 && local.IsCloudFilesOnlineOnlyPlaceholder)
             {
                 SyncActivityReporter.ReportActivity(result, options, SyncActivityKind.Skipped, relativePath,
-                    "An online-only file cannot be uploaded until its cloud location is confirmed.");
+                    $"Could not confirm the cloud location of “{relativePath}”. Check the original file online.",
+                    requiresUserAction: options.Scope.IsFull && missingPlaceholderHashes.Count == 0);
                 return;
             }
 

@@ -10,6 +10,27 @@ namespace Cotton.Sync.Tests
 {
     public partial class SyncEngineTests
     {
+        [Test]
+        public async Task RunOnceAsync_FullCheckNeverTrashesAReplacementDirectoryAtTheOldPath()
+        {
+            const string root = "Archive";
+            RemoteDirectorySnapshot original = RemoteDirectory(root);
+            RemoteDirectorySnapshot replacement = RemoteDirectory(root);
+            replacement.Node.Id = Guid.NewGuid();
+            RemoteTreeSnapshot tree = RemoteTree();
+            tree.Directories.Add(replacement);
+            SqliteSyncStateStore store = new(_databasePath);
+            await InsertDirectoryBaselineAsync(store, root, original.Node);
+            FakeRemoteDirectorySynchronizer directories = new();
+            SyncEngine engine = new(new FakeLocalFileScanner(), new DescendantPathRemoteTreeCrawler(tree),
+                new FakeRemoteFileSynchronizer(), store, remoteDirectories: directories);
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair(SyncPairMaterializationMode.WindowsVirtualFiles));
+
+            Assert.That(directories.Deletes, Is.Empty);
+            Assert.That(result.ActionRequiredMessage, Does.Contain(root));
+        }
+
         [TestCase(true, false, true)]
         [TestCase(false, false, false)]
         [TestCase(null, false, false)]

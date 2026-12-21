@@ -5,6 +5,7 @@ using Cotton.Files;
 using Cotton.Sync.Local;
 using Cotton.Sync.Remote;
 using Cotton.Sync.State;
+using Cotton.Sync.VirtualFiles;
 using static Cotton.Sync.RemoteSyncErrorClassifier;
 using static Cotton.Sync.SyncFileStateEvaluator;
 using static Cotton.Sync.SyncPathOperations;
@@ -12,6 +13,7 @@ using static Cotton.Sync.SyncPathOperations;
 namespace Cotton.Sync
 {
     internal class SyncOnlineOnlyPlaceholderMoveCoordinator(
+        ILocalPlaceholderFileIdReader? fileIdReader,
         SyncFileMaterializer fileMaterializer,
         ISyncStateStore stateStore,
         IRemoteFileSynchronizer remoteFiles,
@@ -42,37 +44,86 @@ namespace Cotton.Sync
                 stateByPath,
                 cancellationToken);
             IReadOnlySet<string> scopedKeys = BuildExactScopedPathKeys(options.Scope.LocalChangedPaths);
-            IReadOnlySet<string> explicitlyDeletedKeys = BuildExactScopedPathKeys(options.Scope.LocalDeletedPaths);
-            IReadOnlyList<OnlineOnlyPlaceholderMoveSource> sources = FindOnlineOnlyPlaceholderMoveSources(
-                context,
-                explicitlyDeletedKeys);
+            IReadOnlySet<string>? excludedKeys = fileIdReader is null
+                ? BuildExactScopedPathKeys(options.Scope.LocalDeletedPaths)
+                : null;
+            IReadOnlyList<OnlineOnlyPlaceholderMoveSource> sources = FindOnlineOnlyPlaceholderMoveSources(context, excludedKeys);
             if (sources.Count == 0)
             {
                 return;
             }
 
             IReadOnlyList<OnlineOnlyPlaceholderMoveTarget> targets = FindOnlineOnlyPlaceholderMoveTargets(context);
-            IReadOnlyList<OnlineOnlyPlaceholderMoveMatch> matches = FindUnambiguousOnlineOnlyPlaceholderMoveMatches(
-                options,
-                scopedKeys,
-                sources,
-                targets);
+            IReadOnlyList<OnlineOnlyPlaceholderMoveMatch> matches = fileIdReader is null
+                ? FindUnambiguousOnlineOnlyPlaceholderMoveMatches(options, scopedKeys, sources, targets)
+                : FindIdentifiedMoves(context, fileIdReader, sources, targets);
             foreach (OnlineOnlyPlaceholderMoveMatch match in matches)
             {
                 await ApplyOnlineOnlyPlaceholderMoveAsync(context, match).ConfigureAwait(false);
             }
         }
 
+        private static IReadOnlyList<OnlineOnlyPlaceholderMoveMatch> FindIdentifiedMoves(
+            OnlineOnlyPlaceholderMoveContext context,
+            ILocalPlaceholderFileIdReader reader,
+            IReadOnlyList<OnlineOnlyPlaceholderMoveSource> sources,
+            IReadOnlyList<OnlineOnlyPlaceholderMoveTarget> targets)
+        {
+            Dictionary<Guid, OnlineOnlyPlaceholderMoveTarget?> destinations = [];
+            HashSet<long> unknownSizes = [];
+            foreach (OnlineOnlyPlaceholderMoveTarget target in targets)
+            {
+                context.CancellationToken.ThrowIfCancellationRequested();
+                Guid? id = reader.ReadFileId(context.SyncPair, target.Local.RelativePath);
+                if (!id.HasValue)
+                {
+                    unknownSizes.Add(target.Local.SizeBytes);
+                }
+                else if (!destinations.TryAdd(id.Value, target))
+                {
+                    destinations[id.Value] = null;
+                }
+            }
+
+            List<OnlineOnlyPlaceholderMoveMatch> matches = [];
+            foreach (var group in sources.GroupBy(source => source.Remote.File.Id))
+            {
+                OnlineOnlyPlaceholderMoveSource source = group.First();
+                if (!destinations.TryGetValue(group.Key, out OnlineOnlyPlaceholderMoveTarget? candidate)
+                    && !unknownSizes.Contains(source.Remote.File.SizeBytes))
+                {
+                    continue;
+                }
+
+                if (candidate is not { } target || group.Count() != 1
+                    || source.State.RemoteFileId != group.Key
+                    || !VirtualFilesPlaceholderAdoptionPolicy.CanAdopt(target.Local, source.Remote.File))
+                {
+                    foreach (OnlineOnlyPlaceholderMoveSource unresolved in group)
+                    {
+                        context.Result.RecordDeferredLocalPath(unresolved.State.RelativePath);
+                    }
+
+                    continue;
+                }
+
+                matches.Add(new OnlineOnlyPlaceholderMoveMatch(
+                    source.SourceKey, source.State, source.Remote, target.TargetKey, target.Local));
+            }
+
+            return matches;
+        }
+
         private static IReadOnlyList<OnlineOnlyPlaceholderMoveSource> FindOnlineOnlyPlaceholderMoveSources(
             OnlineOnlyPlaceholderMoveContext context,
-            IReadOnlySet<string> explicitlyDeletedKeys)
+            IReadOnlySet<string>? excludedKeys)
         {
             List<OnlineOnlyPlaceholderMoveSource> sources = [];
             foreach (KeyValuePair<string, SyncStateEntry> state in context.StateByPath)
             {
                 if (!IsOnlineOnlyPlaceholderState(state.Value)
                     || state.Value.PlaceholderIdentity is not { Length: > 0 }
-                    || explicitlyDeletedKeys.Contains(state.Key)
+                    || excludedKeys?.Contains(state.Key) == true
                     || context.LocalByPath.ContainsKey(state.Key)
                     || !context.RemoteByPath.TryGetValue(state.Key, out RemoteFileSnapshot? remote)
                     || !RemoteMatchesBaseline(remote.File, state.Value))

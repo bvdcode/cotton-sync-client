@@ -55,6 +55,11 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 
                 adapter.CreateDirectoryPlaceholder(directoryRequest with { RelativePath = "Archive/Projects" });
                 RemoteFilePlaceholderRequest movedRequest = fileRequest with { RelativePath = "Archive/Projects/report.txt" };
+                DesktopCloudFilesPlaceholderWriter writer = new(cloudFilesAdapter: adapter);
+                SyncPair pair = new() { SyncPairId = pairId.ToString("D"), RemoteRootNodeId = rootId, LocalRootPath = root };
+                Assert.That(writer.ReadFileId(pair, movedRequest.RelativePath), Is.EqualTo(fileRequest.RemoteFile.Id));
+                pair.RemoteRootNodeId = Guid.NewGuid();
+                Assert.That(writer.ReadFileId(pair, movedRequest.RelativePath), Is.Null);
                 DateTime editedAt = timestamp.AddHours(1);
                 if (changeTimestamp)
                 {

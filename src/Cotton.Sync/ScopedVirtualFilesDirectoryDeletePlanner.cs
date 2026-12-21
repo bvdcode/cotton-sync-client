@@ -49,10 +49,10 @@ namespace Cotton.Sync
             {
                 ScopedVirtualFilesDirectoryDeleteRoot root = CollectSubtree(context, rootKey);
                 bool explicitlyDeleted = deletedKeys.Contains(rootKey);
-                string? issue = FindDeletionIssue(context, root, explicitlyDeleted && !options.DeleteRemotePermanently);
+                string? issue = FindDeletionIssue(context, root, result, explicitlyDeleted && !options.DeleteRemotePermanently);
                 if (issue is not null)
                 {
-                    if (explicitlyDeleted)
+                    if (explicitlyDeleted || HasReplacedDirectory(context, root))
                     {
                         heldKeys.UnionWith(root.DirectoryKeys);
                         heldKeys.UnionWith(root.FileKeys);
@@ -86,6 +86,15 @@ namespace Cotton.Sync
                 heldKeys);
         }
 
+        private static bool HasReplacedDirectory(
+            ScopedVirtualFilesDirectoryDeleteContext context, ScopedVirtualFilesDirectoryDeleteRoot root)
+        {
+            return root.DirectoryKeys.Any(key =>
+                context.DirectoryStateByPath.TryGetValue(key, out SyncStateEntry? state)
+                && context.RemoteDirectoriesByPath.TryGetValue(key, out RemoteDirectorySnapshot? remote)
+                && state.RemoteNodeId != remote.Node.Id);
+        }
+
         private static bool AreAllFilesPlannedForRemoteDeletion(
             ScopedVirtualFilesDirectoryDeleteContext context,
             IEnumerable<string> fileKeys,
@@ -114,7 +123,7 @@ namespace Cotton.Sync
 
         private static string? FindDeletionIssue(
             ScopedVirtualFilesDirectoryDeleteContext context, ScopedVirtualFilesDirectoryDeleteRoot root,
-            bool allowAlreadyRemoved)
+            SyncRunResult result, bool allowAlreadyRemoved)
         {
             string rootKey = SyncPath.ToKey(root.RelativePath);
             if (context.LocalDirectoriesByPath.Keys.Any(key => IsSameOrDescendantPathKey(key, rootKey))
@@ -145,16 +154,20 @@ namespace Cotton.Sync
                 }
             }
 
-            return FindFileIssue(context, root, allowAlreadyRemoved, missingPath);
+            return FindFileIssue(context, root, result, allowAlreadyRemoved, missingPath);
         }
 
         private static string? FindFileIssue(
             ScopedVirtualFilesDirectoryDeleteContext context, ScopedVirtualFilesDirectoryDeleteRoot root,
-            bool allowAlreadyRemoved, string? missingPath)
+            SyncRunResult result, bool allowAlreadyRemoved, string? missingPath)
         {
             foreach (string key in root.FileKeys)
             {
                 context.FileStateByPath.TryGetValue(key, out SyncStateEntry? state);
+                if (state is not null && result.IsLocalPathDeferred(key))
+                {
+                    return $"Could not confirm where “{state.RelativePath}” moved.";
+                }
                 if (state is not null && !string.IsNullOrWhiteSpace(state.LocalContentHash)
                     && !ContentMatches(state.LocalContentHash, state.RemoteContentHash))
                 {
