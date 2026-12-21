@@ -23,9 +23,11 @@ dotnet publish src/Cotton.Sync.Cli/Cotton.Sync.Cli.csproj -c Release -r win-x64 
 
 Choose a mode in **Settings → Preferences → Bandwidth**. Changes apply to ongoing sync transfers across all folders, including Windows on-demand reads.
 
-- **Adaptive** is enabled by default. It adjusts upload and download rates independently using transfer speed and server response times. It periodically increases the rate to check for spare capacity, so brief peaks are possible.
+- **Adaptive** is enabled by default. It adjusts upload and download rates independently using transfer speed and server response times. After congestion it briefly probes for spare capacity before raising the sustained rate. Short peaks are possible.
 - **Manual limits** sets separate download and upload limits from 1 to 10,000 Mbps. Parallel transfers share the limit for their direction.
 - **Unlimited** removes both limits. Switching modes preserves the last manual values.
+
+Adaptive and manual modes share up to four active content downloads across all folders. Metadata requests use a separate path. During sustained transfers, the client log records the average payload rate and current target in Mbps for each direction. These measurements cover Cotton Sync traffic only.
 
 ## Windows Virtual Files
 

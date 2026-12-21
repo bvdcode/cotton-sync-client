@@ -16,7 +16,7 @@ namespace Cotton.Sync.Desktop.Network
 
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
-            int size = GetWindow(bandwidth.Download, _receiveBuffer);
+            int size = GetWindow(bandwidth.Download, _receiveBuffer, Math.Max(1, bandwidth.ActiveDownloads));
             if (size != _receiveBuffer)
             {
                 Socket.ReceiveBufferSize = size;
@@ -28,7 +28,7 @@ namespace Cotton.Sync.Desktop.Network
 
         public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
         {
-            int size = GetWindow(bandwidth.Upload, _sendBuffer);
+            int size = GetWindow(bandwidth.Upload, _sendBuffer, 1);
             if (size != _sendBuffer)
             {
                 Socket.SendBufferSize = size;
@@ -38,7 +38,7 @@ namespace Cotton.Sync.Desktop.Network
             return base.WriteAsync(buffer, cancellationToken);
         }
 
-        private int GetWindow(TransferPacer pacer, int current)
+        private int GetWindow(TransferPacer pacer, int current, int streams)
         {
             // Large TCP queues can keep the link busy even while application reads are paused.
             double rate = pacer.BytesPerSecond;
@@ -47,7 +47,7 @@ namespace Cotton.Sync.Desktop.Network
                 return 0;
             }
 
-            return (int)Math.Clamp(rate * _windowSeconds, MinimumBuffer, MaximumBuffer);
+            return (int)Math.Clamp(rate * _windowSeconds / streams, MinimumBuffer, MaximumBuffer);
         }
     }
 }

@@ -15,6 +15,60 @@ namespace Cotton.Sync.Desktop.Tests.Network
         private const string ContentPath = "/api/v1/files/42/content";
         private const string RawPath = "/api/v1/chunks/raw?hash=sample";
 
+        [TestCase(BandwidthMode.Adaptive)]
+        [TestCase(BandwidthMode.Manual)]
+        public async Task ParallelDownloads_BoundOutstandingContentAcrossClientsAndReleaseOnDispose(BandwidthMode mode)
+        {
+            TransferBandwidth bandwidth = new();
+            bandwidth.Apply(new BandwidthPreferences(mode, 8, 4));
+            using HttpClient first = CreateClient(bandwidth, (_, _) => RangeResponseAsync([1]));
+            using HttpClient second = CreateClient(bandwidth, (_, _) => RangeResponseAsync([2]));
+            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(5));
+            using HttpResponseMessage a = await OpenChunkAsync(first, timeout.Token);
+            using HttpResponseMessage b = await OpenChunkAsync(second, timeout.Token);
+            using HttpResponseMessage c = await OpenChunkAsync(first, timeout.Token);
+            using HttpResponseMessage d = await OpenChunkAsync(second, timeout.Token);
+            using CancellationTokenSource cancellation = new();
+            Task<HttpResponseMessage> cancelled = OpenChunkAsync(first, cancellation.Token);
+            Assert.That(cancelled.IsCompleted, Is.False);
+            await cancellation.CancelAsync();
+            Assert.CatchAsync<OperationCanceledException>(async () => await cancelled);
+            Task<HttpResponseMessage> queued = OpenChunkAsync(second, timeout.Token);
+            Assert.That(queued.IsCompleted, Is.False);
+
+            using HttpResponseMessage metadata = await first.GetAsync("/api/v1/nodes", timeout.Token);
+            a.Dispose();
+            a.Dispose();
+            using HttpResponseMessage next = await queued;
+            Assert.That(await next.Content.ReadAsByteArrayAsync(timeout.Token), Is.EqualTo(new byte[] { 2 }));
+        }
+
+        [Test]
+        public async Task FailedAndUnlimitedRequestsDoNotHoldDownloadSlots()
+        {
+            TransferBandwidth bandwidth = new();
+            using HttpClient failing = CreateClient(bandwidth,
+                (_, _) => Task.FromException<HttpResponseMessage>(new HttpRequestException("Disconnected")));
+            Assert.ThrowsAsync<HttpRequestException>(async () => await OpenChunkAsync(failing, CancellationToken.None));
+            Assert.That(bandwidth.ActiveDownloads, Is.Zero);
+
+            using HttpClient denied = CreateClient(bandwidth,
+                (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized)));
+            using HttpResponseMessage error = await OpenChunkAsync(denied, CancellationToken.None);
+            Assert.That(bandwidth.ActiveDownloads, Is.Zero);
+
+            bandwidth.Apply(new BandwidthPreferences(BandwidthMode.Unlimited, 1, 1));
+            using HttpClient free = CreateClient(bandwidth, (_, _) => RangeResponseAsync([3]));
+            using HttpResponseMessage response = await OpenChunkAsync(free, CancellationToken.None);
+            Assert.That(bandwidth.ActiveDownloads, Is.Zero);
+            Assert.That(await response.Content.ReadAsByteArrayAsync(), Is.EqualTo(new byte[] { 3 }));
+        }
+
+        private static Task<HttpResponseMessage> OpenChunkAsync(HttpClient client, CancellationToken token)
+        {
+            return client.GetAsync(ContentPath + "?chunkNumber=0", HttpCompletionOption.ResponseHeadersRead, token);
+        }
+
         [Test]
         public async Task Manual_ParallelContentAndRangeReadsShareOneDownloadBudget()
         {

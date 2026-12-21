@@ -7,8 +7,11 @@ namespace Cotton.Sync.Desktop.Network
     {
         private const double MinimumRate = 32 * 1024;
         private const double MaximumRate = 1024d * 1024 * 1024;
-        private const double SaturationThreshold = 0.94;
-        private const double CapacityShare = 0.75;
+        private const double SaturationThreshold = 0.96;
+        private const double StartupFactor = 1.5;
+        private const double ProbeFactor = 1.35;
+        private const double RecoveryFactor = 1.06;
+        private const double CapacityShare = 0.60;
         private static readonly TimeSpan SamplePeriod = TimeSpan.FromMilliseconds(500);
         private static readonly TimeSpan DrainPeriod = TimeSpan.FromSeconds(1.5);
         private static readonly TimeSpan CruisePeriod = TimeSpan.FromSeconds(6);
@@ -20,6 +23,7 @@ namespace Cotton.Sync.Desktop.Network
         private TimeSpan _lastBackoff;
         private long _bytes;
         private double _baseLatencyMs = double.PositiveInfinity;
+        private double _probeBase;
         private int _slowResponses;
 
         public AdaptiveTransferRate(double initialRate)
@@ -38,6 +42,8 @@ namespace Cotton.Sync.Desktop.Network
                 _baseLatencyMs = double.PositiveInfinity;
                 _slowResponses = 0;
                 _nextIncrease = now;
+                _lastBackoff = TimeSpan.Zero;
+                _probeBase = 0;
                 _bytes = 0;
                 _activeTime = TimeSpan.Zero;
             }
@@ -54,6 +60,11 @@ namespace Cotton.Sync.Desktop.Network
             double observed = _bytes / _activeTime.TotalSeconds;
             _bytes = 0;
             _activeTime = TimeSpan.Zero;
+            AdjustRate(now, observed);
+        }
+
+        private void AdjustRate(TimeSpan now, double observed)
+        {
             if (observed < BytesPerSecond * SaturationThreshold)
             {
                 // Let outstanding writes drain before interpreting a short sample as another slowdown.
@@ -62,9 +73,21 @@ namespace Cotton.Sync.Desktop.Network
                     BackOff(now, Math.Max(observed, BytesPerSecond / 3));
                 }
             }
+            else if (_probeBase > 0)
+            {
+                BytesPerSecond = Math.Min(MaximumRate, _probeBase * RecoveryFactor);
+                _probeBase = 0;
+                _nextIncrease = now + CruisePeriod;
+            }
             else if (now >= _nextIncrease)
             {
-                BytesPerSecond = Math.Min(MaximumRate, BytesPerSecond * 1.5);
+                if (_lastBackoff != TimeSpan.Zero)
+                {
+                    _probeBase = BytesPerSecond;
+                }
+
+                double factor = _probeBase > 0 ? ProbeFactor : StartupFactor;
+                BytesPerSecond = Math.Min(MaximumRate, BytesPerSecond * factor);
             }
         }
 
@@ -102,6 +125,7 @@ namespace Cotton.Sync.Desktop.Network
         private void BackOff(TimeSpan now, double observed)
         {
             BytesPerSecond = Math.Max(MinimumRate, observed * CapacityShare);
+            _probeBase = 0;
             _slowResponses = 0;
             _lastBackoff = now;
             _nextIncrease = now + CruisePeriod;
