@@ -78,7 +78,7 @@ namespace Cotton.Sync
             string key,
             out SyncStateEntry? state)
         {
-            if (context.PlannedScopedDeleteKeys?.Contains(key) == true)
+            if (context.ScopedDirectoryDelete?.CoversDirectory(key) == true)
             {
                 state = null;
                 return false;
@@ -115,7 +115,7 @@ namespace Cotton.Sync
                         context.Options,
                         SyncActivityKind.Skipped,
                         relativePath,
-                        "Remote folder delete could not be confirmed because its tracked subtree was not fully resolved.",
+                        $"Kept “{relativePath}” in Cotton Cloud. Check the folder online before removing it.",
                         requiresUserAction: true);
                     return;
                 }
@@ -175,7 +175,7 @@ namespace Cotton.Sync
         {
             return context.SyncPair.MaterializationMode == SyncPairMaterializationMode.WindowsVirtualFiles
                 && context.ScopedLocalDeletedKeys.Contains(directoryKey)
-                && context.PlannedScopedDeleteKeys?.Contains(directoryKey) != true;
+                && context.ScopedDirectoryDelete?.CoversDirectory(directoryKey) != true;
         }
 
         private async Task ReconcileRemoteDeletedDirectoryAsync(

@@ -24,7 +24,7 @@ namespace Cotton.Sync
                 context.FileStateByPath.Keys);
             if (deletePlan.ScopedDirectoryDelete is not null)
             {
-                pathKeys = pathKeys.Where(key => !deletePlan.ScopedDirectoryDelete.FileKeys.Contains(key)).ToArray();
+                pathKeys = pathKeys.Where(key => !deletePlan.ScopedDirectoryDelete.CoversFile(key)).ToArray();
             }
             EnsureEnoughLocalFreeSpaceForPlannedDownloads(
                 context.SyncPair,
@@ -86,7 +86,7 @@ namespace Cotton.Sync
                                 relativePath,
                                 local,
                                 remote,
-                                deletePlan.HasMissingRemoteOnlyPlaceholder,
+                                deletePlan.MissingPlaceholderHashes,
                                 context.CancellationToken)
                             .ConfigureAwait(false);
                     }

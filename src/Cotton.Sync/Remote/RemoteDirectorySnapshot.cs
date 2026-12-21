@@ -19,5 +19,7 @@ namespace Cotton.Sync.Remote
         /// Gets or sets the remote node DTO.
         /// </summary>
         public NodeDto Node { get; set; } = new();
+
+        internal bool? HasCompleteChildListing { get; set; }
     }
 }

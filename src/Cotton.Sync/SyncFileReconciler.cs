@@ -27,7 +27,7 @@ namespace Cotton.Sync
             string relativePath,
             LocalFileSnapshot? local,
             RemoteFileSnapshot? remote,
-            bool blockLocalOnlyUploads,
+            IReadOnlySet<string> missingPlaceholderHashes,
             CancellationToken cancellationToken)
         {
             if (local is null)
@@ -55,7 +55,7 @@ namespace Cotton.Sync
                         result,
                         relativePath,
                         local,
-                        blockLocalOnlyUploads,
+                        missingPlaceholderHashes,
                         cancellationToken)
                     .ConfigureAwait(false);
                 return;
@@ -78,18 +78,27 @@ namespace Cotton.Sync
             SyncRunResult result,
             string relativePath,
             LocalFileSnapshot local,
-            bool blockLocalOnlyUploads,
+            IReadOnlySet<string> missingPlaceholderHashes,
             CancellationToken cancellationToken)
         {
-            if (blockLocalOnlyUploads)
+            if (syncPair.MaterializationMode == SyncPairMaterializationMode.WindowsVirtualFiles
+                && local.IsCloudFilesOnlineOnlyPlaceholder)
             {
-                SyncActivityReporter.ReportActivity(
-                    result,
-                    options,
-                    SyncActivityKind.Skipped,
-                    relativePath,
-                    "Local upload skipped because a Windows virtual-files placeholder change in the same sync pass requires review.");
+                SyncActivityReporter.ReportActivity(result, options, SyncActivityKind.Skipped, relativePath,
+                    $"Could not confirm the cloud location of “{relativePath}”. Check the original file online.",
+                    requiresUserAction: options.Scope.IsFull && missingPlaceholderHashes.Count == 0);
                 return;
+            }
+
+            if (missingPlaceholderHashes.Count > 0 && !LocalUploadPolicy.ShouldDefer(local, options, out _))
+            {
+                await contentHashResolver.EnsureAsync(local, options, cancellationToken).ConfigureAwait(false);
+                if (missingPlaceholderHashes.Contains(local.ContentHash))
+                {
+                    SyncActivityReporter.ReportActivity(result, options, SyncActivityKind.Skipped, relativePath,
+                        "The file matches a missing online-only file. Upload paused to avoid a duplicate.");
+                    return;
+                }
             }
 
             await fileUploadExecutor.UploadAsync(syncPair, options, result, relativePath, local, null, cancellationToken).ConfigureAwait(false);

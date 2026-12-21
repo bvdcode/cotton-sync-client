@@ -13,5 +13,5 @@ namespace Cotton.Sync
         ScopedVirtualFilesDirectoryDeletePlan? ScopedDirectoryDelete,
         bool HasLocalDirectoryDeleteCandidates,
         bool RequiresDirectoryReconciliation,
-        bool HasMissingRemoteOnlyPlaceholder);
+        IReadOnlySet<string> MissingPlaceholderHashes);
 }

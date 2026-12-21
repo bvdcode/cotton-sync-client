@@ -253,7 +253,7 @@ namespace Cotton.Sync.Tests
                 Assert.That(result.RequiresUserAction, Is.True);
                 Assert.That(result.Activities, Has.Count.EqualTo(1));
                 Assert.That(result.Activities[0].Kind, Is.EqualTo(SyncActivityKind.Skipped));
-                Assert.That(result.Activities[0].Details, Does.Contain("tracked subtree was not fully resolved"));
+                Assert.That(result.Activities[0].Details, Does.Contain("Could not verify").And.Contain(filePath));
             });
         }
 

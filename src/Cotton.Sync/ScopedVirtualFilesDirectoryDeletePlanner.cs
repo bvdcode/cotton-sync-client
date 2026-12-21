@@ -14,6 +14,7 @@ namespace Cotton.Sync
 
         public static ScopedVirtualFilesDirectoryDeletePlan? Build(
             SyncPair syncPair,
+            SyncRunResult result,
             SyncRunOptions options,
             ScopedVirtualFilesDirectoryDeleteContext context)
         {
@@ -42,24 +43,38 @@ namespace Cotton.Sync
 
             HashSet<string> directoryKeys = new(PathComparer);
             HashSet<string> fileKeys = new(PathComparer);
+            HashSet<string> heldKeys = new(PathComparer);
             List<string> rootPaths = [];
             foreach (string rootKey in rootKeys)
             {
-                ScopedVirtualFilesDirectoryDeleteRoot? root = TryCreateConfirmedScopedDirectoryDeleteRoot(
-                    context,
-                    rootKey);
-                if (root is null || (!deletedKeys.Contains(rootKey)
-                    && !AreAllFilesPlannedForRemoteDeletion(context, root.FileKeys, deletedKeys)))
+                ScopedVirtualFilesDirectoryDeleteRoot root = CollectSubtree(context, rootKey);
+                bool explicitlyDeleted = deletedKeys.Contains(rootKey);
+                string? issue = FindDeletionIssue(context, root, result, explicitlyDeleted && !options.DeleteRemotePermanently);
+                if (issue is not null)
                 {
+                    if (explicitlyDeleted || HasReplacedDirectory(context, root))
+                    {
+                        heldKeys.UnionWith(root.DirectoryKeys);
+                        heldKeys.UnionWith(root.FileKeys);
+                        SyncActivityReporter.Record(result, options, SyncActivityKind.Skipped, root.RelativePath,
+                            $"Kept “{root.RelativePath}” in Cotton Cloud. {issue} Check the folder online before removing it.",
+                            requiresUserAction: true);
+                    }
+
                     continue;
                 }
 
-                rootPaths.Add(root.RelativePath);
-                directoryKeys.UnionWith(root.DirectoryKeys);
-                fileKeys.UnionWith(root.FileKeys);
+                if (explicitlyDeleted || AreAllFilesPlannedForRemoteDeletion(context, root.FileKeys, deletedKeys))
+                {
+                    rootPaths.Add(root.RelativePath);
+                    directoryKeys.UnionWith(root.DirectoryKeys.Where(context.RemoteDirectoriesByPath.ContainsKey));
+                    fileKeys.UnionWith(root.FileKeys.Where(context.RemoteFilesByPath.ContainsKey));
+                    heldKeys.UnionWith(root.DirectoryKeys.Where(key => !context.RemoteDirectoriesByPath.ContainsKey(key)));
+                    heldKeys.UnionWith(root.FileKeys.Where(key => !context.RemoteFilesByPath.ContainsKey(key)));
+                }
             }
 
-            if (rootPaths.Count == 0)
+            if (rootPaths.Count == 0 && heldKeys.Count == 0)
             {
                 return null;
             }
@@ -67,7 +82,17 @@ namespace Cotton.Sync
             return new ScopedVirtualFilesDirectoryDeletePlan(
                 rootPaths,
                 directoryKeys,
-                fileKeys);
+                fileKeys,
+                heldKeys);
+        }
+
+        private static bool HasReplacedDirectory(
+            ScopedVirtualFilesDirectoryDeleteContext context, ScopedVirtualFilesDirectoryDeleteRoot root)
+        {
+            return root.DirectoryKeys.Any(key =>
+                context.DirectoryStateByPath.TryGetValue(key, out SyncStateEntry? state)
+                && context.RemoteDirectoriesByPath.TryGetValue(key, out RemoteDirectorySnapshot? remote)
+                && state.RemoteNodeId != remote.Node.Id);
         }
 
         private static bool AreAllFilesPlannedForRemoteDeletion(
@@ -82,77 +107,86 @@ namespace Cotton.Sync
                 exactLocalDelete: deletedKeys.Contains(key)) == SyncDeleteDirection.Remote);
         }
 
-        private static ScopedVirtualFilesDirectoryDeleteRoot? TryCreateConfirmedScopedDirectoryDeleteRoot(
-            ScopedVirtualFilesDirectoryDeleteContext context,
-            string rootKey)
+        private static ScopedVirtualFilesDirectoryDeleteRoot CollectSubtree(
+            ScopedVirtualFilesDirectoryDeleteContext context, string rootKey)
         {
-            bool hasLocalSubtree = context.LocalDirectoriesByPath.Keys.Any(
-                    key => IsSameOrDescendantPathKey(key, rootKey))
-                || context.LocalFilesByPath.Keys.Any(key => IsSameOrDescendantPathKey(key, rootKey));
-            if (hasLocalSubtree)
+            HashSet<string> Collect(IEnumerable<string> tracked, IEnumerable<string> remote)
             {
-                return null;
-            }
-
-            HashSet<string> expectedDirectoryKeys = context.DirectoryStateByPath.Keys
-                .Where(key => IsSameOrDescendantPathKey(key, rootKey))
-                .ToHashSet(PathComparer);
-            HashSet<string> expectedFileKeys = context.FileStateByPath.Keys
-                .Where(key => IsSameOrDescendantPathKey(key, rootKey))
-                .ToHashSet(PathComparer);
-            HashSet<string> actualDirectoryKeys = context.RemoteDirectoriesByPath.Keys
-                .Where(key => IsSameOrDescendantPathKey(key, rootKey))
-                .ToHashSet(PathComparer);
-            HashSet<string> actualFileKeys = context.RemoteFilesByPath.Keys
-                .Where(key => IsSameOrDescendantPathKey(key, rootKey))
-                .ToHashSet(PathComparer);
-            if (!actualDirectoryKeys.SetEquals(expectedDirectoryKeys)
-                || !actualFileKeys.SetEquals(expectedFileKeys)
-                || !HaveMatchingScopedDeleteDirectoryIds(context, expectedDirectoryKeys)
-                || !HaveMatchingScopedDeleteFileBaselines(context, expectedFileKeys))
-            {
-                return null;
+                return tracked.Concat(remote).Where(key => IsSameOrDescendantPathKey(key, rootKey)).ToHashSet(PathComparer);
             }
 
             return new ScopedVirtualFilesDirectoryDeleteRoot(
                 context.DirectoryStateByPath[rootKey].RelativePath,
-                expectedDirectoryKeys,
-                expectedFileKeys);
+                Collect(context.DirectoryStateByPath.Keys, context.RemoteDirectoriesByPath.Keys),
+                Collect(context.FileStateByPath.Keys, context.RemoteFilesByPath.Keys));
         }
 
-        private static bool HaveMatchingScopedDeleteDirectoryIds(
-            ScopedVirtualFilesDirectoryDeleteContext context,
-            IEnumerable<string> directoryKeys)
+        private static string? FindDeletionIssue(
+            ScopedVirtualFilesDirectoryDeleteContext context, ScopedVirtualFilesDirectoryDeleteRoot root,
+            SyncRunResult result, bool allowAlreadyRemoved)
         {
-            foreach (string key in directoryKeys)
+            string rootKey = SyncPath.ToKey(root.RelativePath);
+            if (context.LocalDirectoriesByPath.Keys.Any(key => IsSameOrDescendantPathKey(key, rootKey))
+                || context.LocalFilesByPath.Keys.Any(key => IsSameOrDescendantPathKey(key, rootKey)))
             {
-                if (context.DirectoryStateByPath[key].RemoteNodeId != context.RemoteDirectoriesByPath[key].Node.Id)
+                return "Some items are still on this device.";
+            }
+
+            string? missingPath = null;
+            foreach (string key in root.DirectoryKeys)
+            {
+                if (!context.RemoteDirectoriesByPath.TryGetValue(key, out RemoteDirectorySnapshot? directory))
                 {
-                    return false;
+                    missingPath ??= context.DirectoryStateByPath[key].RelativePath;
+                    continue;
+                }
+
+                if (directory.HasCompleteChildListing is false)
+                {
+                    return $"Could not verify all items in “{directory.RelativePath}”.";
+                }
+
+                allowAlreadyRemoved &= directory.HasCompleteChildListing is true;
+                if (!context.DirectoryStateByPath.TryGetValue(key, out SyncStateEntry? state)
+                    || state.RemoteNodeId != directory.Node.Id)
+                {
+                    return $"The cloud folder “{directory.RelativePath}” is new or was replaced.";
                 }
             }
 
-            return true;
+            return FindFileIssue(context, root, result, allowAlreadyRemoved, missingPath);
         }
 
-        private static bool HaveMatchingScopedDeleteFileBaselines(
-            ScopedVirtualFilesDirectoryDeleteContext context,
-            IEnumerable<string> fileKeys)
+        private static string? FindFileIssue(
+            ScopedVirtualFilesDirectoryDeleteContext context, ScopedVirtualFilesDirectoryDeleteRoot root,
+            SyncRunResult result, bool allowAlreadyRemoved, string? missingPath)
         {
-            foreach (string key in fileKeys)
+            foreach (string key in root.FileKeys)
             {
-                SyncStateEntry state = context.FileStateByPath[key];
-                RemoteFileSnapshot remote = context.RemoteFilesByPath[key];
-                if (state.RemoteFileId != remote.File.Id
-                    || !RemoteMatchesBaseline(remote.File, state)
-                    || (!string.IsNullOrWhiteSpace(state.LocalContentHash)
-                        && !ContentMatches(state.LocalContentHash, state.RemoteContentHash)))
+                context.FileStateByPath.TryGetValue(key, out SyncStateEntry? state);
+                if (state is not null && result.IsLocalPathDeferred(key))
                 {
-                    return false;
+                    return $"Could not confirm where “{state.RelativePath}” moved.";
+                }
+                if (state is not null && !string.IsNullOrWhiteSpace(state.LocalContentHash)
+                    && !ContentMatches(state.LocalContentHash, state.RemoteContentHash))
+                {
+                    return $"Local and cloud versions of “{state.RelativePath}” differed at the last sync.";
+                }
+
+                if (!context.RemoteFilesByPath.TryGetValue(key, out RemoteFileSnapshot? remote))
+                {
+                    missingPath ??= context.FileStateByPath[key].RelativePath;
+                    continue;
+                }
+
+                if (state is null || state.RemoteFileId != remote.File.Id || !RemoteMatchesBaseline(remote.File, state))
+                {
+                    return $"The cloud file “{remote.RelativePath}” is new or changed.";
                 }
             }
 
-            return true;
+            return missingPath is not null && !allowAlreadyRemoved ? $"Could not verify “{missingPath}”." : null;
         }
     }
 }

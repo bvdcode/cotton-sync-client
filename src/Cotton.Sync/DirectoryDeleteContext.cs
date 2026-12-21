@@ -23,6 +23,6 @@ namespace Cotton.Sync
         DirectoryContentIndex RemoteContentIndex,
         IReadOnlySet<string>? ScopedDeleteKeys,
         IReadOnlySet<string> ScopedLocalDeletedKeys,
-        IReadOnlySet<string>? PlannedScopedDeleteKeys,
+        ScopedVirtualFilesDirectoryDeletePlan? ScopedDirectoryDelete,
         CancellationToken CancellationToken);
 }

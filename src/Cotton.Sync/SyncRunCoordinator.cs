@@ -187,6 +187,7 @@ namespace Cotton.Sync
             ScopedVirtualFilesDirectoryDeletePlan? scopedDirectoryDelete =
                 ScopedVirtualFilesDirectoryDeletePlanner.Build(
                     context.SyncPair,
+                    context.Result,
                     context.Options,
                     new ScopedVirtualFilesDirectoryDeleteContext(
                         context.LocalDirectoriesByPath,
@@ -217,7 +218,7 @@ namespace Cotton.Sync
                 scopedDirectoryDeleteKeys,
                 scopedLocalDeletedFileKeys,
                 scopedDirectoryDelete);
-            bool hasMissingRemoteOnlyPlaceholder = HasMissingRemoteOnlyPlaceholder(
+            IReadOnlySet<string> missingPlaceholderHashes = GetMissingPlaceholderHashes(
                 context.SyncPair,
                 context.LocalFilesByPath,
                 context.RemoteFilesByPath,
@@ -232,7 +233,7 @@ namespace Cotton.Sync
                 scopedDirectoryDelete,
                 hasLocalDirectoryDeleteCandidates,
                 hasLocalDirectoryDeleteCandidates || hasRemoteDirectoryDeleteCandidates || hasStaleDirectoryState,
-                hasMissingRemoteOnlyPlaceholder);
+                missingPlaceholderHashes);
         }
 
         public async Task ReconcilePlannedDirectoryDeletesAsync(
@@ -240,7 +241,7 @@ namespace Cotton.Sync
             SyncDeletePlan deletePlan,
             IReadOnlyList<string> directoryPathKeys)
         {
-            if (deletePlan.ScopedDirectoryDelete is not null)
+            if (deletePlan.ScopedDirectoryDelete is { RootPaths.Count: > 0 })
             {
                 await scopedDirectoryDeleteExecutor.DeleteConfirmedScopedVirtualFilesDirectorySubtreesAsync(
                         context.SyncPair,
@@ -275,7 +276,7 @@ namespace Cotton.Sync
                     deletePlan.RemoteDirectoryContentIndex,
                     deletePlan.ScopedDirectoryDeleteKeys,
                     deletePlan.ScopedLocalDeletedFileKeys,
-                    deletePlan.ScopedDirectoryDelete?.DirectoryKeys,
+                    deletePlan.ScopedDirectoryDelete,
                     context.CancellationToken);
             await directoryDeleteReconciler.ReconcileAsync(directoryDeletes).ConfigureAwait(false);
         }
