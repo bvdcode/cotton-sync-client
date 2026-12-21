@@ -336,9 +336,31 @@ namespace Cotton.Sync.Desktop.Platform
                 return;
             }
 
-            await _inner
-                .RunOnceAsync(syncPair, CreateFullRequestWithRemainingPaths(run.Request, []), cancellationToken)
-                .ConfigureAwait(false);
+            SyncRunRequest request = CreateRequestAfterAvailability(run);
+            await _inner.RunOnceAsync(syncPair, request, cancellationToken).ConfigureAwait(false);
+        }
+
+        private static SyncRunRequest CreateRequestAfterAvailability(WindowsVirtualFilesAvailabilityRun run)
+        {
+            const SyncRunCause feedCauses = SyncRunCause.Periodic | SyncRunCause.RealtimeRemoteChange
+                | SyncRunCause.Resume | SyncRunCause.CheckNow;
+            SyncRunRequest request = run.Request;
+            SyncRunCause remaining = request.Causes & ~SyncRunCause.LocalChange;
+            if (remaining != SyncRunCause.None && (remaining & ~feedCauses) == SyncRunCause.None
+                && run is { RequiresFullPass: false, IncompleteDirectoryKeys.Count: 0 }
+                && request is
+                {
+                    LocalChangedPaths.Count: > 0,
+                    LocalDeletedPaths.Count: 0,
+                    LocalRenames.Count: 0,
+                    ApprovedRemoteDeletePlan: null,
+                }
+                && !request.LocalChangedPaths.Any(IsRootRelativePath))
+            {
+                return SyncRunRequest.ForFull(remaining);
+            }
+
+            return CreateFullRequestWithRemainingPaths(request, []);
         }
 
         private static IReadOnlyList<string> OrderRemainingPaths(WindowsVirtualFilesAvailabilityRun run)

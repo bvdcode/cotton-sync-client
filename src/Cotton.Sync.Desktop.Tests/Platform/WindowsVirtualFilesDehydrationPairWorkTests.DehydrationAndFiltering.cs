@@ -375,9 +375,8 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 Assert.That(cloudFiles.HydratedPaths, Is.EqualTo(new[] { "Docs/report.txt" }));
                 Assert.That(inner.Requests, Has.Count.EqualTo(1));
                 Assert.That(inner.Requests[0].IsFull, Is.True);
-                Assert.That(
-                    inner.Requests[0].Causes,
-                    Is.EqualTo(SyncRunCause.LocalChange | SyncRunCause.Periodic));
+                Assert.That(inner.Requests[0].LocalChangedPaths, Is.Empty);
+                Assert.That(inner.Requests[0].Causes, Is.EqualTo(SyncRunCause.Periodic));
             });
         }
     }
