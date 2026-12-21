@@ -75,11 +75,11 @@ namespace Cotton.Sync.Desktop.Shell
             _transferProgressSubscription?.Dispose();
             _runProgressSubscription?.Dispose();
             ClearProgressSnapshots();
-            _statusSubscription = host.StatusPublisher.Subscribe(new DesktopShellObserver<SyncAppStatus>(OnStatusChanged));
-            _activitySubscription = host.ActivityPublisher.Subscribe(new DesktopShellObserver<AppSyncActivity>(OnActivityReported));
-            _sessionRevocationSubscription = host.SessionRevocationPublisher.Subscribe(new DesktopShellObserver<SessionRevocationEvent>(OnSessionRevoked));
-            _transferProgressSubscription = host.TransferProgressPublisher.Subscribe(new DesktopShellObserver<AppTransferProgress>(OnTransferProgressChanged));
-            _runProgressSubscription = host.RunProgressPublisher.Subscribe(new DesktopShellObserver<AppRunProgress>(OnRunProgressChanged));
+            _statusSubscription = host.StatusPublisher.Subscribe(new DesktopObserver<SyncAppStatus>(OnStatusChanged));
+            _activitySubscription = host.ActivityPublisher.Subscribe(new DesktopObserver<AppSyncActivity>(OnActivityReported));
+            _sessionRevocationSubscription = host.SessionRevocationPublisher.Subscribe(new DesktopObserver<SessionRevocationEvent>(OnSessionRevoked));
+            _transferProgressSubscription = host.TransferProgressPublisher.Subscribe(new DesktopObserver<AppTransferProgress>(OnTransferProgressChanged));
+            _runProgressSubscription = host.RunProgressPublisher.Subscribe(new DesktopObserver<AppRunProgress>(OnRunProgressChanged));
             if (previous is not null)
             {
                 await StopAndDisposeHostAsync(previous).ConfigureAwait(false);

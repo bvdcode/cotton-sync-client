@@ -165,7 +165,7 @@ namespace Cotton.Sync.State
             }
         }
 
-        public async IAsyncEnumerable<(string RelativePath, SyncEntryKind Kind)> LoadDirectChildrenAsync(
+        public async IAsyncEnumerable<(string RelativePath, SyncEntryKind Kind, Guid? RemoteId)> LoadDirectChildIdentitiesAsync(
             string syncPairId,
             string relativePath,
             [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -176,16 +176,22 @@ namespace Cotton.Sync.State
             string descendantPattern = childPattern + "/*";
             await initializer.EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
             await using SyncStateDbContext context = contextFactory.Create();
-            IAsyncEnumerable<(string RelativePath, SyncEntryKind Kind)> children = context.SyncEntries.AsNoTracking()
+            IAsyncEnumerable<(string RelativePath, SyncEntryKind Kind, Guid? NodeId, Guid? FileId)> children = context.SyncEntries.AsNoTracking()
                 .Where(entry => entry.SyncPairId == syncPairId
                     && EF.Functions.Glob(entry.RelativePathKey, childPattern)
                     && !EF.Functions.Glob(entry.RelativePathKey, descendantPattern))
                 .OrderBy(entry => entry.RelativePathKey)
-                .Select(entry => new ValueTuple<string, SyncEntryKind>(entry.RelativePath, entry.Kind))
+                .Select(entry => new ValueTuple<string, SyncEntryKind, Guid?, Guid?>(
+                    entry.RelativePath, entry.Kind, entry.RemoteNodeId, entry.RemoteFileId))
                 .AsAsyncEnumerable();
-            await foreach ((string path, SyncEntryKind kind) in children.WithCancellation(cancellationToken).ConfigureAwait(false))
+            await foreach ((string path, SyncEntryKind kind, Guid? nodeId, Guid? fileId) in children.WithCancellation(cancellationToken).ConfigureAwait(false))
             {
-                yield return (path, kind);
+                yield return (path, kind, kind switch
+                {
+                    SyncEntryKind.Directory => nodeId,
+                    SyncEntryKind.File => fileId,
+                    _ => throw new InvalidOperationException($"Unsupported sync entry kind: {kind}."),
+                });
             }
         }
 

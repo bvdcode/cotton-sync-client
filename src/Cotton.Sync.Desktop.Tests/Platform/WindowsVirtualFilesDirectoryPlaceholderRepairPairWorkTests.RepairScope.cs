@@ -15,6 +15,28 @@ namespace Cotton.Sync.Desktop.Tests.Platform
     public partial class WindowsVirtualFilesDirectoryPlaceholderRepairPairWorkTests
     {
         [Test]
+        public async Task RunOnceAsync_PendingDirectoryPreventsRootCompletion()
+        {
+            SyncPairSettings syncPair = CreateSyncPair(SyncPairMode.WindowsVirtualFiles);
+            FakeSyncStateStore stateStore = new();
+            stateStore.UpsertDirectory(syncPair, "Docs", Guid.NewGuid());
+            RecordingCloudFilesAdapter cloudFiles = new() { DirectoryComplete = false };
+            RecordingRunProgressPublisher progress = new();
+            WindowsCloudFilesDiagnostics diagnostics = new();
+            WindowsVirtualFilesDirectoryPlaceholderRepairPairWork work = new(
+                new RecordingSyncPairWork(), stateStore, cloudFiles, diagnostics: diagnostics, runProgressPublisher: progress);
+
+            await work.RunOnceAsync(syncPair, SyncRunRequest.Full);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(cloudFiles.SyncRootInSyncPairs, Is.Empty);
+                Assert.That(progress.Progress.Last().FilesCompleted, Is.Zero);
+                Assert.That(diagnostics.Snapshot().Single().Status, Is.EqualTo("pending"));
+            });
+        }
+
+        [Test]
         public async Task RunOnceAsync_WithWindowsVirtualFilesFullRunRepairsDirectoryPlaceholdersFromState()
         {
             SyncPairSettings syncPair = CreateSyncPair(SyncPairMode.WindowsVirtualFiles);

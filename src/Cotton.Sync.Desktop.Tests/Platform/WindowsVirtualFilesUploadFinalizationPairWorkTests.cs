@@ -244,6 +244,8 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 
             public Exception? DirectoryException { get; init; }
 
+            public bool DirectoryComplete { get; init; } = true;
+
             public Dictionary<string, Exception> FileFailures { get; } = [];
 
             public RemoteFilePlaceholderResult CreateFilePlaceholder(RemoteFilePlaceholderRequest request)
@@ -264,7 +266,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 {
                     throw DirectoryException;
                 }
-                return ValueTask.FromResult(true);
+                return ValueTask.FromResult(DirectoryComplete);
             }
 
             public void DehydratePlaceholder(SyncPairSettings syncPair, string relativePath)

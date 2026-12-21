@@ -47,6 +47,33 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         }
 
         [Test]
+        public async Task RunOnceAsync_PendingParentDoesNotCountAsFinalized()
+        {
+            SyncPairSettings syncPair = CreateSyncPair(SyncPairMode.WindowsVirtualFiles);
+            InMemoryAppActivityPublisher publisher = new();
+            const string parent = "Library/Archive";
+            const string path = parent + "/lesson.mp4";
+            PublishingSyncPairWork inner = new(publisher, path);
+            FakeSyncStateStore store = new();
+            store.UpsertFile(syncPair, path);
+            store.UpsertDirectory(syncPair, parent, Guid.NewGuid());
+            store.UpsertDirectory(syncPair, "Library", Guid.NewGuid());
+            RecordingCloudFilesAdapter adapter = new() { DirectoryComplete = false };
+            RecordingRunProgressPublisher progress = new();
+            WindowsVirtualFilesUploadFinalizationPairWork work = new(inner, publisher, store, adapter, runProgressPublisher: progress);
+
+            await work.RunOnceAsync(syncPair, SyncRunRequest.Full);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(adapter.InSyncPaths, Is.EqualTo(new[] { path }));
+                Assert.That(adapter.DirectoryPlaceholders.Select(directory => directory.RelativePath), Is.EqualTo(new[] { parent }));
+                Assert.That(adapter.SyncRootInSyncPairs, Is.Empty);
+                Assert.That(progress.Progress.Last().FilesCompleted, Is.EqualTo(1));
+            });
+        }
+
+        [Test]
         public async Task RunOnceAsync_ParentRemovedAfterFileFinalizationIsNotMarkedInSync()
         {
             SyncPairSettings syncPair = CreateSyncPair(SyncPairMode.WindowsVirtualFiles);

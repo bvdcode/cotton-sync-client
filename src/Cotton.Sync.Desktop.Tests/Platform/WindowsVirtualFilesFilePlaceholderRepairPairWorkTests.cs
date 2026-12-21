@@ -72,7 +72,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                     Is.EqualTo(new[] { "Music/current.mp3", "Music/stale.mp3" }));
                 Assert.That(cloudFiles.InSyncPaths, Is.EqualTo(new[] { "Music/stale.mp3" }));
                 Assert.That(cloudFiles.IdentityUpdatedPaths, Is.EqualTo(new[] { "Music/current.mp3" }));
-                Assert.That(cloudFiles.SyncRootInSyncCount, Is.EqualTo(1));
+                Assert.That(cloudFiles.SyncRootInSyncCount, Is.Zero);
                 Assert.That(repairEvent.Operation, Is.EqualTo("repair-file-placeholder-in-sync"));
                 Assert.That(repairEvent.Status, Is.EqualTo("completed"));
                 Assert.That(repairEvent.Details, Does.Contain("candidates=3"));

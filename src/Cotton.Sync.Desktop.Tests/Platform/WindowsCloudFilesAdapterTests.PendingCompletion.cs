@@ -21,6 +21,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         [TestCase("inaccessible", false)]
         [TestCase("pinned online-only", false)]
         [TestCase("parent changed", false)]
+        [TestCase("child replaced", false)]
         [TestCase("partial directory", false)]
         public async Task FinalizeTrackedDirectory_ChecksChildrenBeforeClearingPendingState(string scenario, bool expected)
         {
@@ -123,6 +124,10 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             if (scenario != "untracked")
             {
                 SyncStateEntry entry = CreateUploadedFileState(CreateSyncPair(request.LocalRootPath), childPath);
+                if (scenario == "child replaced")
+                {
+                    entry.RemoteFileId = Guid.NewGuid();
+                }
                 if (scenario == "wrong kind")
                 {
                     entry.Kind = SyncEntryKind.Directory;

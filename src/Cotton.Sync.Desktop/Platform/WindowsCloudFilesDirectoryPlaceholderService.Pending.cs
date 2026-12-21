@@ -12,13 +12,13 @@ namespace Cotton.Sync.Desktop.Platform
         private async ValueTask<bool> CompletePendingDirectoryAsync(RemoteDirectoryMaterializationRequest request,
             ISyncStateStore stateStore, string fullPath, CancellationToken cancellationToken)
         {
-            Dictionary<string, SyncEntryKind> children = new(StringComparer.OrdinalIgnoreCase);
-            await foreach ((string path, SyncEntryKind kind) in stateStore
-                .LoadDirectChildrenAsync(request.SyncPairId, request.RelativePath, cancellationToken).ConfigureAwait(false))
+            Dictionary<string, (SyncEntryKind Kind, Guid? RemoteId)> children = new(StringComparer.OrdinalIgnoreCase);
+            await foreach ((string path, SyncEntryKind kind, Guid? remoteId) in stateStore
+                .LoadDirectChildIdentitiesAsync(request.SyncPairId, request.RelativePath, cancellationToken).ConfigureAwait(false))
             {
                 if (!SyncPathIgnoreRules.ShouldIgnore(path))
                 {
-                    children.Add(path, kind);
+                    children.Add(path, (kind, remoteId));
                 }
             }
 
@@ -55,7 +55,7 @@ namespace Cotton.Sync.Desktop.Platform
         }
 
         private bool CanCompleteDirectory(RemoteDirectoryMaterializationRequest request, string fullPath,
-            Dictionary<string, SyncEntryKind> children, CancellationToken cancellationToken)
+            Dictionary<string, (SyncEntryKind Kind, Guid? RemoteId)> children, CancellationToken cancellationToken)
         {
             string path = SyncPath.Normalize(request.RelativePath);
             WindowsCloudFilesDirectoryPlaceholderIdentity expected = WindowsCloudFilesDirectoryPlaceholderIdentity.Create(request, path);
@@ -74,8 +74,9 @@ namespace Cotton.Sync.Desktop.Platform
                     continue;
                 }
 
-                if (!children.Remove(childPath, out SyncEntryKind kind)
-                    || !IsSyncedChild(child, kind, childPath, expected))
+                if (!children.Remove(childPath, out (SyncEntryKind Kind, Guid? RemoteId) tracked)
+                    || tracked.RemoteId is not Guid id || id == Guid.Empty
+                    || !IsSyncedChild(child, tracked.Kind, id, childPath, expected))
                 {
                     return false;
                 }
@@ -105,7 +106,7 @@ namespace Cotton.Sync.Desktop.Platform
                 && string.Equals(identity.RelativePath, expected.RelativePath, StringComparison.OrdinalIgnoreCase);
         }
 
-        private bool IsSyncedChild(FileSystemInfo child, SyncEntryKind kind, string childPath,
+        private bool IsSyncedChild(FileSystemInfo child, SyncEntryKind kind, Guid remoteId, string childPath,
             WindowsCloudFilesDirectoryPlaceholderIdentity parent)
         {
             if (!isCloudFilesReparsePoint(child.FullName))
@@ -125,11 +126,11 @@ namespace Cotton.Sync.Desktop.Platform
             {
                 case SyncEntryKind.Directory when child is DirectoryInfo:
                     WindowsCloudFilesDirectoryPlaceholderIdentity directory = WindowsCloudFilesDirectoryPlaceholderIdentity.Parse(bytes);
-                    return !state.HasFlag(WindowsCloudFilesPlaceholderState.Partial) && directory.NodeId != Guid.Empty
+                    return !state.HasFlag(WindowsCloudFilesPlaceholderState.Partial) && directory.NodeId == remoteId
                         && MatchesChild(parent, childPath, directory.SyncPairId, directory.RemoteRootNodeId, directory.RelativePath);
                 case SyncEntryKind.File when child is FileInfo:
                     WindowsCloudFilesPlaceholderIdentity file = WindowsCloudFilesPlaceholderIdentity.Parse(bytes);
-                    return !pinStateResolver.IsAwaitingHydration(child.FullName, state) && file.NodeFileId != Guid.Empty
+                    return !pinStateResolver.IsAwaitingHydration(child.FullName, state) && file.NodeFileId == remoteId
                         && MatchesChild(parent, childPath, file.SyncPairId, file.RemoteRootNodeId, file.RelativePath);
                 default:
                     return false;

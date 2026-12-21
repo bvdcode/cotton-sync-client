@@ -120,8 +120,8 @@ namespace Cotton.Sync.Desktop.Composition
                 logger: _loggerFactory.CreateLogger<HeadlessSyncEngine>());
             ISyncPairWork pairWork = new WindowsVirtualFilesDehydrationPairWork(
                 new RemoteChangeAwareSyncPairWork(
-                    new WindowsVirtualFilesFilePlaceholderRepairPairWork(
-                        new WindowsVirtualFilesDirectoryPlaceholderRepairPairWork(
+                    new WindowsVirtualFilesDirectoryPlaceholderRepairPairWork(
+                        new WindowsVirtualFilesFilePlaceholderRepairPairWork(
                             new WindowsVirtualFilesUploadFinalizationPairWork(
                                 new SyncEnginePairWork(syncEngine, activityPublisher, transferProgressPublisher, runProgressPublisher),
                                 activityPublisher,

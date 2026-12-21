@@ -2,6 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -95,12 +96,25 @@ namespace Cotton.Sync.State
         }
 
         /// <inheritdoc />
-        public IAsyncEnumerable<(string RelativePath, SyncEntryKind Kind)> LoadDirectChildrenAsync(
+        public async IAsyncEnumerable<(string RelativePath, SyncEntryKind Kind)> LoadDirectChildrenAsync(
+            string syncPairId,
+            string relativePath,
+            [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            await foreach ((string path, SyncEntryKind kind, _) in LoadDirectChildIdentitiesAsync(
+                               syncPairId, relativePath, cancellationToken).ConfigureAwait(false))
+            {
+                yield return (path, kind);
+            }
+        }
+
+        /// <inheritdoc />
+        public IAsyncEnumerable<(string RelativePath, SyncEntryKind Kind, Guid? RemoteId)> LoadDirectChildIdentitiesAsync(
             string syncPairId,
             string relativePath,
             CancellationToken cancellationToken = default)
         {
-            return _reader.LoadDirectChildrenAsync(syncPairId, relativePath, cancellationToken);
+            return _reader.LoadDirectChildIdentitiesAsync(syncPairId, relativePath, cancellationToken);
         }
 
         /// <inheritdoc />

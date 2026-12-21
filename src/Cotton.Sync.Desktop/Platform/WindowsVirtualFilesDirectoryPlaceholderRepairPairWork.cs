@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: MIT
+﻿// SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Sync.App.LocalChanges;
@@ -66,85 +66,47 @@ namespace Cotton.Sync.Desktop.Platform
                 ? await LoadFullRepairDirectoriesAsync(syncPair, cancellationToken).ConfigureAwait(false)
                 : await LoadScopedRepairDirectoriesAsync(syncPair, request, cancellationToken).ConfigureAwait(false);
 
-            if (directories.Count == 0)
-            {
-                DateTime rootRepairStartedAtUtc = DateTime.UtcNow;
-                PublishRepairProgress(syncPair.Id, request, rootRepairStartedAtUtc, repairedCount: 0, totalCount: 1, isCompleted: false);
-                try
-                {
-                    _cloudFiles.SetSyncRootInSyncState(syncPair);
-                }
-                catch (Exception exception)
-                {
-                    stopwatch.Stop();
-                    PublishRepairProgress(
-                        syncPair.Id,
-                        request,
-                        rootRepairStartedAtUtc,
-                        repairedCount: 0,
-                        totalCount: 1,
-                        isCompleted: true);
-                    RecordRepairSummary(
-                        syncPair,
-                        status: "failed",
-                        candidateCount: 0,
-                        repairedCount: 0,
-                        elapsedMilliseconds: stopwatch.ElapsedMilliseconds,
-                        hResult: exception is WindowsCloudFilesNativeException nativeException ? nativeException.HResult : null);
-                    throw;
-                }
-
-                stopwatch.Stop();
-                PublishRepairProgress(syncPair.Id, request, rootRepairStartedAtUtc, repairedCount: 1, totalCount: 1, isCompleted: true);
-                RecordRepairSummary(
-                    syncPair,
-                    status: "completed-root-only",
-                    candidateCount: 0,
-                    repairedCount: 0,
-                    stopwatch.ElapsedMilliseconds);
-                return;
-            }
-
+            bool rootOnly = directories.Count == 0;
+            int totalCount = Math.Max(1, directories.Count);
             int repairedCount = 0;
-            int processedCount = 0;
             DateTime startedAtUtc = DateTime.UtcNow;
-            PublishRepairProgress(syncPair.Id, request, startedAtUtc, repairedCount, directories.Count, isCompleted: false);
+            PublishRepairProgress(syncPair.Id, request, startedAtUtc, repairedCount, totalCount, isCompleted: false);
             try
             {
-                using IDisposable? burst = _localChangeSuppression?.SuppressProviderWriteBurst(
-                    syncPair.Id,
-                    syncPair.LocalRootPath);
+                using IDisposable? burst = rootOnly
+                    ? null
+                    : _localChangeSuppression?.SuppressProviderWriteBurst(syncPair.Id, syncPair.LocalRootPath);
                 foreach (SyncStateEntry directory in directories
                              .OrderByDescending(static entry => GetDirectoryDepth(entry.RelativePath))
                              .ThenBy(static entry => entry.RelativePath, StringComparer.OrdinalIgnoreCase))
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     _localChangeSuppression?.SuppressProviderMetadataWrite(
-                        syncPair.Id,
-                        syncPair.LocalRootPath,
-                        directory.RelativePath);
+                        syncPair.Id, syncPair.LocalRootPath, directory.RelativePath);
                     if (await _cloudFiles.FinalizeTrackedDirectoryAsync(
-                        WindowsCloudFilesDirectoryRequestFactory.Create(syncPair, directory, directory.RelativePath),
-                        _stateStore, cancellationToken).ConfigureAwait(false))
+                            WindowsCloudFilesDirectoryRequestFactory.Create(syncPair, directory, directory.RelativePath),
+                            _stateStore, cancellationToken).ConfigureAwait(false))
                     {
                         repairedCount++;
+                        PublishRepairProgress(syncPair.Id, request, startedAtUtc, repairedCount, totalCount, isCompleted: false);
                     }
-                    processedCount++;
-                    PublishRepairProgress(syncPair.Id, request, startedAtUtc, processedCount, directories.Count, isCompleted: false);
                 }
 
-                _cloudFiles.SetSyncRootInSyncState(syncPair);
+                bool complete = repairedCount == directories.Count;
+                if (complete)
+                {
+                    _cloudFiles.SetSyncRootInSyncState(syncPair);
+                }
+
+                string status = rootOnly ? "completed-root-only" : complete ? "completed" : "pending";
+                RecordRepairSummary(syncPair, status, directories.Count, repairedCount, stopwatch.ElapsedMilliseconds);
+                if (rootOnly)
+                {
+                    repairedCount = 1;
+                }
             }
             catch (Exception exception)
             {
-                stopwatch.Stop();
-                PublishRepairProgress(
-                    syncPair.Id,
-                    request,
-                    startedAtUtc,
-                    processedCount,
-                    directories.Count,
-                    isCompleted: true);
                 RecordRepairSummary(
                     syncPair,
                     status: "failed",
@@ -154,15 +116,10 @@ namespace Cotton.Sync.Desktop.Platform
                     hResult: exception is WindowsCloudFilesNativeException nativeException ? nativeException.HResult : null);
                 throw;
             }
-
-            stopwatch.Stop();
-            PublishRepairProgress(syncPair.Id, request, startedAtUtc, processedCount, directories.Count, isCompleted: true);
-            RecordRepairSummary(
-                syncPair,
-                status: "completed",
-                candidateCount: directories.Count,
-                repairedCount: repairedCount,
-                elapsedMilliseconds: stopwatch.ElapsedMilliseconds);
+            finally
+            {
+                PublishRepairProgress(syncPair.Id, request, startedAtUtc, repairedCount, totalCount, isCompleted: true);
+            }
         }
 
         private void PublishRepairProgress(

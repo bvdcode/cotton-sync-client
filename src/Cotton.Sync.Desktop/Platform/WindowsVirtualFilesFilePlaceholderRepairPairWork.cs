@@ -120,11 +120,6 @@ namespace Cotton.Sync.Desktop.Platform
                         repairPaths,
                         cancellationToken)
                     .ConfigureAwait(false);
-
-                if (statistics.RepairedCount > 0)
-                {
-                    _cloudFiles.SetSyncRootInSyncState(syncPair);
-                }
             }
             catch (Exception exception)
             {

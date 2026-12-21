@@ -3,13 +3,13 @@
 
 using System.Diagnostics;
 
-namespace Cotton.Sync.Desktop.Shell
+namespace Cotton.Sync.Desktop
 {
-    internal class DesktopShellObserver<T> : IObserver<T>
+    internal class DesktopObserver<T> : IObserver<T>
     {
         private readonly Action<T> _onNext;
 
-        public DesktopShellObserver(Action<T> onNext)
+        public DesktopObserver(Action<T> onNext)
         {
             _onNext = onNext ?? throw new ArgumentNullException(nameof(onNext));
         }

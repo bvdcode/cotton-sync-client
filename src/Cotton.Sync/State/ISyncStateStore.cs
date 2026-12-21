@@ -124,6 +124,21 @@ namespace Cotton.Sync.State
             string relativePath,
             [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
+            await foreach ((string path, SyncEntryKind kind, _) in LoadDirectChildIdentitiesAsync(
+                               syncPairId, relativePath, cancellationToken).ConfigureAwait(false))
+            {
+                yield return (path, kind);
+            }
+        }
+
+        /// <summary>
+        /// Streams the tracked remote identifiers of a directory's immediate children.
+        /// </summary>
+        async IAsyncEnumerable<(string RelativePath, SyncEntryKind Kind, Guid? RemoteId)> LoadDirectChildIdentitiesAsync(
+            string syncPairId,
+            string relativePath,
+            [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
             ArgumentException.ThrowIfNullOrWhiteSpace(syncPairId);
             string parentKey = SyncPath.ToKey(relativePath);
             await foreach (SyncStateEntry entry in LoadEntriesByPathPrefixAsync(syncPairId, relativePath, cancellationToken)
@@ -133,7 +148,12 @@ namespace Cotton.Sync.State
                 string key = SyncPath.ToKey(entry.RelativePath);
                 if (key.LastIndexOf('/') == parentKey.Length && key.StartsWith(parentKey, StringComparison.Ordinal))
                 {
-                    yield return (entry.RelativePath, entry.Kind);
+                    yield return (entry.RelativePath, entry.Kind, entry.Kind switch
+                    {
+                        SyncEntryKind.Directory => entry.RemoteNodeId,
+                        SyncEntryKind.File => entry.RemoteFileId,
+                        _ => throw new InvalidOperationException($"Unsupported sync entry kind: {entry.Kind}."),
+                    });
                 }
             }
         }
