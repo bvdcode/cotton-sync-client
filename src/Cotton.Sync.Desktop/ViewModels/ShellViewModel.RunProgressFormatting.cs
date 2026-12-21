@@ -245,11 +245,9 @@ namespace Cotton.Sync.Desktop.ViewModels
             {
                 stageDetails = label;
             }
-            else if (!progress.FilesTotal.HasValue && progress.FilesCompleted <= 0)
-            {
-                stageDetails = details;
-            }
-            else if (IsStartingCountedRunProgress(progress))
+            else if (IsStartingCountedRunProgress(progress)
+                || (!progress.FilesTotal.HasValue
+                    && (progress.FilesCompleted <= 0 || progress.Stage == SyncRunProgressStage.FinalizingCloudFiles)))
             {
                 stageDetails = details;
             }

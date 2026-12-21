@@ -366,11 +366,11 @@
                          FontWeight="SemiBold"
                          TextTrimming="CharacterEllipsis" />
               <TextBlock Grid.Column="1"
-                         Text="{Binding CurrentWorkProgressHeaderDetails}"
+                         Text="{Binding DashboardHeaderDetails}"
                          Classes="secondary"
                          FontSize="12"
-                         MaxWidth="200"
-                         ToolTip.Tip="{Binding CurrentWorkProgressHeaderDetails}"
+                         MaxWidth="230"
+                         ToolTip.Tip="{Binding DashboardHeaderDetails}"
                          TextTrimming="CharacterEllipsis" />
             </Grid>
             <ScrollViewer Grid.Row="1"
@@ -384,6 +384,7 @@
                                      TextWrapping="Wrap"
                                      ToolTip.Tip="{Binding DashboardStatusDetails}" />
                 <TextBlock Text="{Binding DashboardWorkDetails}"
+                           IsVisible="{Binding ShowDashboardProgress}"
                            Classes="secondary"
                            FontSize="12"
                            MaxLines="2"
@@ -398,7 +399,7 @@
                          Maximum="100"
                          Value="{Binding CurrentWorkProgressValue}"
                          AutomationProperties.Name="{Binding CurrentWorkProgressAutomationName}"
-                         IsVisible="{Binding HasCurrentWorkProgress}"
+                         IsVisible="{Binding ShowDashboardProgress}"
                          IsIndeterminate="{Binding IsCurrentWorkProgressIndeterminate}" />
             <StackPanel Grid.Row="4"
                         IsVisible="{Binding HasActionRequired}"
