@@ -11,6 +11,39 @@ namespace Cotton.Sync.Tests
     public partial class SyncEngineTests
     {
         [Test]
+        public void ScopedDeleteGroupsNestedCandidatesWithoutHoldingAFolderWithASimilarPrefix()
+        {
+            RemoteDirectorySnapshot archive = RemoteDirectory("Archive");
+            RemoteDirectorySnapshot nested = RemoteDirectory("Archive/Nested", archive.Node.Id);
+            RemoteDirectorySnapshot archived = RemoteDirectory("Archived");
+            LocalFileSnapshot local = LocalFile("Archive/Nested/keep.txt", "keep");
+            RemoteDirectorySnapshot[] folders = [archive, nested, archived];
+            Dictionary<string, SyncStateEntry> tracked = folders.ToDictionary(folder => SyncPath.ToKey(folder.RelativePath),
+                folder => new SyncStateEntry { RelativePath = folder.RelativePath, RemoteNodeId = folder.Node.Id });
+            ScopedVirtualFilesDirectoryDeleteContext tree = new(
+                new Dictionary<string, LocalDirectorySnapshot>(),
+                folders.ToDictionary(folder => SyncPath.ToKey(folder.RelativePath)),
+                new Dictionary<string, LocalFileSnapshot> { [SyncPath.ToKey(local.RelativePath)] = local },
+                new Dictionary<string, RemoteFileSnapshot>(),
+                tracked,
+                new Dictionary<string, SyncStateEntry>());
+            string[] deleted = folders.Select(folder => folder.RelativePath).ToArray();
+
+            SyncRunResult result = new();
+            ScopedVirtualFilesDirectoryDeletePlan? plan = ScopedVirtualFilesDirectoryDeletePlanner.Build(
+                Pair(SyncPairMaterializationMode.WindowsVirtualFiles), result,
+                new SyncRunOptions { Scope = SyncRunScope.ForLocalChangedPaths(deleted, deleted) }, tree);
+
+            Assert.That(plan, Is.Not.Null);
+            Assert.Multiple(() =>
+            {
+                Assert.That(plan!.RootPaths, Is.EqualTo(new[] { archived.RelativePath }));
+                Assert.That(plan.HeldKeys, Is.EquivalentTo(new[] { SyncPath.ToKey(archive.RelativePath), SyncPath.ToKey(nested.RelativePath) }));
+                Assert.That(result.Activities, Has.Count.EqualTo(1));
+            });
+        }
+
+        [Test]
         public async Task RunOnceAsync_FullCheckNeverTrashesAReplacementDirectoryAtTheOldPath()
         {
             const string root = "Archive";

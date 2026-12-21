@@ -5,6 +5,6 @@ namespace Cotton.Sync
 {
     internal record ScopedVirtualFilesDirectoryDeleteRoot(
         string RelativePath,
-        IReadOnlySet<string> DirectoryKeys,
-        IReadOnlySet<string> FileKeys);
+        HashSet<string> DirectoryKeys,
+        HashSet<string> FileKeys);
 }

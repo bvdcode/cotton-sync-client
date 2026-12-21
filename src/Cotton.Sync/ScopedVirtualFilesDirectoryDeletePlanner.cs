@@ -24,20 +24,48 @@ namespace Cotton.Sync
             }
 
             IReadOnlySet<string> deletedKeys = BuildExactScopedPathKeys(options.Scope.LocalDeletedPaths);
-            string[] rootKeys = FindRootKeys(context, options, deletedKeys);
-            if (rootKeys.Length == 0)
+            HashSet<string> rootKeys = FindRootKeys(context, options, deletedKeys);
+            if (rootKeys.Count == 0)
             {
                 return null;
+            }
+
+            Dictionary<string, ScopedVirtualFilesDirectoryDeleteRoot> subtrees = CollectSubtrees(context, rootKeys);
+            HashSet<string> occupiedRootKeys = new(PathComparer);
+            foreach (string key in context.LocalDirectoriesByPath.Keys.Concat(context.LocalFilesByPath.Keys))
+            {
+                if (FindContainingRoot(key, rootKeys) is { } rootKey)
+                {
+                    occupiedRootKeys.Add(rootKey);
+                }
             }
 
             HashSet<string> directoryKeys = new(PathComparer);
             HashSet<string> fileKeys = new(PathComparer);
             HashSet<string> heldKeys = new(PathComparer);
             List<string> rootPaths = [];
-            foreach (string rootKey in rootKeys)
+            foreach (string rootKey in rootKeys.Order(PathComparer))
             {
-                ScopedVirtualFilesDirectoryDeleteRoot root = CollectSubtree(context, rootKey);
-                if (CanGroupDeletion(context, root, deletedKeys, result, options, heldKeys))
+                ScopedVirtualFilesDirectoryDeleteRoot root = subtrees[rootKey];
+                subtrees.Remove(rootKey);
+                bool explicitlyDeleted = deletedKeys.Contains(rootKey);
+                string? issue = FindDeletionIssue(context, root, result,
+                    occupiedRootKeys.Contains(rootKey), explicitlyDeleted && !options.DeleteRemotePermanently);
+                if (issue is not null)
+                {
+                    if (explicitlyDeleted || HasReplacedDirectory(context, root))
+                    {
+                        heldKeys.UnionWith(root.DirectoryKeys);
+                        heldKeys.UnionWith(root.FileKeys);
+                        SyncActivityReporter.Record(result, options, SyncActivityKind.Skipped, root.RelativePath,
+                            $"Kept “{root.RelativePath}” in Cotton Cloud. {issue} Check the folder online before removing it.",
+                            requiresUserAction: true);
+                    }
+
+                    continue;
+                }
+
+                if (explicitlyDeleted || AreAllFilesPlannedForRemoteDeletion(context, root.FileKeys, deletedKeys))
                 {
                     rootPaths.Add(root.RelativePath);
                     directoryKeys.UnionWith(root.DirectoryKeys.Where(context.RemoteDirectoriesByPath.ContainsKey));
@@ -59,44 +87,37 @@ namespace Cotton.Sync
                 heldKeys);
         }
 
-        private static string[] FindRootKeys(
+        private static HashSet<string> FindRootKeys(
             ScopedVirtualFilesDirectoryDeleteContext context, SyncRunOptions options, IReadOnlySet<string> deletedKeys)
         {
-            List<string> candidateKeys = context.DirectoryStateByPath.Keys
+            HashSet<string> candidateKeys = context.DirectoryStateByPath.Keys
                 .Where(key =>
                     (options.Scope.IsFull || deletedKeys.Contains(key))
                     && !context.LocalDirectoriesByPath.ContainsKey(key)
                     && context.RemoteDirectoriesByPath.ContainsKey(key))
-                .ToList();
+                .ToHashSet(PathComparer);
             return candidateKeys
-                .Where(candidate => candidateKeys.All(other =>
-                    PathComparer.Equals(candidate, other)
-                    || !IsSameOrDescendantPathKey(candidate, other)))
-                .OrderBy(static key => key, StringComparer.OrdinalIgnoreCase)
-                .ToArray();
+                .Where(candidate => FindContainingRoot(GetParentKey(candidate), candidateKeys) is null)
+                .ToHashSet(PathComparer);
         }
 
-        private static bool CanGroupDeletion(
-            ScopedVirtualFilesDirectoryDeleteContext context, ScopedVirtualFilesDirectoryDeleteRoot root,
-            IReadOnlySet<string> deletedKeys, SyncRunResult result, SyncRunOptions options, HashSet<string> heldKeys)
+        private static string? FindContainingRoot(string? key, IReadOnlySet<string> roots)
         {
-            bool explicitlyDeleted = deletedKeys.Contains(SyncPath.ToKey(root.RelativePath));
-            string? issue = FindDeletionIssue(context, root, result, explicitlyDeleted && !options.DeleteRemotePermanently);
-            if (issue is null)
+            for (; key is not null; key = GetParentKey(key))
             {
-                return explicitlyDeleted || AreAllFilesPlannedForRemoteDeletion(context, root.FileKeys, deletedKeys);
+                if (roots.Contains(key))
+                {
+                    return key;
+                }
             }
 
-            if (explicitlyDeleted || HasReplacedDirectory(context, root))
-            {
-                heldKeys.UnionWith(root.DirectoryKeys);
-                heldKeys.UnionWith(root.FileKeys);
-                SyncActivityReporter.Record(result, options, SyncActivityKind.Skipped, root.RelativePath,
-                    $"Kept “{root.RelativePath}” in Cotton Cloud. {issue} Check the folder online before removing it.",
-                    requiresUserAction: true);
-            }
+            return null;
+        }
 
-            return false;
+        private static string? GetParentKey(string key)
+        {
+            int separator = key.LastIndexOf('/');
+            return separator < 0 ? null : key[..separator];
         }
 
         private static bool HasReplacedDirectory(
@@ -120,27 +141,35 @@ namespace Cotton.Sync
                 exactLocalDelete: deletedKeys.Contains(key)) == SyncDeleteDirection.Remote);
         }
 
-        private static ScopedVirtualFilesDirectoryDeleteRoot CollectSubtree(
-            ScopedVirtualFilesDirectoryDeleteContext context, string rootKey)
+        private static Dictionary<string, ScopedVirtualFilesDirectoryDeleteRoot> CollectSubtrees(
+            ScopedVirtualFilesDirectoryDeleteContext context, IReadOnlySet<string> rootKeys)
         {
-            HashSet<string> Collect(IEnumerable<string> tracked, IEnumerable<string> remote)
-            {
-                return tracked.Concat(remote).Where(key => IsSameOrDescendantPathKey(key, rootKey)).ToHashSet(PathComparer);
-            }
+            Dictionary<string, ScopedVirtualFilesDirectoryDeleteRoot> subtrees = rootKeys.ToDictionary(
+                key => key,
+                key => new ScopedVirtualFilesDirectoryDeleteRoot(
+                    context.DirectoryStateByPath[key].RelativePath, new(PathComparer), new(PathComparer)),
+                PathComparer);
+            AddPaths(context.DirectoryStateByPath.Keys.Concat(context.RemoteDirectoriesByPath.Keys), static root => root.DirectoryKeys);
+            AddPaths(context.FileStateByPath.Keys.Concat(context.RemoteFilesByPath.Keys), static root => root.FileKeys);
+            return subtrees;
 
-            return new ScopedVirtualFilesDirectoryDeleteRoot(
-                context.DirectoryStateByPath[rootKey].RelativePath,
-                Collect(context.DirectoryStateByPath.Keys, context.RemoteDirectoriesByPath.Keys),
-                Collect(context.FileStateByPath.Keys, context.RemoteFilesByPath.Keys));
+            void AddPaths(IEnumerable<string> keys, Func<ScopedVirtualFilesDirectoryDeleteRoot, HashSet<string>> select)
+            {
+                foreach (string key in keys)
+                {
+                    if (FindContainingRoot(key, rootKeys) is { } rootKey)
+                    {
+                        select(subtrees[rootKey]).Add(key);
+                    }
+                }
+            }
         }
 
         private static string? FindDeletionIssue(
             ScopedVirtualFilesDirectoryDeleteContext context, ScopedVirtualFilesDirectoryDeleteRoot root,
-            SyncRunResult result, bool allowAlreadyRemoved)
+            SyncRunResult result, bool hasLocalItems, bool allowAlreadyRemoved)
         {
-            string rootKey = SyncPath.ToKey(root.RelativePath);
-            if (context.LocalDirectoriesByPath.Keys.Any(key => IsSameOrDescendantPathKey(key, rootKey))
-                || context.LocalFilesByPath.Keys.Any(key => IsSameOrDescendantPathKey(key, rootKey)))
+            if (hasLocalItems)
             {
                 return "Some items are still on this device.";
             }
