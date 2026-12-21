@@ -8,8 +8,11 @@ namespace Cotton.Sync.Desktop.Network
         TransferPacer pacer,
         HttpContent? owner = null,
         CancellationTokenSource? uploadDeadline = null,
-        TimeSpan requestTimeout = default) : Stream
+        TimeSpan requestTimeout = default,
+        SemaphoreSlim? downloadSlot = null) : Stream
     {
+        private SemaphoreSlim? _downloadSlot = downloadSlot;
+
         internal TimeSpan? LastUploadWrite { get; private set; }
 
         public override bool CanRead => source.CanRead;
@@ -38,6 +41,7 @@ namespace Cotton.Sync.Desktop.Network
                 // Only time spent waiting for the local rate budget is exempt from the upload timeout.
                 uploadDeadline?.CancelAfter(Timeout.InfiniteTimeSpan);
                 await pacer.PaceAsync(started, read, cancellationToken).ConfigureAwait(false);
+                pacer.RecordPayload(read);
                 if (uploadDeadline is not null)
                 {
                     LastUploadWrite = pacer.Elapsed;
@@ -52,6 +56,7 @@ namespace Cotton.Sync.Desktop.Network
         {
             if (disposing)
             {
+                Interlocked.Exchange(ref _downloadSlot, null)?.Release();
                 owner?.Dispose();
             }
 

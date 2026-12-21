@@ -10,6 +10,29 @@ namespace Cotton.Sync.Desktop.Tests.Network
         private const int MiB = 1024 * 1024;
 
         [Test]
+        public void Recovery_ProbesBrieflyWithoutReturningToFullLinkSpeed()
+        {
+            AdaptiveTransferRate rate = new(4 * MiB);
+            rate.RecordTransfer(TimeSpan.Zero, TimeSpan.FromSeconds(0.5), MiB);
+            double reduced = rate.BytesPerSecond;
+            for (int sample = 2; sample <= 12; sample++)
+            {
+                rate.RecordTransfer(TimeSpan.FromSeconds((sample - 1) / 2d), TimeSpan.FromSeconds(sample / 2d),
+                    (int)(reduced / 2));
+            }
+
+            rate.RecordTransfer(TimeSpan.FromSeconds(6), TimeSpan.FromSeconds(6.5), (int)(reduced / 2));
+            double probe = rate.BytesPerSecond;
+            Assert.That(probe, Is.GreaterThan(reduced).And.LessThan(2 * MiB));
+            for (int sample = 14; sample <= 22; sample++)
+            {
+                rate.RecordTransfer(TimeSpan.FromSeconds((sample - 1) / 2d), TimeSpan.FromSeconds(sample / 2d),
+                    (int)(rate.BytesPerSecond / 2));
+                Assert.That(rate.BytesPerSecond, Is.LessThan(probe));
+            }
+        }
+
+        [Test]
         public void SustainedTransfers_ProbeBackOffAndResumeAfterCapacityReturns()
         {
             AdaptiveTransferRate rate = new(2 * MiB);
@@ -18,7 +41,7 @@ namespace Cotton.Sync.Desktop.Tests.Network
 
             rate.RecordTransfer(TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(1), MiB / 2);
             double reduced = rate.BytesPerSecond;
-            Assert.That(reduced, Is.EqualTo(0.75 * MiB));
+            Assert.That(reduced, Is.EqualTo(0.60 * MiB));
             for (int second = 1; second <= 5; second++)
             {
                 rate.RecordTransfer(TimeSpan.FromSeconds(second), TimeSpan.FromSeconds(second + 1), (int)reduced);
@@ -50,7 +73,7 @@ namespace Cotton.Sync.Desktop.Tests.Network
             AdaptiveTransferRate rate = new(4 * MiB);
             rate.RecordTransfer(TimeSpan.Zero, TimeSpan.FromSeconds(0.5), MiB);
             rate.RecordTransfer(TimeSpan.Zero, TimeSpan.FromSeconds(1.1), 1024);
-            Assert.That(rate.BytesPerSecond, Is.EqualTo(1.5 * MiB));
+            Assert.That(rate.BytesPerSecond, Is.EqualTo(1.2 * MiB));
             rate.RecordTransfer(TimeSpan.FromSeconds(1.1), TimeSpan.FromSeconds(2.2), MiB / 2);
             Assert.That(rate.BytesPerSecond, Is.LessThan(MiB));
         }
@@ -60,11 +83,11 @@ namespace Cotton.Sync.Desktop.Tests.Network
         {
             AdaptiveTransferRate rate = new(8 * MiB);
             rate.RecordUploadResponse(TimeSpan.Zero, TimeSpan.FromSeconds(0.3), TimeSpan.FromSeconds(2), 4 * MiB);
-            Assert.That(rate.BytesPerSecond, Is.EqualTo(1.5 * MiB));
+            Assert.That(rate.BytesPerSecond, Is.EqualTo(1.2 * MiB));
             rate.RecordUploadResponse(TimeSpan.Zero, TimeSpan.FromSeconds(0.35), TimeSpan.FromSeconds(3), 4 * MiB);
-            Assert.That(rate.BytesPerSecond, Is.EqualTo(1.5 * MiB));
+            Assert.That(rate.BytesPerSecond, Is.EqualTo(1.2 * MiB));
             rate.RecordTransfer(TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(4.5), 3 * MiB / 4);
-            Assert.That(rate.BytesPerSecond, Is.EqualTo(1.5 * MiB));
+            Assert.That(rate.BytesPerSecond, Is.EqualTo(1.2 * MiB));
         }
 
         [Test]

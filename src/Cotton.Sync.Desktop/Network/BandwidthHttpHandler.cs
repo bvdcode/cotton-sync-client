@@ -14,28 +14,41 @@ namespace Cotton.Sync.Desktop.Network
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
             using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            deadline.CancelAfter(requestTimeout);
             string path = request.RequestUri!.AbsolutePath;
+            if (request.Method == HttpMethod.Get && path.EndsWith("/content", StringComparison.Ordinal)
+                && path.Contains(Routes.V1.Files + "/", StringComparison.Ordinal))
+            {
+                return await DownloadAsync(request, deadline).ConfigureAwait(false);
+            }
+
+            deadline.CancelAfter(requestTimeout);
             if (request.Method == HttpMethod.Post && request.Content is not null
                 && path.EndsWith(Routes.V1.Chunks + "/raw", StringComparison.Ordinal))
             {
                 return await UploadAsync(request, deadline).ConfigureAwait(false);
             }
 
+            return await SendMetadataAsync(request, path, deadline.Token).ConfigureAwait(false);
+        }
+
+        private async Task<HttpResponseMessage> SendMetadataAsync(
+            HttpRequestMessage request, string path, CancellationToken cancellationToken)
+        {
             long start = Stopwatch.GetTimestamp();
-            HttpResponseMessage response = await base.SendAsync(request, deadline.Token).ConfigureAwait(false);
+            HttpResponseMessage response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
             bool ready = false;
             try
             {
-                if (request.Method == HttpMethod.Get && response.IsSuccessStatusCode)
+                if (request.Method == HttpMethod.Get && response.IsSuccessStatusCode
+                    && path.EndsWith("/exists", StringComparison.Ordinal)
+                    && path.Contains(Routes.V1.Chunks + "/", StringComparison.Ordinal))
                 {
-                    await PrepareDownloadAsync(path, response, Stopwatch.GetElapsedTime(start), deadline.Token)
-                        .ConfigureAwait(false);
+                    bandwidth.Upload.RecordLatency(Stopwatch.GetElapsedTime(start));
                 }
                 else if (request.Method == HttpMethod.Post && path.EndsWith(Routes.V1.Auth + "/refresh", StringComparison.Ordinal))
                 {
                     // The SDK uses the client timeout for both headers and the refresh response body.
-                    await response.Content.LoadIntoBufferAsync(deadline.Token).ConfigureAwait(false);
+                    await response.Content.LoadIntoBufferAsync(cancellationToken).ConfigureAwait(false);
                 }
 
                 ready = true;
@@ -75,21 +88,36 @@ namespace Cotton.Sync.Desktop.Network
             }
         }
 
-        private async Task PrepareDownloadAsync(
-            string path, HttpResponseMessage response, TimeSpan elapsed, CancellationToken cancellationToken)
+        private async Task<HttpResponseMessage> DownloadAsync(HttpRequestMessage request, CancellationTokenSource deadline)
         {
-            if (path.EndsWith("/content", StringComparison.Ordinal)
-                && path.Contains(Routes.V1.Files + "/", StringComparison.Ordinal))
+            SemaphoreSlim? slot = await bandwidth.AcquireDownloadAsync(deadline.Token).ConfigureAwait(false);
+            HttpResponseMessage? response = null;
+            bool ready = false;
+            try
             {
-                bandwidth.Download.RecordLatency(elapsed);
-                HttpContent original = response.Content;
-                Stream body = await original.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-                response.Content = Wrap(new PacedReadStream(body, bandwidth.Download, original), original.Headers);
+                deadline.CancelAfter(requestTimeout);
+                long start = Stopwatch.GetTimestamp();
+                response = await base.SendAsync(request, deadline.Token).ConfigureAwait(false);
+                if (response.IsSuccessStatusCode)
+                {
+                    bandwidth.Download.RecordLatency(Stopwatch.GetElapsedTime(start));
+                    HttpContent original = response.Content;
+                    Stream body = await original.ReadAsStreamAsync(deadline.Token).ConfigureAwait(false);
+                    PacedReadStream paced = new(body, bandwidth.Download, original, downloadSlot: slot);
+                    response.Content = Wrap(paced, original.Headers);
+                    slot = null;
+                }
+
+                ready = true;
+                return response;
             }
-            else if (path.EndsWith("/exists", StringComparison.Ordinal)
-                && path.Contains(Routes.V1.Chunks + "/", StringComparison.Ordinal))
+            finally
             {
-                bandwidth.Upload.RecordLatency(elapsed);
+                slot?.Release();
+                if (!ready)
+                {
+                    response?.Dispose();
+                }
             }
         }
 
