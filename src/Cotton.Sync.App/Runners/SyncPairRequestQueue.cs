@@ -6,7 +6,7 @@ using Cotton.Sync.Remote;
 
 namespace Cotton.Sync.App.Runners
 {
-    internal class SyncPairRequestQueue
+    internal partial class SyncPairRequestQueue
     {
         private readonly object _gate = new();
         private CancellationTokenSource? _activeCancellation;
@@ -64,7 +64,7 @@ namespace Cotton.Sync.App.Runners
 
         private bool ActivateRequest(SyncRunRequest request)
         {
-            if (request.ApprovedRemoteDeletePlan is not null && _actionRequiredRequest is not null)
+            if (request.ApprovedRemoteDeletePlan is not null && _actionRequiredRequest is { MissingOnlineOnlyPaths.Count: 0 })
             {
                 _activeRequest = _actionRequiredRequest.WithApprovedRemoteDeletePlan(
                     request.ApprovedRemoteDeletePlan);
@@ -75,10 +75,7 @@ namespace Cotton.Sync.App.Runners
 
             if (_failedRequest is null)
             {
-                _activeRequest = _actionRequiredRequest is not null
-                    && (request.Causes & SyncRunCause.CheckNow) != SyncRunCause.None
-                    ? request.Merge(SyncRunRequest.ForFull(SyncRunCause.Manual))
-                    : request;
+                _activeRequest = ResolveRetry(request);
                 return true;
             }
 
@@ -111,21 +108,27 @@ namespace Cotton.Sync.App.Runners
         {
             lock (_gate)
             {
-                if (ShouldClearActionRequiredRequest(_activeRequest))
-                {
-                    _actionRequiredRequest = null;
-                }
-
                 if (_isBlocked)
                 {
                     FinishLoop();
                     return false;
                 }
 
+                if (ShouldClearActionRequiredRequest(_activeRequest))
+                {
+                    _actionRequiredRequest = null;
+                }
+
                 SyncRunRequest? nextRequest = TakeNextPending();
                 if (nextRequest is not null)
                 {
-                    _activeRequest = nextRequest;
+                    _activeRequest = ResolveRetry(nextRequest);
+                    return true;
+                }
+
+                if (ShouldVerifyMissingFiles())
+                {
+                    _activeRequest = _actionRequiredRequest;
                     return true;
                 }
 
@@ -138,9 +141,12 @@ namespace Cotton.Sync.App.Runners
         {
             lock (_gate)
             {
-                _actionRequiredRequest = exception is SyncActionRequiredException
-                    ? _activeRequest
-                    : null;
+                _actionRequiredRequest = exception switch
+                {
+                    MissingOnlineOnlyFilesException missing => SyncRunRequest.ForMissingOnlineOnlyFiles(missing.Paths),
+                    SyncActionRequiredException => _activeRequest,
+                    _ => null,
+                };
                 _failedRequest = SyncFailureClassifier.IsTransientSyncFailure(exception)
                     ? _activeRequest
                     : null;
@@ -214,6 +220,11 @@ namespace Cotton.Sync.App.Runners
                 _queueWhileBlocked = isBlocked && queueIncomingRequests;
                 if (isBlocked)
                 {
+                    if (queueIncomingRequests)
+                    {
+                        RetainLocalChangesForResume();
+                        return;
+                    }
                     _actionRequiredRequest = null;
                     _failedRequest = null;
                     _pendingFullRequest = null;
@@ -301,12 +312,14 @@ namespace Cotton.Sync.App.Runners
         {
             _isSyncInProgress = false;
             _activeRequest = null;
+            _verifyAfterChanges = false;
         }
 
         private static bool ShouldClearActionRequiredRequest(SyncRunRequest? request)
         {
             return request is not null
-                && (request.ApprovedRemoteDeletePlan is not null
+                && (request.MissingOnlineOnlyPaths.Count > 0
+                    || request.ApprovedRemoteDeletePlan is not null
                     || (request.IsFull && (request.Causes & SyncRunCause.Manual) != SyncRunCause.None));
         }
 

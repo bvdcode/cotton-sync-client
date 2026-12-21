@@ -27,6 +27,27 @@ namespace Cotton.Sync.App.Tests.Runners
         }
 
         [Test]
+        public async Task MissingOnlineOnlyRecheck_DoesNotReadOrAcknowledgeTheFeed()
+        {
+            SyncPairSettings pair = CreateSyncPair(SyncPairMode.WindowsVirtualFiles);
+            FakeSyncPairWork inner = new();
+            FakeRemoteChangeFeedReader feed = new();
+            RemoteChangeAwareSyncPairWork work = new(inner, feed, new FakeSyncStateStore());
+            SyncRunRequest request = SyncRunRequest.ForMissingOnlineOnlyFiles(["Reports/photo.jpg"]);
+
+            await work.RunOnceAsync(pair, request);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(inner.LastRequest, Is.SameAs(request));
+                Assert.That(feed.ReadSyncPairIds, Is.Empty);
+                Assert.That(feed.ReadFromCursorRequests, Is.Empty);
+                Assert.That(feed.AcknowledgedBatches, Is.Empty);
+                Assert.That(feed.FullResyncAcknowledgedBatches, Is.Empty);
+            });
+        }
+
+        [Test]
         public async Task CheckNow_RestoresOnlyChangedFilesWithoutFullScan()
         {
             SyncPairSettings pair = CreateSyncPair(SyncPairMode.WindowsVirtualFiles);

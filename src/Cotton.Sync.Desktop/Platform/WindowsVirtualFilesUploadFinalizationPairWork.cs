@@ -48,7 +48,7 @@ namespace Cotton.Sync.Desktop.Platform
         {
             ArgumentNullException.ThrowIfNull(syncPair);
             ArgumentNullException.ThrowIfNull(request);
-            if (syncPair.Mode != SyncPairMode.WindowsVirtualFiles)
+            if (syncPair.Mode != SyncPairMode.WindowsVirtualFiles || request.MissingOnlineOnlyPaths.Count != 0)
             {
                 await _inner.RunOnceAsync(syncPair, request, cancellationToken).ConfigureAwait(false);
                 return;

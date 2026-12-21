@@ -13,7 +13,7 @@ namespace Cotton.Sync.App.Runners
         /// <summary>
         /// Gets the maximum number of paths retained by a queued scoped request.
         /// </summary>
-        public const int MaximumQueuedScopedPaths = 4_096;
+        public const int MaximumQueuedScopedPaths = SyncRunScope.MaximumMissingOnlineOnlyPaths;
 
         private SyncRunRequest(
             bool isFull,
@@ -87,6 +87,17 @@ namespace Cotton.Sync.App.Runners
         /// Gets observed local renames in filesystem event order.
         /// </summary>
         public IReadOnlyList<LocalPathRename> LocalRenames { get; }
+
+        public IReadOnlyList<string> MissingOnlineOnlyPaths { get; private init; } = [];
+
+        internal static SyncRunRequest ForMissingOnlineOnlyFiles(IEnumerable<string> paths)
+        {
+            SyncRunScope scope = SyncRunScope.ForMissingOnlineOnlyFiles(paths);
+            return new SyncRunRequest(false, [], [], SyncRunCause.InternalMaintenance, null, [])
+            {
+                MissingOnlineOnlyPaths = scope.MissingOnlineOnlyPaths,
+            };
+        }
 
         /// <summary>
         /// Creates a local-path request.

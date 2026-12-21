@@ -62,6 +62,11 @@ namespace Cotton.Sync.App.Runners
                     .ConfigureAwait(false);
                 if (result.RequiresUserAction)
                 {
+                    if (result.MissingOnlineOnlyPaths is { Count: > 0 } paths)
+                    {
+                        throw new MissingOnlineOnlyFilesException(paths);
+                    }
+
                     throw new SyncActionRequiredException(CreateActionRequiredMessage(result));
                 }
 
@@ -120,6 +125,16 @@ namespace Cotton.Sync.App.Runners
             AppRunProgressReporter? runProgressReporter,
             AppTransferProgressReporter? transferProgressReporter)
         {
+            if (request.MissingOnlineOnlyPaths.Count > 0)
+            {
+                return new CoreSyncRunOptions
+                {
+                    Scope = CoreSyncRunScope.ForMissingOnlineOnlyFiles(request.MissingOnlineOnlyPaths),
+                    AllowInitialVirtualFilesStreaming = false,
+                    ActivityProgress = _activityPublisher is null ? null : new AppActivityProgressReporter(syncPair.Id, _activityPublisher),
+                };
+            }
+
             bool allowInitialVirtualFilesStreaming = CanUseInitialVirtualFilesStreaming(request);
             if (CanUseDefaultOptions(request, allowInitialVirtualFilesStreaming))
             {

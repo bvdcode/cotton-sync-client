@@ -89,7 +89,7 @@ namespace Cotton.Sync.App.Tests.Runners
             }
         }
 
-        private class BlockingFirstFailureSyncPairWork : ISyncPairWork
+        private class BlockingFirstFailureSyncPairWork(Exception? failure = null) : ISyncPairWork
         {
             private readonly TaskCompletionSource _firstRunStarted = CreateCompletionSource();
             private readonly TaskCompletionSource _releaseFirstRun = CreateCompletionSource();
@@ -114,7 +114,7 @@ namespace Cotton.Sync.App.Tests.Runners
 
                 _firstRunStarted.TrySetResult();
                 await _releaseFirstRun.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
-                throw new HttpRequestException("network down");
+                throw failure ?? new HttpRequestException("network down");
             }
 
             public void ReleaseFirstRun()

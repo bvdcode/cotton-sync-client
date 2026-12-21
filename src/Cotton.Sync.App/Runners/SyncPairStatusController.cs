@@ -66,8 +66,12 @@ namespace Cotton.Sync.App.Runners
         {
             lock (_gate)
             {
-                _lastSuccessfulSyncAtUtc = DateTime.UtcNow;
-                if (request.ApprovedRemoteDeletePlan is not null
+                if (request.MissingOnlineOnlyPaths.Count == 0)
+                {
+                    _lastSuccessfulSyncAtUtc = DateTime.UtcNow;
+                }
+                if (request.MissingOnlineOnlyPaths.Count != 0
+                    || request.ApprovedRemoteDeletePlan is not null
                     || (request.IsFull && (request.Causes & SyncRunCause.Manual) != SyncRunCause.None))
                 {
                     _retainedActionRequiredError = null;
