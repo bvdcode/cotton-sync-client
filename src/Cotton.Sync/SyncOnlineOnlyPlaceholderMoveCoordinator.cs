@@ -69,22 +69,7 @@ namespace Cotton.Sync
             IReadOnlyList<OnlineOnlyPlaceholderMoveSource> sources,
             IReadOnlyList<OnlineOnlyPlaceholderMoveTarget> targets)
         {
-            Dictionary<Guid, OnlineOnlyPlaceholderMoveTarget?> destinations = [];
-            HashSet<long> unknownSizes = [];
-            foreach (OnlineOnlyPlaceholderMoveTarget target in targets)
-            {
-                context.CancellationToken.ThrowIfCancellationRequested();
-                Guid? id = reader.ReadFileId(context.SyncPair, target.Local.RelativePath);
-                if (!id.HasValue)
-                {
-                    unknownSizes.Add(target.Local.SizeBytes);
-                }
-                else if (!destinations.TryAdd(id.Value, target))
-                {
-                    destinations[id.Value] = null;
-                }
-            }
-
+            var (destinations, unknownSizes) = IndexMoveTargets(context, reader, targets);
             List<OnlineOnlyPlaceholderMoveMatch> matches = [];
             foreach (var group in sources.GroupBy(source => source.Remote.File.Id))
             {
@@ -112,6 +97,29 @@ namespace Cotton.Sync
             }
 
             return matches;
+        }
+
+        private static (Dictionary<Guid, OnlineOnlyPlaceholderMoveTarget?> Destinations, HashSet<long> UnknownSizes)
+            IndexMoveTargets(OnlineOnlyPlaceholderMoveContext context, ILocalPlaceholderFileIdReader reader,
+                IReadOnlyList<OnlineOnlyPlaceholderMoveTarget> targets)
+        {
+            Dictionary<Guid, OnlineOnlyPlaceholderMoveTarget?> destinations = [];
+            HashSet<long> unknownSizes = [];
+            foreach (OnlineOnlyPlaceholderMoveTarget target in targets)
+            {
+                context.CancellationToken.ThrowIfCancellationRequested();
+                Guid? id = reader.ReadFileId(context.SyncPair, target.Local.RelativePath);
+                if (!id.HasValue)
+                {
+                    unknownSizes.Add(target.Local.SizeBytes);
+                }
+                else if (!destinations.TryAdd(id.Value, target))
+                {
+                    destinations[id.Value] = null;
+                }
+            }
+
+            return (destinations, unknownSizes);
         }
 
         private static IReadOnlyList<OnlineOnlyPlaceholderMoveSource> FindOnlineOnlyPlaceholderMoveSources(
