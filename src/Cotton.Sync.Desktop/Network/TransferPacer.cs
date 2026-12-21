@@ -19,7 +19,6 @@ namespace Cotton.Sync.Desktop.Network
         private AdaptiveTransferRate? _adaptive = new(initialRate);
         private double _rate = initialRate;
         private double _credit;
-        private long _totalBytes;
         private TimeSpan _lastRefill;
         private BandwidthMode _mode = BandwidthMode.Adaptive;
         private TimeSpan _sampleStart;
@@ -45,7 +44,6 @@ namespace Cotton.Sync.Desktop.Network
                 };
                 _mode = mode;
                 _sampleBytes = 0;
-                _totalBytes = 0;
                 _credit = 0;
                 _lastRefill = _clock.Elapsed;
             }
@@ -84,26 +82,6 @@ namespace Cotton.Sync.Desktop.Network
                 direction, mode, measuredMbps, targetMbps);
         }
 
-        public (TimeSpan Start, long Bytes) StartUpload()
-        {
-            lock (_gate)
-            {
-                return (_clock.Elapsed, _totalBytes);
-            }
-        }
-
-        public void RecordUploadResponse((TimeSpan Start, long Bytes) upload, TimeSpan lastWrite)
-        {
-            lock (_gate)
-            {
-                if (_adaptive is not null)
-                {
-                    _adaptive.RecordUploadResponse(upload.Start, lastWrite, _clock.Elapsed, _totalBytes - upload.Bytes);
-                    _rate = _adaptive.BytesPerSecond;
-                }
-            }
-        }
-
         public void RecordLatency(TimeSpan elapsed)
         {
             lock (_gate)
@@ -126,6 +104,7 @@ namespace Cotton.Sync.Desktop.Network
             await _queue.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
+                bool waitedForBudget = false;
                 while (true)
                 {
                     double delay;
@@ -145,8 +124,7 @@ namespace Cotton.Sync.Desktop.Network
                             _credit -= bytes;
                             if (_adaptive is not null)
                             {
-                                _totalBytes += bytes;
-                                _adaptive.RecordTransfer(started, now, bytes);
+                                _adaptive.RecordTransfer(started, now, bytes, waitedForBudget);
                                 _rate = _adaptive.BytesPerSecond;
                             }
 
@@ -156,6 +134,7 @@ namespace Cotton.Sync.Desktop.Network
                         delay = Math.Min(MaximumBurstSeconds, (bytes - _credit) / _rate);
                     }
 
+                    waitedForBudget = true;
                     await Task.Delay((int)Math.Ceiling(delay * 1000), cancellationToken).ConfigureAwait(false);
                 }
             }

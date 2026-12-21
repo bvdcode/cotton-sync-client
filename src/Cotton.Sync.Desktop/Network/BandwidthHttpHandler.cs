@@ -14,6 +14,21 @@ namespace Cotton.Sync.Desktop.Network
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
             using CancellationTokenSource deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            try
+            {
+                return await SendWithDeadlineAsync(request, deadline).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException exception)
+                when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+            {
+                const string message = "The sync HTTP request timed out.";
+                throw new TaskCanceledException(message, new TimeoutException(message, exception), deadline.Token);
+            }
+        }
+
+        private async Task<HttpResponseMessage> SendWithDeadlineAsync(
+            HttpRequestMessage request, CancellationTokenSource deadline)
+        {
             string path = request.RequestUri!.AbsolutePath;
             if (request.Method == HttpMethod.Get && path.EndsWith("/content", StringComparison.Ordinal)
                 && path.Contains(Routes.V1.Files + "/", StringComparison.Ordinal))
@@ -28,39 +43,16 @@ namespace Cotton.Sync.Desktop.Network
                 return await UploadAsync(request, deadline).ConfigureAwait(false);
             }
 
-            return await SendMetadataAsync(request, path, deadline.Token).ConfigureAwait(false);
-        }
-
-        private async Task<HttpResponseMessage> SendMetadataAsync(
-            HttpRequestMessage request, string path, CancellationToken cancellationToken)
-        {
             long start = Stopwatch.GetTimestamp();
-            HttpResponseMessage response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            bool ready = false;
-            try
+            HttpResponseMessage response = await base.SendAsync(request, deadline.Token).ConfigureAwait(false);
+            if (request.Method == HttpMethod.Get && response.IsSuccessStatusCode
+                && path.EndsWith("/exists", StringComparison.Ordinal)
+                && path.Contains(Routes.V1.Chunks + "/", StringComparison.Ordinal))
             {
-                if (request.Method == HttpMethod.Get && response.IsSuccessStatusCode
-                    && path.EndsWith("/exists", StringComparison.Ordinal)
-                    && path.Contains(Routes.V1.Chunks + "/", StringComparison.Ordinal))
-                {
-                    bandwidth.Upload.RecordLatency(Stopwatch.GetElapsedTime(start));
-                }
-                else if (request.Method == HttpMethod.Post && path.EndsWith(Routes.V1.Auth + "/refresh", StringComparison.Ordinal))
-                {
-                    // The SDK uses the client timeout for both headers and the refresh response body.
-                    await response.Content.LoadIntoBufferAsync(cancellationToken).ConfigureAwait(false);
-                }
+                bandwidth.Upload.RecordLatency(Stopwatch.GetElapsedTime(start));
+            }
 
-                ready = true;
-                return response;
-            }
-            finally
-            {
-                if (!ready)
-                {
-                    response.Dispose();
-                }
-            }
+            return await BufferResponseAsync(response, deadline.Token).ConfigureAwait(false);
         }
 
         private async Task<HttpResponseMessage> UploadAsync(HttpRequestMessage request, CancellationTokenSource deadline)
@@ -69,17 +61,11 @@ namespace Cotton.Sync.Desktop.Network
             Stream body = await original.ReadAsStreamAsync(deadline.Token).ConfigureAwait(false);
             PacedReadStream stream = new(body, bandwidth.Upload, uploadDeadline: deadline, requestTimeout: requestTimeout);
             using StreamContent paced = Wrap(stream, original.Headers);
-            (TimeSpan Start, long Bytes) upload = bandwidth.Upload.StartUpload();
             request.Content = paced;
             try
             {
                 HttpResponseMessage response = await base.SendAsync(request, deadline.Token).ConfigureAwait(false);
-                if (response.IsSuccessStatusCode && stream.LastUploadWrite is TimeSpan lastWrite)
-                {
-                    bandwidth.Upload.RecordUploadResponse(upload, lastWrite);
-                }
-
-                return response;
+                return await BufferResponseAsync(response, deadline.Token).ConfigureAwait(false);
             }
             finally
             {
@@ -107,6 +93,10 @@ namespace Cotton.Sync.Desktop.Network
                     response.Content = Wrap(paced, original.Headers);
                     slot = null;
                 }
+                else
+                {
+                    await response.Content.LoadIntoBufferAsync(deadline.Token).ConfigureAwait(false);
+                }
 
                 ready = true;
                 return response;
@@ -117,6 +107,25 @@ namespace Cotton.Sync.Desktop.Network
                 if (!ready)
                 {
                     response?.Dispose();
+                }
+            }
+        }
+
+        private static async Task<HttpResponseMessage> BufferResponseAsync(
+            HttpResponseMessage response, CancellationToken cancellationToken)
+        {
+            bool buffered = false;
+            try
+            {
+                await response.Content.LoadIntoBufferAsync(cancellationToken).ConfigureAwait(false);
+                buffered = true;
+                return response;
+            }
+            finally
+            {
+                if (!buffered)
+                {
+                    response.Dispose();
                 }
             }
         }

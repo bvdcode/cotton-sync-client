@@ -2,6 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using System.Diagnostics;
+using System.IO.Pipelines;
 using System.Net;
 using System.Net.Http.Headers;
 using Cotton.Sync.App.Preferences;
@@ -178,6 +179,37 @@ namespace Cotton.Sync.Desktop.Tests.Network
             using HttpResponseMessage unauthorized = await client.GetAsync(ContentPath);
             Assert.That(listing.Content, Is.SameAs(metadata));
             Assert.That(unauthorized.Content, Is.SameAs(error));
+        }
+
+        [TestCase("/api/v1/nodes")]
+        [TestCase("/api/v1/chunks/sample/exists")]
+        public async Task MetadataDeadlineCoversTheResponseBody(string path)
+        {
+            Pipe body = new();
+            using HttpClient client = new(new BandwidthHttpHandler(
+                new TransferTestHandler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StreamContent(body.Reader.AsStream()),
+                })), new TransferBandwidth(), TimeSpan.FromMilliseconds(150)))
+            {
+                BaseAddress = new Uri("https://cotton.example.test/"),
+                Timeout = Timeout.InfiniteTimeSpan,
+            };
+
+            try
+            {
+                using CancellationTokenSource caller = new(TimeSpan.FromSeconds(3));
+                TaskCanceledException? timeout = Assert.ThrowsAsync<TaskCanceledException>(async () =>
+                {
+                    using HttpResponseMessage response = await client.GetAsync(path, caller.Token);
+                });
+                Assert.That(timeout?.InnerException, Is.TypeOf<TimeoutException>());
+                Assert.That(caller.IsCancellationRequested, Is.False);
+            }
+            finally
+            {
+                await body.Writer.CompleteAsync();
+            }
         }
 
         private static HttpClient CreateClient(

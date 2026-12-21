@@ -13,7 +13,7 @@ namespace Cotton.Sync.Desktop.Network
     {
         private SemaphoreSlim? _downloadSlot = downloadSlot;
 
-        internal TimeSpan? LastUploadWrite { get; private set; }
+        private TimeSpan? _lastUploadRead;
 
         public override bool CanRead => source.CanRead;
         public override bool CanSeek => false;
@@ -33,7 +33,7 @@ namespace Cotton.Sync.Desktop.Network
 
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
-            TimeSpan started = LastUploadWrite ?? pacer.Elapsed;
+            TimeSpan started = _lastUploadRead ?? pacer.Elapsed;
             int count = Math.Min(buffer.Length, pacer.ReadSize);
             int read = await source.ReadAsync(buffer[..count], cancellationToken).ConfigureAwait(false);
             if (read > 0)
@@ -44,7 +44,7 @@ namespace Cotton.Sync.Desktop.Network
                 pacer.RecordPayload(read);
                 if (uploadDeadline is not null)
                 {
-                    LastUploadWrite = pacer.Elapsed;
+                    _lastUploadRead = pacer.Elapsed;
                     uploadDeadline.CancelAfter(requestTimeout);
                 }
             }
