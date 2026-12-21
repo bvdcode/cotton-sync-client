@@ -19,7 +19,7 @@ namespace Cotton.Sync.VirtualFiles
         public const string CloudFilesProgressUnit = "cloud files";
         public const string CloudItemsProgressUnit = "cloud items";
         public const string RemoteOnlyLocalChangeRequiresActionMessage =
-            "An online-only file was deleted or moved locally. Restore it from Cotton Sync or delete/rename it from Cotton web before syncing.";
+            "Could not confirm whether this online-only file was deleted or moved locally. Cotton kept the cloud copy. Retry to check again.";
         public const string CloudFilesPlaceholderFailedMessage =
             "Windows virtual files could not make a cloud file available in File Explorer. Check diagnostics and retry sync.";
 
@@ -32,6 +32,16 @@ namespace Cotton.Sync.VirtualFiles
         public const string CloudFilesDehydrationIncompleteMessage =
             "Windows could not free up space for the files below (0x80070299). "
             + "File synchronization can continue.";
+
+        public static string CreateMissingOnlineOnlyMessage(IReadOnlyList<string> paths)
+        {
+            const int visiblePathLimit = 5;
+            string message = paths.Count == 1
+                ? RemoteOnlyLocalChangeRequiresActionMessage
+                : $"Could not confirm whether {paths.Count} online-only files were deleted or moved locally. Cotton kept the cloud copies. Retry to check again.";
+            return message + Environment.NewLine + Environment.NewLine
+                + string.Join(Environment.NewLine, paths.Take(visiblePathLimit));
+        }
 
         public static string CreateDehydrationIncompleteMessage(IReadOnlyList<string> paths)
         {

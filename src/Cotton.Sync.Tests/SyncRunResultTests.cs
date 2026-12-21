@@ -5,6 +5,41 @@ namespace Cotton.Sync.Tests
 {
     public class SyncRunResultTests
     {
+        [TestCase(true)]
+        [TestCase(false)]
+        public void MissingOnlineOnlyFiles_MixedIssuesKeepTheOtherActionEvenAfterTruncation(bool root)
+        {
+            const string issue = "Remote deletion blocked.";
+            SyncRunResult result = new();
+            result.RecordActivity(SyncActivity.MissingOnlineOnlyFile("Books/report.pdf"), 0);
+            if (root)
+            {
+                result.RecordActionRequired(issue);
+            }
+            else
+            {
+                result.RecordActivity(new SyncActivity { RequiresUserAction = true, Details = issue }, 0);
+            }
+
+            Assert.That(result.MissingOnlineOnlyPaths, Is.Empty);
+            Assert.That(result.RequiresUserAction, Is.True);
+            Assert.That(result.ActionRequiredMessage, Is.EqualTo(issue));
+        }
+
+        [Test]
+        public void MissingOnlineOnlyFiles_OverflowDoesNotExposeAPartialRetry()
+        {
+            SyncRunResult result = new();
+            for (int i = 0; i <= SyncRunScope.MaximumMissingOnlineOnlyPaths; i++)
+            {
+                result.RecordActivity(SyncActivity.MissingOnlineOnlyFile($"Media/{i}.mp4"), 0);
+            }
+
+            Assert.That(result.RequiresUserAction, Is.True);
+            Assert.That(result.MissingOnlineOnlyPaths, Is.Empty);
+            Assert.That(result.ActionRequiredMessage, Is.Not.Empty);
+        }
+
         [Test]
         public void RecordActivity_CapsStoredActivitiesButKeepsActionRequiredSummary()
         {

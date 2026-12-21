@@ -1,6 +1,9 @@
 ﻿// SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Sync.State;
+using Cotton.Sync.VirtualFiles;
+
 namespace Cotton.Sync
 {
     /// <summary>
@@ -27,5 +30,22 @@ namespace Cotton.Sync
         /// Gets or sets a value indicating whether the activity blocked sync until the user reviews it.
         /// </summary>
         public bool RequiresUserAction { get; set; }
+
+        internal bool IsMissingOnlineOnlyFile { get; init; }
+
+        /// <summary>
+        /// Records an unresolved path without treating its absence as a delete event.
+        /// </summary>
+        public static SyncActivity MissingOnlineOnlyFile(string relativePath)
+        {
+            return new SyncActivity
+            {
+                Kind = SyncActivityKind.Skipped,
+                RelativePath = SyncPath.Normalize(relativePath),
+                Details = VirtualFileUserFacingCopy.RemoteOnlyLocalChangeRequiresActionMessage,
+                RequiresUserAction = true,
+                IsMissingOnlineOnlyFile = true,
+            };
+        }
     }
 }
