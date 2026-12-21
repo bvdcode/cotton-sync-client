@@ -84,7 +84,8 @@ namespace Cotton.Sync.Desktop.Platform
             int completedDirectories = await CompleteRecoveredDirectoriesAsync(
                 syncPair,
                 directoryEntries,
-                completedDirectoryKeys.Except(failedDirectoryKeys, StringComparer.OrdinalIgnoreCase),
+                completedDirectoryKeys,
+                failedDirectoryKeys,
                 cancellationToken).ConfigureAwait(false);
             RecordAvailabilityRecoveryCompleted(
                 syncPair,
@@ -200,6 +201,7 @@ namespace Cotton.Sync.Desktop.Platform
             SyncPairSettings syncPair,
             IReadOnlyDictionary<string, SyncStateEntry> directoryEntries,
             IEnumerable<string> completedDirectoryKeys,
+            ISet<string> failedDirectoryKeys,
             CancellationToken cancellationToken)
         {
             SyncStateEntry[] completedDirectories = completedDirectoryKeys
@@ -211,26 +213,45 @@ namespace Cotton.Sync.Desktop.Platform
             foreach (SyncStateEntry entry in completedDirectories)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                WindowsCloudFilesPlaceholderState placeholderState = _cloudFiles.GetPlaceholderState(syncPair, entry.RelativePath);
-                if (placeholderState != WindowsCloudFilesPlaceholderState.Invalid
-                    && placeholderState.HasFlag(WindowsCloudFilesPlaceholderState.Placeholder))
+                if (failedDirectoryKeys.Contains(SyncPath.ToKey(entry.RelativePath)))
                 {
-                    _cloudFiles.SetInSyncState(syncPair, entry.RelativePath);
+                    continue;
                 }
-                else
+
+                try
                 {
-                    _localChangeSuppression?.SuppressProviderDirectoryWrite(syncPair.Id, syncPair.LocalRootPath, entry.RelativePath);
-                    if (!await _cloudFiles.FinalizeTrackedDirectoryAsync(
-                        WindowsCloudFilesDirectoryRequestFactory.Create(syncPair, entry, entry.RelativePath),
-                        _stateStore, cancellationToken).ConfigureAwait(false))
+                    if (await CompleteRecoveredDirectoryAsync(syncPair, entry, cancellationToken).ConfigureAwait(false))
                     {
+                        completedCount++;
                         continue;
                     }
                 }
-                completedCount++;
+                catch (Exception exception) when (exception is WindowsCloudFilesNativeException { IsMissingPath: true }
+                    or FileNotFoundException or DirectoryNotFoundException)
+                {
+                    RecordAvailabilityRecoverySkipped(syncPair, entry.RelativePath, exception);
+                }
+
+                AddAncestorDirectoryKeys(entry.RelativePath, failedDirectoryKeys);
             }
 
             return completedCount;
+        }
+
+        private ValueTask<bool> CompleteRecoveredDirectoryAsync(
+            SyncPairSettings syncPair, SyncStateEntry entry, CancellationToken cancellationToken)
+        {
+            WindowsCloudFilesPlaceholderState state = _cloudFiles.GetPlaceholderState(syncPair, entry.RelativePath);
+            if (state != WindowsCloudFilesPlaceholderState.Invalid && state.HasFlag(WindowsCloudFilesPlaceholderState.Placeholder))
+            {
+                _cloudFiles.SetInSyncState(syncPair, entry.RelativePath);
+                return ValueTask.FromResult(true);
+            }
+
+            _localChangeSuppression?.SuppressProviderDirectoryWrite(syncPair.Id, syncPair.LocalRootPath, entry.RelativePath);
+            return _cloudFiles.FinalizeTrackedDirectoryAsync(
+                WindowsCloudFilesDirectoryRequestFactory.Create(syncPair, entry, entry.RelativePath),
+                _stateStore, cancellationToken);
         }
 
         private void RecordAvailabilityRecoveryCompleted(

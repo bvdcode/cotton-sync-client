@@ -142,6 +142,10 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 
             public bool ContentMatchesForDehydration { get; init; } = true;
 
+            public Action<string?>? Inspecting { get; init; }
+
+            public Action<string>? MarkingInSync { get; init; }
+
             public Action<string>? Dehydrating { get; init; }
 
             public WindowsCloudFilesPlaceholderState PlaceholderState { get; init; } =
@@ -238,6 +242,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             {
                 if (inSync)
                 {
+                    MarkingInSync?.Invoke(relativePath);
                     InSyncPaths.Add(relativePath);
                 }
                 else
@@ -252,6 +257,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 SyncPairSettings syncPair,
                 string? relativePath = null)
             {
+                Inspecting?.Invoke(relativePath);
                 return PlaceholderState;
             }
 
