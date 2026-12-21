@@ -356,28 +356,8 @@ namespace Cotton.Sync.Desktop.Platform
                 throw;
             }
 
-            WindowsVirtualFileDiskState? hydratedState = _readDiskState(fullPath);
-            if (hydratedState is null)
-            {
-                const string details = "Hydrated placeholder is missing after Explorer Always keep on this device.";
-                throw new FileNotFoundException(details, fullPath);
-            }
-
-            if (!SizeMatchesBaseline(state, hydratedState.Length))
-            {
-                const string details = "Hydrated local size differs from the tracked remote file.";
-                RecordFailed(syncPair, normalizedPath, details);
-                throw new InvalidOperationException(details);
-            }
-
-            if (!await ContentMatchesRemoteAsync(state, normalizedPath, fullPath, hydratedState, cancellationToken)
-                    .ConfigureAwait(false))
-            {
-                const string details = "Hydrated local content differs from the tracked remote file.";
-                RecordFailed(syncPair, normalizedPath, details);
-                throw new InvalidOperationException(details);
-            }
-
+            WindowsVirtualFileDiskState hydratedState = await VerifyHydratedFileAsync(
+                syncPair, normalizedPath, fullPath, state, cancellationToken).ConfigureAwait(false);
             state.PlaceholderHydrationState = SyncPlaceholderHydrationState.Hydrated;
             state.LocalContentHash = state.RemoteContentHash;
             state.LocalLastWriteUtc = hydratedState.LastWriteUtc;
@@ -406,6 +386,38 @@ namespace Cotton.Sync.Desktop.Platform
                 syncPair.LocalRootPath,
                 normalizedPath,
                 "Explorer Always keep on this device hydrated the tracked placeholder.");
+        }
+
+        private async Task<WindowsVirtualFileDiskState> VerifyHydratedFileAsync(
+            SyncPairSettings syncPair,
+            string normalizedPath,
+            string fullPath,
+            SyncStateEntry state,
+            CancellationToken cancellationToken)
+        {
+            WindowsVirtualFileDiskState? hydratedState = _readDiskState(fullPath);
+            if (hydratedState is null)
+            {
+                const string details = "Hydrated placeholder is missing after Explorer Always keep on this device.";
+                throw new FileNotFoundException(details, fullPath);
+            }
+
+            if (!SizeMatchesBaseline(state, hydratedState.Length))
+            {
+                const string details = "Hydrated local size differs from the tracked remote file.";
+                RecordFailed(syncPair, normalizedPath, details);
+                throw new InvalidOperationException(details);
+            }
+
+            if (!await ContentMatchesRemoteAsync(state, normalizedPath, fullPath, hydratedState, cancellationToken)
+                    .ConfigureAwait(false))
+            {
+                const string details = "Hydrated local content differs from the tracked remote file.";
+                RecordFailed(syncPair, normalizedPath, details);
+                throw new InvalidOperationException(details);
+            }
+
+            return hydratedState;
         }
     }
 }
