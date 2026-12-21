@@ -18,6 +18,10 @@ namespace Cotton.Sync.Desktop.Tests.Live
         public Guid SecondNamespaceId { get; } = Guid.NewGuid();
         public Guid FirstFileId { get; } = Guid.NewGuid();
         public Guid SecondFileId { get; } = Guid.NewGuid();
+        public List<NodeDto> ExtraRoots { get; } = [];
+        public List<NodeFileManifestDto> ExtraTrash { get; } = [];
+        public Dictionary<Guid, NodeContentDto> Children { get; } = [];
+        public Guid? IncompleteListing { get; set; }
         public bool IsPublic { get; set; } = true;
         public List<string> Deletes { get; } = [];
         public List<string> Reads { get; } = [];
@@ -59,8 +63,8 @@ namespace Cotton.Sync.Desktop.Tests.Live
                 content.Nodes = firstPage
                     ? [Namespace(FirstNamespaceId)]
                     : [Namespace(SecondNamespaceId), new NodeDto { Id = Guid.NewGuid(), Name = "Documents" },
-                        new NodeDto { Id = Guid.NewGuid(), Name = LiveTestDataCleanup.NamespacePrefix + "notes" }];
-                total = 4;
+                        new NodeDto { Id = Guid.NewGuid(), Name = LiveTestDataCleanup.NamespacePrefix + "notes" }, .. ExtraRoots];
+                total = 4 + ExtraRoots.Count;
             }
             else if (path.Contains(TrashId.ToString(), StringComparison.Ordinal))
             {
@@ -75,8 +79,23 @@ namespace Cotton.Sync.Desktop.Tests.Live
                     new NodeFileManifestDto { Id = SecondFileId, Metadata = Parents(SecondNamespaceId, Namespace(SecondNamespaceId).Name) },
                     new NodeFileManifestDto { Id = Guid.NewGuid(), Metadata = Parents(Guid.NewGuid(), "Documents") },
                     new NodeFileManifestDto { Id = Guid.NewGuid(), Name = LiveTestDataCleanup.NamespacePrefix + FirstNamespaceId.ToString("N") },
+                    .. ExtraTrash,
                 ];
-                total = 4;
+                total = content.Files.Count;
+            }
+            else if (Guid.TryParse(request.RequestUri.Segments[^2].TrimEnd('/'), out Guid listingId)
+                && Children.TryGetValue(listingId, out NodeContentDto? listing))
+            {
+                content = listing;
+                total = content.Nodes.Count + content.Files.Count;
+                if (IncompleteListing == listingId)
+                {
+                    total++;
+                    if (!request.RequestUri.Query.Contains("page=1&", StringComparison.Ordinal))
+                    {
+                        content = new();
+                    }
+                }
             }
             else
             {
@@ -85,6 +104,15 @@ namespace Cotton.Sync.Desktop.Tests.Live
             HttpResponseMessage response = JsonResponse(content);
             response.Headers.Add("X-Total-Count", total.ToString(System.Globalization.CultureInfo.InvariantCulture));
             return Task.FromResult(response);
+        }
+
+        public NodeDto AddFolder(Guid parentId, string name)
+        {
+            NodeDto node = new() { Id = Guid.NewGuid(), Name = name, ParentId = parentId };
+            Children.Add(node.Id, new NodeContentDto { Id = node.Id, Node = node });
+            List<NodeDto> siblings = parentId == RootId ? ExtraRoots : Children[parentId].Nodes;
+            siblings.Add(node);
+            return node;
         }
 
         private static NodeDto Namespace(Guid id)

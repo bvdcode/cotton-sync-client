@@ -1,14 +1,21 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using System.Text;
+using System.Text.Json;
 using Cotton.Auth;
+using Cotton.Files;
+using Cotton.Nodes;
 using Cotton.Sdk;
 using Cotton.Sdk.Auth;
+using Cotton.Sync.Desktop.Startup;
 
 namespace Cotton.Sync.Desktop.Tests.Live
 {
     public class LiveTestDataCleanupTests
     {
+        private const int LinuxSeedBytes = 8_388_678;
+        private const int WindowsSeedBytes = 8_388_680;
         private LiveTestDataCleanupHandler _handler = null!;
         private HttpClient _http = null!;
         private CottonCloudClient _client = null!;
@@ -58,6 +65,150 @@ namespace Cotton.Sync.Desktop.Tests.Live
             }
             Assert.That(_handler.Deletes, Is.EquivalentTo(expected));
             Assert.That(_handler.Reads.Any(path => path.Contains("page=2&", StringComparison.Ordinal)), Is.True);
+        }
+
+        [Test]
+        public async Task ClearAbandonedAsync_RecognizesGeneratedReleaseTreeAndNestedTrash()
+        {
+            NodeDto release = _handler.AddFolder(_handler.RootId, ReleaseName());
+            NodeDto mode = _handler.AddFolder(release.Id, "full-mirror");
+            foreach (LiveSyncSmokeSeedFile seed in LiveSyncSmokeSeedPlan.Build(16, DateTime.UtcNow))
+            {
+                NodeDto parent = mode;
+                string[] segments = seed.RelativePath.Split('/');
+                foreach (string name in segments[..^1])
+                {
+                    parent = _handler.Children[parent.Id].Nodes.SingleOrDefault(folder => folder.Name == name)
+                        ?? _handler.AddFolder(parent.Id, name);
+                }
+                _handler.Children[parent.Id].Files.Add(new NodeFileManifestDto
+                {
+                    NodeId = parent.Id, Id = Guid.NewGuid(), Name = segments[^1],
+                    SizeBytes = Encoding.UTF8.Preamble.Length + Encoding.UTF8.GetByteCount(seed.Content),
+                });
+            }
+            Guid seedId = AddTrash(_handler.RootId, release.Name, mode.Name, "content.bin", LinuxSeedBytes, "pre-existing", "large");
+            await _cleanup.ClearAbandonedAsync(CancellationToken.None);
+
+            Assert.That(_handler.Deletes, Does.Contain($"/api/v1/layouts/nodes/{release.Id}?skipTrash=true"));
+            Assert.That(_handler.Deletes, Does.Contain($"/api/v1/files/{seedId}?skipTrash=true"));
+        }
+
+        [Test]
+        public async Task ClearAbandonedAsync_RemovesInterruptedReleaseAndProvenTrashOnly()
+        {
+            NodeDto release = _handler.AddFolder(_handler.RootId, ReleaseName());
+            AddSeed(release, "full-mirror", LinuxSeedBytes);
+            AddSeed(release, "windows-virtual-files", WindowsSeedBytes);
+            Guid first = AddTrash(_handler.RootId, release.Name, "full-mirror", "local-renamed.txt");
+            Guid second = AddTrash(_handler.RootId, ReleaseName(), "windows-virtual-files", "remote-renamed.txt");
+            AddTrash(Guid.NewGuid(), release.Name, "full-mirror", "local-renamed.txt");
+            AddTrash(_handler.RootId, release.Name, "backup", "local-renamed.txt");
+            AddTrash(_handler.RootId, release.Name, "full-mirror", "private.txt");
+            AddTrash(_handler.RootId, release.Name + "-copy", "full-mirror", "local-renamed.txt");
+
+            await _cleanup.ClearAbandonedAsync(CancellationToken.None);
+
+            Assert.That(_handler.Deletes, Has.Count.EqualTo(7));
+            Assert.That(_handler.Deletes, Does.Contain($"/api/v1/layouts/nodes/{release.Id}?skipTrash=true"));
+            Assert.That(_handler.Deletes, Does.Contain($"/api/v1/files/{first}?skipTrash=true"));
+            Assert.That(_handler.Deletes, Does.Contain($"/api/v1/files/{second}?skipTrash=true"));
+        }
+
+        [Test]
+        public async Task ClearAbandonedAsync_PreservesUnrecognizedAndMixedTrees()
+        {
+            NodeDto mixed = _handler.AddFolder(_handler.RootId, ReleaseName());
+            NodeDto large = AddSeed(mixed, "full-mirror", LinuxSeedBytes);
+            _handler.Children[large.Id].Files.Add(new NodeFileManifestDto
+            {
+                NodeId = large.Id, Id = Guid.NewGuid(), Name = "private.txt",
+            });
+            AddSeed(_handler.AddFolder(_handler.RootId, ReleaseName()), "backup", LinuxSeedBytes);
+            AddSeed(_handler.AddFolder(_handler.RootId, ReleaseName()), "full-mirror", 1234);
+            AddSeed(_handler.AddFolder(_handler.RootId, ReleaseName() + "-copy"), "full-mirror", LinuxSeedBytes);
+            _handler.AddFolder(_handler.RootId, ReleaseName());
+
+            await _cleanup.ClearAbandonedAsync(CancellationToken.None);
+
+            Assert.That(_handler.Deletes, Has.Count.EqualTo(4));
+        }
+
+        [Test]
+        public async Task ScopedCleanup_DoesNotInspectOrRemoveReleaseData()
+        {
+            NodeDto release = _handler.AddFolder(_handler.RootId, ReleaseName());
+            AddSeed(release, "full-mirror", LinuxSeedBytes);
+            AddTrash(_handler.RootId, release.Name, "full-mirror", "local-renamed.txt");
+
+            await _cleanup.ClearAsync(_handler.FirstNamespaceId, CancellationToken.None);
+            await _cleanup.ClearTrashAsync(_handler.SecondNamespaceId, CancellationToken.None);
+
+            Assert.That(_handler.Deletes, Has.Count.EqualTo(3));
+            Assert.That(_handler.Reads.Any(path => path.Contains(release.Id.ToString(), StringComparison.Ordinal)), Is.False);
+        }
+
+        [Test]
+        public void ClearAbandonedAsync_StopsOnMalformedTrashMetadata()
+        {
+            _handler.ExtraTrash.Add(new NodeFileManifestDto
+            {
+                Id = Guid.NewGuid(), Metadata = new() { ["originalParentsV1"] = "[" },
+            });
+            Assert.CatchAsync<JsonException>(() => _cleanup.ClearAbandonedAsync(CancellationToken.None));
+            Assert.That(_handler.Deletes, Is.Empty);
+        }
+
+        [Test]
+        public void ClearAbandonedAsync_StopsOnRepeatedEntries()
+        {
+            NodeDto release = _handler.AddFolder(_handler.RootId, ReleaseName());
+            NodeDto leaf = AddSeed(release, "full-mirror", LinuxSeedBytes);
+            List<NodeFileManifestDto> files = _handler.Children[leaf.Id].Files;
+            files.Add(files.Single());
+            Assert.ThrowsAsync<InvalidDataException>(() => _cleanup.ClearAbandonedAsync(CancellationToken.None));
+            Assert.That(_handler.Deletes, Is.Empty);
+        }
+
+        [Test]
+        public void ClearAbandonedAsync_RequiresCompleteListingsBeforeDeletingAnything()
+        {
+            NodeDto release = _handler.AddFolder(_handler.RootId, ReleaseName());
+            _handler.IncompleteListing = AddSeed(release, "full-mirror", LinuxSeedBytes).Id;
+
+            Assert.ThrowsAsync<InvalidDataException>(() => _cleanup.ClearAbandonedAsync(CancellationToken.None));
+            Assert.That(_handler.Deletes, Is.Empty);
+        }
+
+        private static string ReleaseName() => $"SyncReleaseAcceptance-{Guid.NewGuid():N}";
+
+        private NodeDto AddSeed(NodeDto release, string mode, int bytes)
+        {
+            NodeDto modeFolder = _handler.AddFolder(release.Id, mode);
+            NodeDto seed = _handler.AddFolder(modeFolder.Id, "pre-existing");
+            NodeDto large = _handler.AddFolder(seed.Id, "large");
+            _handler.Children[large.Id].Files.Add(new NodeFileManifestDto
+            {
+                NodeId = large.Id, Id = Guid.NewGuid(), Name = "content.bin", SizeBytes = bytes,
+            });
+            return large;
+        }
+
+        private Guid AddTrash(Guid rootId, string release, string mode, string fileName, int bytes = 60, params string[] directories)
+        {
+            string parents = JsonSerializer.Serialize(new[]
+            {
+                new { id = rootId, name = "Root" },
+                new { id = Guid.NewGuid(), name = release },
+                new { id = Guid.NewGuid(), name = mode },
+            }.Concat(directories.Select(name => new { id = Guid.NewGuid(), name })));
+            NodeFileManifestDto file = new()
+            {
+                Id = Guid.NewGuid(), NodeId = _handler.WrapperId, Name = fileName, SizeBytes = bytes,
+                Metadata = new() { ["originalParentsV1"] = parents },
+            };
+            _handler.ExtraTrash.Add(file);
+            return file.Id;
         }
 
         [Test]
