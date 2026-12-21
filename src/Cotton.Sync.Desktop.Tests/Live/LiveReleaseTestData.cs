@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
-using System.Text;
 using System.Text.Json;
 using Cotton.Files;
 using Cotton.Nodes;
@@ -14,7 +13,7 @@ namespace Cotton.Sync.Desktop.Tests.Live
         private const string Prefix = "SyncReleaseAcceptance-";
         private const int MaxSeedCount = 100;
         private const int MaxMutationBytes = 1024;
-        private static readonly Dictionary<string, (int Linux, int Windows)> SeedSizes = BuildSeedSizes();
+        private static readonly HashSet<string> SeedPaths = BuildSeedPaths();
 
         public static bool IsNamespace(string name)
         {
@@ -33,7 +32,7 @@ namespace Cotton.Sync.Desktop.Tests.Live
         {
             string[] parts = path.Split('/', 2);
             return IsMode(parts[0]) && (parts.Length == 1
-                || SeedSizes.Keys.Any(key => key.StartsWith(parts[1] + "/", StringComparison.Ordinal)));
+                || SeedPaths.Any(key => key.StartsWith(parts[1] + "/", StringComparison.Ordinal)));
         }
 
         private static bool IsFile(string directory, NodeFileManifestDto file)
@@ -49,8 +48,14 @@ namespace Cotton.Sync.Desktop.Tests.Live
                     && file.Name is "local-upload.txt" or "local-renamed.txt" or "remote-origin.txt" or "remote-renamed.txt"
                         or "local-upload.txt.rename-stage" or "remote-origin.txt.rename-stage";
             }
-            return SeedSizes.TryGetValue(parts[1] + "/" + file.Name, out (int Linux, int Windows) sizes)
-                && (file.SizeBytes == sizes.Linux || file.SizeBytes == sizes.Windows);
+            string seedPath = parts[1] + "/" + file.Name;
+            if (!SeedPaths.Contains(seedPath))
+            {
+                return false;
+            }
+            return seedPath == "pre-existing/large/content.bin"
+                ? file.SizeBytes is >= 8 * 1024 * 1024 and <= 9 * 1024 * 1024
+                : file.SizeBytes is >= 0 and <= 1024;
         }
 
         public static bool IsTrashedFile(JsonElement parents, Guid rootId, NodeFileManifestDto file)
@@ -68,16 +73,14 @@ namespace Cotton.Sync.Desktop.Tests.Live
 
         private static bool IsMode(string name) => name is "full-mirror" or "windows-virtual-files";
 
-        private static Dictionary<string, (int Linux, int Windows)> BuildSeedSizes()
+        private static HashSet<string> BuildSeedPaths()
         {
-            Dictionary<string, (int, int)> sizes = new(StringComparer.Ordinal);
+            HashSet<string> paths = new(StringComparer.Ordinal);
             foreach (LiveSyncSmokeSeedFile file in LiveSyncSmokeSeedPlan.Build(MaxSeedCount, DateTime.UnixEpoch))
             {
-                int bytes = Encoding.UTF8.Preamble.Length + Encoding.UTF8.GetByteCount(file.Content);
-                int linuxBytes = bytes - file.Content.Count('\r');
-                sizes.Add(file.RelativePath, (linuxBytes, linuxBytes + file.Content.Count('\n')));
+                paths.Add(file.RelativePath);
             }
-            return sizes;
+            return paths;
         }
     }
 }
