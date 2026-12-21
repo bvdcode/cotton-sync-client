@@ -165,6 +165,30 @@ namespace Cotton.Sync.State
             }
         }
 
+        public async IAsyncEnumerable<(string RelativePath, SyncEntryKind Kind)> LoadDirectChildrenAsync(
+            string syncPairId,
+            string relativePath,
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(syncPairId);
+            // GLOB uses the binary path index. Normalized paths already exclude '*' and '?'.
+            string childPattern = SyncPath.ToKey(relativePath).Replace("[", "[[]", StringComparison.Ordinal) + "/*";
+            string descendantPattern = childPattern + "/*";
+            await initializer.EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
+            await using SyncStateDbContext context = contextFactory.Create();
+            IAsyncEnumerable<(string RelativePath, SyncEntryKind Kind)> children = context.SyncEntries.AsNoTracking()
+                .Where(entry => entry.SyncPairId == syncPairId
+                    && EF.Functions.Glob(entry.RelativePathKey, childPattern)
+                    && !EF.Functions.Glob(entry.RelativePathKey, descendantPattern))
+                .OrderBy(entry => entry.RelativePathKey)
+                .Select(entry => new ValueTuple<string, SyncEntryKind>(entry.RelativePath, entry.Kind))
+                .AsAsyncEnumerable();
+            await foreach ((string path, SyncEntryKind kind) in children.WithCancellation(cancellationToken).ConfigureAwait(false))
+            {
+                yield return (path, kind);
+            }
+        }
+
         public async Task<DateTime?> GetPairLastSyncedAtUtcAsync(
             string syncPairId,
             CancellationToken cancellationToken)

@@ -215,8 +215,15 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 
             public List<string> PendingPaths { get; } = [];
 
+            public Dictionary<string, WindowsCloudFilesPlaceholderState> PlaceholderStates { get; } =
+                new(StringComparer.OrdinalIgnoreCase);
+
             public WindowsCloudFilesPlaceholderState GetPlaceholderState(string filePath)
             {
+                if (PlaceholderStates.TryGetValue(filePath, out WindowsCloudFilesPlaceholderState specific))
+                {
+                    return specific;
+                }
                 return InSyncPaths.Contains(filePath, StringComparer.OrdinalIgnoreCase)
                     ? InSyncStateAfterSet
                     : InitialPlaceholderState;
