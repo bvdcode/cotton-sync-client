@@ -15,9 +15,7 @@ namespace Cotton.Sync.App.Runners
         private SyncRunRequest? _activeRequest;
         private SyncRunRequest? _failedRequest;
         private bool _isBlocked;
-        private bool _isSyncInProgress;
-        private SyncRunRequest? _pendingFullRequest;
-        private SyncRunRequest? _pendingScopedRequest;
+        private SyncRunRequest? _pendingRequest;
         private bool _queueWhileBlocked;
 
         public SyncPairRequestQueue(bool isBlocked)
@@ -50,19 +48,19 @@ namespace Cotton.Sync.App.Runners
                     return false;
                 }
 
-                if (_isSyncInProgress)
+                if (_activeRequest is not null)
                 {
                     QueuePending(request);
                     PreemptBackgroundFullSyncIfRequired();
                     return false;
                 }
 
-                _isSyncInProgress = true;
-                return ActivateRequest(request);
+                ActivateRequest(request);
+                return true;
             }
         }
 
-        private bool ActivateRequest(SyncRunRequest request)
+        private void ActivateRequest(SyncRunRequest request)
         {
             if (request.ApprovedRemoteDeletePlan is not null && _actionRequiredRequest is { MissingOnlineOnlyPaths.Count: 0 })
             {
@@ -70,20 +68,16 @@ namespace Cotton.Sync.App.Runners
                     request.ApprovedRemoteDeletePlan);
                 _actionRequiredRequest = null;
                 _failedRequest = null;
-                return true;
+                return;
             }
 
             if (_failedRequest is null)
             {
                 _activeRequest = ResolveRetry(request);
-                return true;
+                return;
             }
 
-            return ActivateFailedRequest(request, _failedRequest);
-        }
-
-        private bool ActivateFailedRequest(SyncRunRequest request, SyncRunRequest failedRequest)
-        {
+            SyncRunRequest failedRequest = _failedRequest;
             bool mergeRequest = failedRequest.IsFull && request.IsFull;
             _activeRequest = mergeRequest ? failedRequest.Merge(request) : failedRequest;
             _failedRequest = null;
@@ -91,8 +85,6 @@ namespace Cotton.Sync.App.Runners
             {
                 QueuePending(request);
             }
-
-            return true;
         }
 
         public SyncRunRequest GetActiveRequest()
@@ -141,19 +133,21 @@ namespace Cotton.Sync.App.Runners
         {
             lock (_gate)
             {
-                _actionRequiredRequest = exception switch
+                if (exception is MissingOnlineOnlyFilesException missing)
                 {
-                    MissingOnlineOnlyFilesException missing => SyncRunRequest.ForMissingOnlineOnlyFiles(missing.Paths),
-                    SyncActionRequiredException => _activeRequest,
-                    _ => null,
-                };
+                    TryRetainMissingPaths(missing);
+                }
+                else if (exception is SyncActionRequiredException)
+                {
+                    _actionRequiredRequest = _activeRequest;
+                }
                 _failedRequest = SyncFailureClassifier.IsTransientSyncFailure(exception)
                     ? _activeRequest
                     : null;
-                if (_failedRequest?.IsFull == true && _pendingFullRequest is not null)
+                if (_failedRequest?.IsFull == true && _pendingRequest?.IsFull == true)
                 {
-                    _failedRequest = MergePendingFullRequests(_failedRequest, _pendingFullRequest);
-                    _pendingFullRequest = null;
+                    _failedRequest = BoundPendingRequest(_failedRequest.Merge(_pendingRequest));
+                    _pendingRequest = null;
                 }
 
                 FinishLoop();
@@ -227,42 +221,14 @@ namespace Cotton.Sync.App.Runners
                     }
                     _actionRequiredRequest = null;
                     _failedRequest = null;
-                    _pendingFullRequest = null;
-                    _pendingScopedRequest = null;
+                    _pendingRequest = null;
                 }
             }
         }
 
         private void QueuePending(SyncRunRequest request)
         {
-            if (_pendingFullRequest is not null)
-            {
-                _pendingFullRequest = MergePendingFullRequests(_pendingFullRequest, request);
-                return;
-            }
-
-            if (request.IsFull)
-            {
-                _pendingFullRequest = _pendingScopedRequest is null
-                    ? ToPendingFullRequest(request)
-                    : MergePendingFullRequests(_pendingScopedRequest, request);
-                _pendingScopedRequest = null;
-                return;
-            }
-
-            SyncRunRequest scopedRequest = _pendingScopedRequest is null
-                ? request
-                : _pendingScopedRequest.Merge(request);
-            if (scopedRequest.LocalChangedPaths.Count > SyncRunRequest.MaximumQueuedScopedPaths)
-            {
-                _pendingFullRequest = SyncRunRequest.ForFull(
-                    scopedRequest.Causes | SyncRunCause.LocalChangeOverflow,
-                    localRenames: scopedRequest.LocalRenames);
-                _pendingScopedRequest = null;
-                return;
-            }
-
-            _pendingScopedRequest = scopedRequest;
+            _pendingRequest = BoundPendingRequest(_pendingRequest?.Merge(request) ?? request);
         }
 
         private void PreemptBackgroundFullSyncIfRequired()
@@ -270,8 +236,8 @@ namespace Cotton.Sync.App.Runners
             const SyncRunCause backgroundCauses = SyncRunCause.Periodic
                 | SyncRunCause.RealtimeRemoteChange
                 | SyncRunCause.Resume;
-            bool hasPendingLocalChanges = _pendingScopedRequest is not null
-                || _pendingFullRequest is { LocalChangedPaths.Count: > 0 } or { LocalRenames.Count: > 0 };
+            bool hasPendingLocalChanges = _pendingRequest is { IsFull: false }
+                or { LocalChangedPaths.Count: > 0 } or { LocalRenames.Count: > 0 };
             if (hasPendingLocalChanges
                 && _activeRequest is { IsFull: true } activeRequest
                 && (activeRequest.Causes & ~backgroundCauses) == SyncRunCause.None)
@@ -293,24 +259,13 @@ namespace Cotton.Sync.App.Runners
 
         private SyncRunRequest? TakeNextPending()
         {
-            if (_pendingFullRequest is not null)
-            {
-                SyncRunRequest request = _pendingScopedRequest is null
-                    ? _pendingFullRequest
-                    : _pendingFullRequest.Merge(_pendingScopedRequest);
-                _pendingFullRequest = null;
-                _pendingScopedRequest = null;
-                return request;
-            }
-
-            SyncRunRequest? scopedRequest = _pendingScopedRequest;
-            _pendingScopedRequest = null;
-            return scopedRequest;
+            SyncRunRequest? request = _pendingRequest;
+            _pendingRequest = null;
+            return request;
         }
 
         private void FinishLoop()
         {
-            _isSyncInProgress = false;
             _activeRequest = null;
             _verifyAfterChanges = false;
         }
@@ -323,20 +278,13 @@ namespace Cotton.Sync.App.Runners
                     || (request.IsFull && (request.Causes & SyncRunCause.Manual) != SyncRunCause.None));
         }
 
-        private static SyncRunRequest MergePendingFullRequests(
-            SyncRunRequest fullRequest,
-            SyncRunRequest other)
-        {
-            return ToPendingFullRequest(fullRequest.Merge(other));
-        }
-
-        private static SyncRunRequest ToPendingFullRequest(SyncRunRequest request)
+        private static SyncRunRequest BoundPendingRequest(SyncRunRequest request)
         {
             bool scopeOverflowed = request.LocalChangedPaths.Count > SyncRunRequest.MaximumQueuedScopedPaths
-                || (request.Causes & SyncRunCause.LocalChangeOverflow) != SyncRunCause.None;
+                || (request.IsFull && (request.Causes & SyncRunCause.LocalChangeOverflow) != SyncRunCause.None);
             return scopeOverflowed
                 ? SyncRunRequest.ForFull(request.Causes | SyncRunCause.LocalChangeOverflow,
-                    request.ApprovedRemoteDeletePlan, request.LocalRenames)
+                    request.IsFull ? request.ApprovedRemoteDeletePlan : null, request.LocalRenames)
                 : request;
         }
     }

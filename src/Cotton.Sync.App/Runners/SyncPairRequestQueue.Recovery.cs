@@ -11,18 +11,47 @@ namespace Cotton.Sync.App.Runners
         {
             lock (_gate)
             {
-                SyncRunRequest? pending = _pendingFullRequest ?? _pendingScopedRequest;
+                SyncRunRequest? pending = _pendingRequest;
                 if (_isBlocked || pending is null || pending.ApprovedRemoteDeletePlan is not null
                     || !HasLocalEvidence(pending))
                 {
                     return false;
                 }
 
-                _actionRequiredRequest = SyncRunRequest.ForMissingOnlineOnlyFiles(exception.Paths);
+                if (!TryRetainMissingPaths(exception))
+                {
+                    return false;
+                }
+
                 _activeRequest = TakeNextPending();
                 _verifyAfterChanges = true;
                 return true;
             }
+        }
+
+        private bool TryRetainMissingPaths(MissingOnlineOnlyFilesException exception)
+        {
+            if (_actionRequiredRequest is { MissingOnlineOnlyPaths.Count: 0 })
+            {
+                return false;
+            }
+
+            IReadOnlyList<string> paths = exception.Paths;
+            if (_activeRequest is { MissingOnlineOnlyPaths.Count: 0 }
+                && _actionRequiredRequest is { } previouslyMissing)
+            {
+                paths = previouslyMissing.MissingOnlineOnlyPaths.Union(paths, StringComparer.OrdinalIgnoreCase)
+                    .Take(SyncRunScope.MaximumMissingOnlineOnlyPaths + 1).ToArray();
+            }
+
+            if (paths.Count > SyncRunScope.MaximumMissingOnlineOnlyPaths)
+            {
+                _actionRequiredRequest = SyncRunRequest.Full;
+                return false;
+            }
+
+            _actionRequiredRequest = SyncRunRequest.ForMissingOnlineOnlyFiles(paths);
+            return true;
         }
 
         private SyncRunRequest ResolveRetry(SyncRunRequest request)

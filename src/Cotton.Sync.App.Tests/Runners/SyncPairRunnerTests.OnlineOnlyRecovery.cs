@@ -47,6 +47,49 @@ namespace Cotton.Sync.App.Tests.Runners
         }
 
         [Test]
+        public void QueuedChangesRetainMissingPathsFromBothPasses()
+        {
+            const string first = "Alpha/first.txt";
+            const string second = "Beta/second.txt";
+            SyncPairRequestQueue queue = new(false);
+            Assert.That(queue.TryStart(SyncRunRequest.Full), Is.True);
+            queue.FinishAfterFailure(new MissingOnlineOnlyFilesException([first]));
+
+            Assert.That(queue.TryStart(SyncRunRequest.ForLocalChangedPaths(["Beta"])), Is.True);
+            Assert.That(queue.TryStart(SyncRunRequest.ForLocalChangedPaths([second])), Is.False);
+            Assert.That(queue.TryProcessQueuedChanges(new MissingOnlineOnlyFilesException([second])), Is.True);
+            Assert.That(queue.CompletePassOrTakeQueued(), Is.True);
+            AssertVerification(queue.GetActiveRequest(), [first, second]);
+
+            queue.FinishAfterFailure(new MissingOnlineOnlyFilesException([first]));
+            Assert.That(queue.TryStart(SyncRunRequest.ForFull(SyncRunCause.CheckNow)), Is.True);
+            Assert.That(queue.CompletePassOrTakeQueued(), Is.True);
+            AssertVerification(queue.GetActiveRequest(), [first]);
+        }
+
+        [Test]
+        public void MissingPathsBeyondTheLimitRequireAFullCheck()
+        {
+            string[] paths = Enumerable.Range(0, SyncRunScope.MaximumMissingOnlineOnlyPaths)
+                .Select(index => $"Alpha/{index}.txt").ToArray();
+            SyncPairRequestQueue queue = new(false);
+            Assert.That(queue.TryStart(SyncRunRequest.Full), Is.True);
+            queue.FinishAfterFailure(new MissingOnlineOnlyFilesException(paths));
+
+            Assert.That(queue.TryStart(SyncRunRequest.ForLocalChangedPaths(["Beta"])), Is.True);
+            Assert.That(queue.TryStart(SyncRunRequest.ForLocalChangedPaths(["Beta/second.txt"])), Is.False);
+            MissingOnlineOnlyFilesException missing = new(["Beta/second.txt"]);
+            Assert.That(queue.TryProcessQueuedChanges(missing), Is.False);
+            queue.FinishAfterFailure(missing);
+
+            Assert.That(queue.TryStart(SyncRunRequest.ForFull(SyncRunCause.CheckNow)), Is.True);
+            SyncRunRequest request = queue.GetActiveRequest();
+            Assert.That(request.IsFull, Is.True);
+            Assert.That(request.Causes.HasFlag(SyncRunCause.Manual), Is.True);
+            Assert.That(request.MissingOnlineOnlyPaths, Is.Empty);
+        }
+
+        [Test]
         public void MissingOnlineOnlyFiles_StillMissingAfterParentChangeRemainScheduledForVerification()
         {
             string[] paths = ["Courses/a.mp4"];
