@@ -86,9 +86,8 @@ namespace Cotton.Sync.Desktop.ViewModels
         {
             _pendingSyncEvents.Clear();
             _pendingStatusEvent = null;
-            _pendingTransferEvent = null;
+            _pendingTransfers.Clear();
             _pendingRunEvent = null;
-            _pendingCoalescedTransferProgress = null;
             _pendingCoalescedRunProgress = null;
         }
 

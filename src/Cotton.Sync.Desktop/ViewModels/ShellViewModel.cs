@@ -60,6 +60,8 @@ namespace Cotton.Sync.Desktop.ViewModels
         private readonly object _activityDispatchGate = new();
         private readonly object _progressDispatchGate = new();
         private readonly LinkedList<Action> _pendingSyncEvents = new();
+        private readonly Dictionary<RunTransferProgressKey, (DesktopTransferProgressSnapshot Progress, LinkedListNode<Action> Node)> _pendingTransfers = [];
+        private readonly Dictionary<RunTransferProgressKey, DateTime> _visibleTransferTimes = [];
         private readonly DesktopNotificationTracker _notificationTracker = new();
         private readonly Dictionary<Guid, DesktopRunProgressSnapshot> _runProgressByPair = [];
         private readonly Dictionary<Guid, DesktopRunProgressSnapshot> _latestRunProgressByPair = [];
@@ -177,18 +179,12 @@ namespace Cotton.Sync.Desktop.ViewModels
         private string _transferRelativePath = string.Empty;
         private string _username = string.Empty;
         private LinkedListNode<Action>? _pendingStatusEvent;
-        private LinkedListNode<Action>? _pendingTransferEvent;
         private LinkedListNode<Action>? _pendingRunEvent;
         private DateTimeOffset? _lastCoalescedActivityAt;
         private Guid? _lastCoalescedActivitySyncPairId;
         private DesktopActivitySnapshot? _pendingCoalescedActivity;
         private bool _isCoalescedActivityDispatchScheduled;
-        private DesktopTransferProgressSnapshot? _pendingCoalescedTransferProgress;
         private DesktopRunProgressSnapshot? _pendingCoalescedRunProgress;
-        private DateTime? _lastVisibleTransferProgressAtUtc;
-        private Guid? _visibleTransferSyncPairId;
-        private SyncTransferDirection _visibleTransferDirection = SyncTransferDirection.Unknown;
-        private string _visibleTransferRelativePath = string.Empty;
         private DateTime? _lastVisibleRunProgressAtUtc;
         private Guid? _visibleRunProgressSyncPairId;
         private SyncRunProgressStage _visibleRunProgressStage = SyncRunProgressStage.Unknown;

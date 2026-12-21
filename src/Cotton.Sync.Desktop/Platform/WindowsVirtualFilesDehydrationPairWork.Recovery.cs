@@ -226,8 +226,7 @@ namespace Cotton.Sync.Desktop.Platform
                         continue;
                     }
                 }
-                catch (Exception exception) when (exception is WindowsCloudFilesNativeException { IsMissingPath: true }
-                    or FileNotFoundException or DirectoryNotFoundException)
+                catch (Exception exception) when (WindowsCloudFilesNativeException.IndicatesMissingPath(exception))
                 {
                     RecordAvailabilityRecoverySkipped(syncPair, entry.RelativePath, exception);
                 }

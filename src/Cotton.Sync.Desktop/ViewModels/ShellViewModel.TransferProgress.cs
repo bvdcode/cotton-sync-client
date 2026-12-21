@@ -266,9 +266,13 @@ namespace Cotton.Sync.Desktop.ViewModels
             RunTransferProgressKey[] keys = _transferProgressByKey.Keys
                 .Where(key => key.SyncPairId == syncPairId)
                 .ToArray();
-            foreach (RunTransferProgressKey key in keys)
+            lock (_progressDispatchGate)
             {
-                _transferProgressByKey.Remove(key);
+                foreach (RunTransferProgressKey key in keys)
+                {
+                    _transferProgressByKey.Remove(key);
+                    _visibleTransferTimes.Remove(key);
+                }
             }
 
             return keys.Length > 0;

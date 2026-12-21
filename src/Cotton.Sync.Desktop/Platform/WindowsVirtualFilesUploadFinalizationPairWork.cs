@@ -271,7 +271,7 @@ namespace Cotton.Sync.Desktop.Platform
                 placeholder = await _cloudFiles.FinalizeUploadedFilePlaceholderAsync(syncPair, state, cancellationToken)
                     .ConfigureAwait(false);
             }
-            catch (Exception exception) when (IsMissingPath(exception))
+            catch (Exception exception) when (WindowsCloudFilesNativeException.IndicatesMissingPath(exception))
             {
                 RecordMissingPath(missingPaths, relativePath, exception);
                 return;
@@ -318,10 +318,6 @@ namespace Cotton.Sync.Desktop.Platform
             }
         }
 
-        private static bool IsMissingPath(Exception exception) =>
-            exception is WindowsCloudFilesNativeException { IsMissingPath: true }
-                or FileNotFoundException or DirectoryNotFoundException;
-
         private static void RecordMissingPath(HashSet<string> missingPaths, string path, Exception exception)
         {
             missingPaths.Add(path);
@@ -366,7 +362,7 @@ namespace Cotton.Sync.Desktop.Platform
                     WindowsCloudFilesDirectoryRequestFactory.Create(syncPair, directoryState, relativePath),
                     _stateStore, cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception exception) when (IsMissingPath(exception))
+            catch (Exception exception) when (WindowsCloudFilesNativeException.IndicatesMissingPath(exception))
             {
                 RecordMissingPath(missingPaths, relativePath, exception);
             }

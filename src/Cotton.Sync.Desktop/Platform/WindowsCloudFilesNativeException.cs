@@ -21,6 +21,10 @@ namespace Cotton.Sync.Desktop.Platform
 
         public bool IsMissingPath => HResult is HResultFileNotFound or HResultPathNotFound;
 
+        public static bool IndicatesMissingPath(Exception exception) =>
+            exception is WindowsCloudFilesNativeException { IsMissingPath: true }
+                or FileNotFoundException or DirectoryNotFoundException;
+
         private static string CreateMessage(string operation, int hresult)
         {
             return operation + " failed with HRESULT 0x" + hresult.ToString("X8", CultureInfo.InvariantCulture) + ".";

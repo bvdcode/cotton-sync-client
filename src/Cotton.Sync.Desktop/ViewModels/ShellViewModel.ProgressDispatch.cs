@@ -59,21 +59,23 @@ namespace Cotton.Sync.Desktop.ViewModels
             bool schedule;
             lock (_progressDispatchGate)
             {
-                bool replace = _pendingCoalescedTransferProgress is not null
-                    && CanReplacePendingTransferProgress(_pendingCoalescedTransferProgress, progress);
-                if (replace)
-                {
-                    TrackVisibleTransferProgressUnsafe(progress);
-                }
-                else if (!ShouldQueueVisibleTransferProgressUnsafe(progress))
+                RunTransferProgressKey key = CreateTransferProgressKey(progress);
+                bool queued = _pendingTransfers.TryGetValue(key,
+                    out (DesktopTransferProgressSnapshot Progress, LinkedListNode<Action> Node) pending);
+                if (queued && progress.OccurredAtUtc < pending.Progress.OccurredAtUtc)
                 {
                     return;
                 }
 
-                _pendingCoalescedTransferProgress = progress;
-                _pendingTransferEvent = QueueSyncEventUnsafe(
-                    () => ApplyTransferProgress(progress),
-                    replace ? _pendingTransferEvent : null);
+                bool replace = queued && CanReplacePendingTransferProgress(pending.Progress, progress);
+                if (!ShouldQueueVisibleTransferProgressUnsafe(key, progress, replace))
+                {
+                    return;
+                }
+
+                LinkedListNode<Action> node = QueueSyncEventUnsafe(
+                    () => ApplyTransferProgress(progress), replace ? pending.Node : null);
+                _pendingTransfers[key] = (progress, node);
                 schedule = ScheduleSyncEventDispatchUnsafe();
             }
 
@@ -127,36 +129,28 @@ namespace Cotton.Sync.Desktop.ViewModels
         {
             lock (_progressDispatchGate)
             {
-                return ShouldQueueVisibleTransferProgressUnsafe(progress);
+                return ShouldQueueVisibleTransferProgressUnsafe(CreateTransferProgressKey(progress), progress, replace: false);
             }
         }
 
-        private bool ShouldQueueVisibleTransferProgressUnsafe(DesktopTransferProgressSnapshot progress)
+        private bool ShouldQueueVisibleTransferProgressUnsafe(
+            RunTransferProgressKey key, DesktopTransferProgressSnapshot progress, bool replace)
         {
-            DateTime occurredAtUtc = progress.OccurredAtUtc.ToUniversalTime();
-            bool isNewVisibleTransfer = !_visibleTransferSyncPairId.HasValue
-                || _visibleTransferSyncPairId.Value != progress.SyncPairId
-                || _visibleTransferDirection != progress.Direction
-                || !string.Equals(_visibleTransferRelativePath, progress.RelativePath, StringComparison.Ordinal);
-            if (isNewVisibleTransfer
-                || progress.IsCompleted
-                || !_lastVisibleTransferProgressAtUtc.HasValue
-                || occurredAtUtc < _lastVisibleTransferProgressAtUtc.Value
-                || occurredAtUtc - _lastVisibleTransferProgressAtUtc.Value >= VisibleTransferProgressUpdateInterval)
+            if (progress.IsCompleted)
             {
-                TrackVisibleTransferProgressUnsafe(progress);
+                _visibleTransferTimes.Remove(key);
                 return true;
             }
 
-            return false;
-        }
+            DateTime occurredAtUtc = progress.OccurredAtUtc.ToUniversalTime();
+            if (!replace && _visibleTransferTimes.TryGetValue(key, out DateTime previous)
+                && occurredAtUtc >= previous && occurredAtUtc - previous < VisibleTransferProgressUpdateInterval)
+            {
+                return false;
+            }
 
-        private void TrackVisibleTransferProgressUnsafe(DesktopTransferProgressSnapshot progress)
-        {
-            _lastVisibleTransferProgressAtUtc = progress.OccurredAtUtc.ToUniversalTime();
-            _visibleTransferSyncPairId = progress.SyncPairId;
-            _visibleTransferDirection = progress.Direction;
-            _visibleTransferRelativePath = progress.RelativePath;
+            _visibleTransferTimes[key] = occurredAtUtc;
+            return true;
         }
 
         private static bool CanReplacePendingRunProgress(

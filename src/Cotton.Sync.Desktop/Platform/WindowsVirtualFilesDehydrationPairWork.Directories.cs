@@ -16,8 +16,7 @@ namespace Cotton.Sync.Desktop.Platform
     {
         private async Task<bool> TryHandleManualRootHydrationAsync(
             SyncPairSettings syncPair,
-            SyncRunRequest request,
-            HashSet<string> handledAvailabilityPathKeys,
+            WindowsVirtualFilesAvailabilityRun availability,
             CancellationToken cancellationToken)
         {
             string fullPath = Path.GetFullPath(syncPair.LocalRootPath)
@@ -45,11 +44,10 @@ namespace Cotton.Sync.Desktop.Platform
             List<SyncStateEntry> hydratedEntries = new();
             (int hydratedFiles, int alreadyHydratedFiles, bool pinRemoved) = await HydrateTrackedAvailabilityFilesAsync(
                     syncPair,
-                    request,
+                    availability,
                     fullPath,
                     subtreeEntries,
                     hydratedEntries,
-                    handledAvailabilityPathKeys,
                     cancellationToken)
                 .ConfigureAwait(false);
 
@@ -66,38 +64,16 @@ namespace Cotton.Sync.Desktop.Platform
                 return true;
             }
 
-            SyncStateEntry[] directoryEntries = subtreeEntries
-                .Where(static entry => entry.Kind == SyncEntryKind.Directory)
-                .OrderByDescending(static entry => GetPathDepth(entry.RelativePath))
-                .ToArray();
-            foreach (SyncStateEntry entry in directoryEntries)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                PinDirectoryIfNeeded(syncPair, entry.RelativePath);
-                _cloudFiles.SetInSyncState(syncPair, entry.RelativePath);
-            }
-
-            _diagnostics.Record(
-                "manual-always-keep-root",
-                "completed",
-                syncPair.Id.ToString("D"),
-                syncPair.LocalRootPath,
-                ".",
-                "Hydrated "
-                + hydratedFiles
-                + " tracked files; "
-                + alreadyHydratedFiles
-                + " were already available; completed "
-                + directoryEntries.Length
-                + " tracked directories.");
+            int completedDirectories = CompleteHydratedDirectories(syncPair, availability, subtreeEntries, cancellationToken);
+            RecordDirectoryHydrationCompleted(
+                syncPair, availability, ".", hydratedFiles, alreadyHydratedFiles, completedDirectories);
             return true;
         }
 
         private async Task<bool> TryHandleManualDirectoryHydrationAsync(
             SyncPairSettings syncPair,
-            SyncRunRequest request,
+            WindowsVirtualFilesAvailabilityRun availability,
             string relativePath,
-            HashSet<string> handledAvailabilityPathKeys,
             CancellationToken cancellationToken)
         {
             (string NormalizedPath, WindowsVirtualFileDiskState DiskState)? context =
@@ -120,11 +96,10 @@ namespace Cotton.Sync.Desktop.Platform
             List<SyncStateEntry> hydratedEntries = new();
             (int hydratedFiles, int alreadyHydratedFiles, bool pinRemoved) = await HydrateTrackedAvailabilityFilesAsync(
                     syncPair,
-                    request,
+                    availability,
                     ResolveFullPath(syncPair.LocalRootPath, normalizedPath),
                     subtreeEntries,
                     hydratedEntries,
-                    handledAvailabilityPathKeys,
                     cancellationToken)
                 .ConfigureAwait(false);
 
@@ -136,7 +111,7 @@ namespace Cotton.Sync.Desktop.Platform
                     CompleteUnpinnedDirectories(syncPair, subtreeEntries, cancellationToken);
                 }
 
-                handledAvailabilityPathKeys.Add(SyncPath.ToKey(normalizedPath));
+                availability.HandledAvailabilityPathKeys.Add(SyncPath.ToKey(normalizedPath));
                 _diagnostics.Record(
                     "manual-always-keep-directory",
                     "canceled",
@@ -147,10 +122,11 @@ namespace Cotton.Sync.Desktop.Platform
                 return true;
             }
 
-            int completedDirectories = CompleteHydratedDirectories(syncPair, subtreeEntries, cancellationToken);
-            handledAvailabilityPathKeys.Add(SyncPath.ToKey(normalizedPath));
+            int completedDirectories = CompleteHydratedDirectories(syncPair, availability, subtreeEntries, cancellationToken);
+            availability.HandledAvailabilityPathKeys.Add(SyncPath.ToKey(normalizedPath));
             RecordDirectoryHydrationCompleted(
                 syncPair,
+                availability,
                 normalizedPath,
                 hydratedFiles,
                 alreadyHydratedFiles,
@@ -204,6 +180,7 @@ namespace Cotton.Sync.Desktop.Platform
 
         private int CompleteHydratedDirectories(
             SyncPairSettings syncPair,
+            WindowsVirtualFilesAvailabilityRun availability,
             IEnumerable<SyncStateEntry> subtreeEntries,
             CancellationToken cancellationToken)
         {
@@ -211,26 +188,45 @@ namespace Cotton.Sync.Desktop.Platform
                 .Where(static entry => entry.Kind == SyncEntryKind.Directory)
                 .OrderByDescending(static entry => GetPathDepth(entry.RelativePath))
                 .ToArray();
+            int completed = 0;
             foreach (SyncStateEntry entry in directoryEntries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                PinDirectoryIfNeeded(syncPair, entry.RelativePath);
-                _cloudFiles.SetInSyncState(syncPair, entry.RelativePath);
+                if (availability.IncompleteDirectoryKeys.Contains(SyncPath.ToKey(entry.RelativePath)))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    PinDirectoryIfNeeded(syncPair, entry.RelativePath);
+                    _cloudFiles.SetInSyncState(syncPair, entry.RelativePath);
+                    completed++;
+                }
+                catch (Exception exception) when (WindowsCloudFilesNativeException.IndicatesMissingPath(exception))
+                {
+                    ReconcileMissingPath(syncPair, availability, entry.RelativePath, exception);
+                }
             }
 
-            return directoryEntries.Length;
+            return completed;
         }
 
         private void RecordDirectoryHydrationCompleted(
             SyncPairSettings syncPair,
+            WindowsVirtualFilesAvailabilityRun availability,
             string normalizedPath,
             int hydratedFiles,
             int alreadyHydratedFiles,
             int completedDirectories)
         {
+            bool root = IsRootRelativePath(normalizedPath);
+            bool incomplete = root
+                ? availability.IncompleteDirectoryKeys.Count > 0
+                : availability.IncompleteDirectoryKeys.Contains(SyncPath.ToKey(normalizedPath));
             _diagnostics.Record(
-                "manual-always-keep-directory",
-                "completed",
+                root ? "manual-always-keep-root" : "manual-always-keep-directory",
+                incomplete ? "pending" : "completed",
                 syncPair.Id.ToString("D"),
                 syncPair.LocalRootPath,
                 normalizedPath,

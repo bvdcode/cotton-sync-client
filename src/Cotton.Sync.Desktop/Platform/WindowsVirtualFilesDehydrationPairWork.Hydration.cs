@@ -96,25 +96,24 @@ namespace Cotton.Sync.Desktop.Platform
 
         private async Task<(int HydratedFiles, int AlreadyHydratedFiles, bool PinRemoved)> HydrateTrackedAvailabilityFilesAsync(
             SyncPairSettings syncPair,
-            SyncRunRequest request,
+            WindowsVirtualFilesAvailabilityRun availability,
             string selectedDirectoryPath,
             IReadOnlyList<SyncStateEntry> subtreeEntries,
             List<SyncStateEntry> hydratedEntries,
-            HashSet<string>? handledAvailabilityPathKeys,
             CancellationToken cancellationToken)
         {
             SyncStateEntry[] trackedEntries = subtreeEntries
                 .Where(static entry => IsTrackedVirtualFile(entry))
                 .ToArray();
             IReadOnlyDictionary<string, WindowsVirtualFileDiskState?> initialDiskStates =
-                CaptureInitialHydrationStates(syncPair, trackedEntries);
-            MarkHydratingDirectoriesPending(syncPair, subtreeEntries, initialDiskStates);
-            WindowsVirtualFilesHydrationRun run = new(request, initialDiskStates);
+                CaptureInitialHydrationStates(syncPair, trackedEntries, availability);
+            MarkHydratingDirectoriesPending(syncPair, subtreeEntries, initialDiskStates, availability);
+            WindowsVirtualFilesHydrationRun run = new(availability.Request, initialDiskStates);
             bool pinRemoved = false;
             PublishHydrationRunProgress(syncPair, run, string.Empty, isCompleted: false);
             try
             {
-                foreach (SyncStateEntry entry in subtreeEntries)
+                foreach (SyncStateEntry entry in trackedEntries)
                 {
                     if (!IsSelectedDirectoryPinned(selectedDirectoryPath))
                     {
@@ -130,7 +129,7 @@ namespace Cotton.Sync.Desktop.Platform
                                 selectedDirectoryPath,
                                 run,
                                 hydratedEntries,
-                                handledAvailabilityPathKeys,
+                                availability.HandledAvailabilityPathKeys,
                                 cancellationToken)
                             .ConfigureAwait(false);
                     }
@@ -147,6 +146,10 @@ namespace Cotton.Sync.Desktop.Platform
                             exception.HResult);
                         pinRemoved = true;
                         break;
+                    }
+                    catch (Exception exception) when (WindowsCloudFilesNativeException.IndicatesMissingPath(exception))
+                    {
+                        ReconcileMissingPath(syncPair, availability, entry.RelativePath, exception);
                     }
                 }
 
@@ -168,13 +171,20 @@ namespace Cotton.Sync.Desktop.Platform
 
         private IReadOnlyDictionary<string, WindowsVirtualFileDiskState?> CaptureInitialHydrationStates(
             SyncPairSettings syncPair,
-            IEnumerable<SyncStateEntry> trackedEntries)
+            IEnumerable<SyncStateEntry> trackedEntries,
+            WindowsVirtualFilesAvailabilityRun availability)
         {
             Dictionary<string, WindowsVirtualFileDiskState?> initialDiskStates = new(StringComparer.OrdinalIgnoreCase);
             foreach (SyncStateEntry entry in trackedEntries)
             {
                 string filePath = ResolveFullPath(syncPair.LocalRootPath, entry.RelativePath);
                 WindowsVirtualFileDiskState? fileState = TryReadDiskState(filePath);
+                if (fileState is null && MustReconcileMissingFile(entry, availability.Request))
+                {
+                    ReconcileMissingPath(syncPair, availability, entry.RelativePath);
+                    continue;
+                }
+
                 initialDiskStates[SyncPath.ToKey(entry.RelativePath)] = fileState;
                 if (fileState is null || !IsHydrationComplete(fileState.Attributes, entry.PlaceholderHydrationState))
                 {
@@ -194,22 +204,21 @@ namespace Cotton.Sync.Desktop.Platform
             string selectedDirectoryPath,
             WindowsVirtualFilesHydrationRun run,
             ICollection<SyncStateEntry> hydratedEntries,
-            ISet<string>? handledAvailabilityPathKeys,
+            ISet<string> handledAvailabilityPathKeys,
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!IsTrackedVirtualFile(entry))
+            if (!run.InitialDiskStates.TryGetValue(SyncPath.ToKey(entry.RelativePath), out WindowsVirtualFileDiskState? fileState))
             {
                 return;
             }
 
             string filePath = ResolveFullPath(syncPair.LocalRootPath, entry.RelativePath);
-            WindowsVirtualFileDiskState? fileState = run.InitialDiskStates[SyncPath.ToKey(entry.RelativePath)];
             if (fileState is not null && IsHydrationComplete(fileState.Attributes, entry.PlaceholderHydrationState))
             {
                 if (IsUnchangedPinnedPlaceholder(syncPair, entry, fileState))
                 {
-                    handledAvailabilityPathKeys?.Add(SyncPath.ToKey(entry.RelativePath));
+                    handledAvailabilityPathKeys.Add(SyncPath.ToKey(entry.RelativePath));
                 }
 
                 run.AlreadyHydratedFiles++;
@@ -234,7 +243,7 @@ namespace Cotton.Sync.Desktop.Platform
                     cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
             hydratedEntries.Add(entry);
-            handledAvailabilityPathKeys?.Add(SyncPath.ToKey(entry.RelativePath));
+            handledAvailabilityPathKeys.Add(SyncPath.ToKey(entry.RelativePath));
             run.HydratedFiles++;
             CompleteHydrationEntry(syncPair, run, entry.RelativePath);
         }
@@ -262,32 +271,6 @@ namespace Cotton.Sync.Desktop.Platform
                 run.TotalFiles,
                 currentPath,
                 isCompleted);
-        }
-
-        private void RestoreMissingTrackedPlaceholder(
-            SyncPairSettings syncPair,
-            SyncStateEntry state)
-        {
-            try
-            {
-                RemoteFilePlaceholderResult restored =
-                    _cloudFiles.RestoreMissingFilePlaceholder(syncPair, state);
-                state.PlaceholderIdentity = restored.PlaceholderIdentity;
-                _diagnostics.Record(
-                    "manual-always-keep-placeholder-repair",
-                    "completed",
-                    syncPair.Id.ToString("D"),
-                    syncPair.LocalRootPath,
-                    state.RelativePath,
-                    "Restored a tracked placeholder that was missing when Explorer requested offline availability.");
-            }
-            catch (Exception exception)
-            {
-                string details = "Missing placeholder recovery failed during Explorer Always keep on this device: "
-                    + exception.Message;
-                RecordFailed(syncPair, state.RelativePath, details);
-                throw;
-            }
         }
 
         private void PublishAvailabilityProgress(
@@ -367,7 +350,7 @@ namespace Cotton.Sync.Desktop.Platform
             {
                 throw;
             }
-            catch (Exception exception)
+            catch (Exception exception) when (!WindowsCloudFilesNativeException.IndicatesMissingPath(exception))
             {
                 RecordFailed(syncPair, normalizedPath, "Explorer Always keep on this device hydration failed: " + exception.Message);
                 throw;
@@ -377,8 +360,7 @@ namespace Cotton.Sync.Desktop.Platform
             if (hydratedState is null)
             {
                 const string details = "Hydrated placeholder is missing after Explorer Always keep on this device.";
-                RecordFailed(syncPair, normalizedPath, details);
-                throw new InvalidOperationException(details);
+                throw new FileNotFoundException(details, fullPath);
             }
 
             if (!SizeMatchesBaseline(state, hydratedState.Length))
