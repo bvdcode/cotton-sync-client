@@ -69,8 +69,16 @@ namespace Cotton.Sync.Desktop.Platform
                         continue;
                     }
 
-                    await ProcessAvailabilityPathAsync(syncPair, run, relativePath, cancellationToken)
-                        .ConfigureAwait(false);
+                    try
+                    {
+                        await ProcessAvailabilityPathAsync(syncPair, run, relativePath, cancellationToken)
+                            .ConfigureAwait(false);
+                    }
+                    catch (Exception exception) when (!IsRootRelativePath(relativePath)
+                        && WindowsCloudFilesNativeException.IndicatesMissingPath(exception))
+                    {
+                        ReconcileMissingPath(syncPair, run, relativePath, exception);
+                    }
                 }
             }
             finally
@@ -125,8 +133,7 @@ namespace Cotton.Sync.Desktop.Platform
             {
                 bool handledRootHydration = await TryHandleManualRootHydrationAsync(
                         syncPair,
-                        run.Request,
-                        run.HandledAvailabilityPathKeys,
+                        run,
                         cancellationToken)
                     .ConfigureAwait(false);
                 if (!handledRootHydration)
@@ -157,9 +164,8 @@ namespace Cotton.Sync.Desktop.Platform
         {
             if (await TryHandleManualDirectoryHydrationAsync(
                     syncPair,
-                    run.Request,
+                    run,
                     relativePath,
-                    run.HandledAvailabilityPathKeys,
                     cancellationToken).ConfigureAwait(false))
             {
                 return true;

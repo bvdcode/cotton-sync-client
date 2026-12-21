@@ -27,6 +27,8 @@ namespace Cotton.Sync.Desktop.Platform
 
         public HashSet<string> HandledAvailabilityPathKeys { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+        public HashSet<string> IncompleteDirectoryKeys { get; } = new(StringComparer.OrdinalIgnoreCase);
+
         public bool HandledRootAvailability { get; set; }
 
         public bool RequiresFullPass { get; set; }
