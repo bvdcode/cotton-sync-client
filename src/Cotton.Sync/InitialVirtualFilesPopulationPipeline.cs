@@ -20,60 +20,49 @@ namespace Cotton.Sync
     {
         private static readonly StringComparer PathComparer = StringComparer.OrdinalIgnoreCase;
 
-        public static async Task RunAsync(
-            Task producer,
-            Task consumer,
-            Task heartbeat,
+        public async Task RunAsync(
+            InitialVirtualFilesPopulationContext context,
             ChannelWriter<InitialVirtualFilesPopulationItem> writer,
-            CancellationTokenSource streamingCancellation,
-            CancellationTokenSource heartbeatCancellation)
+            IProgress<RemoteTreeScanProgress> progress,
+            CancellationTokenSource streamingCancellation)
         {
-            try
+            Task producer = ProduceAsync(context, writer, progress);
+            Task consumer = ConsumeAsync(context);
+            Task firstCompleted = await Task.WhenAny(producer, consumer).ConfigureAwait(false);
+            if (!firstCompleted.IsCompletedSuccessfully)
             {
-                Task firstCompleted = await Task.WhenAny(producer, consumer).ConfigureAwait(false);
-                if (firstCompleted.IsFaulted || firstCompleted.IsCanceled)
-                {
-                    await streamingCancellation.CancelAsync().ConfigureAwait(false);
-                    writer.TryComplete(firstCompleted.Exception);
-                }
+                await streamingCancellation.CancelAsync().ConfigureAwait(false);
+                writer.TryComplete(firstCompleted.Exception);
+            }
 
-                await Task.WhenAll(producer, consumer).ConfigureAwait(false);
-            }
-            finally
-            {
-                await heartbeatCancellation.CancelAsync().ConfigureAwait(false);
-                await InitialVirtualFilesHeartbeatLogger.IgnoreExpectedCancellationAsync(heartbeat, heartbeatCancellation.Token).ConfigureAwait(false);
-            }
+            await Task.WhenAll(producer, consumer).ConfigureAwait(false);
         }
 
-        public async Task ProduceAsync(
-            SyncPair syncPair,
-            SyncRunOptions options,
-            DateTime startedAtUtc,
-            Channel<InitialVirtualFilesPopulationItem> channel,
-            IRemoteTreeStreamSink sink,
-            IProgress<RemoteTreeScanProgress> progress,
-            CancellationToken cancellationToken)
+        private async Task ProduceAsync(
+            InitialVirtualFilesPopulationContext context,
+            ChannelWriter<InitialVirtualFilesPopulationItem> writer,
+            IProgress<RemoteTreeScanProgress> progress)
         {
+            InitialVirtualFilesPopulationSink sink = new(writer, context.Metrics);
             try
             {
                 await remoteStreamingCrawler!
                     .CrawlStreamingAsync(
-                        syncPair.RemoteRootNodeId,
+                        context.SyncPair.RemoteRootNodeId,
                         sink,
                         progress,
-                        cancellationToken)
+                        context.CancellationToken)
                     .ConfigureAwait(false);
-                channel.Writer.TryComplete();
+                writer.TryComplete();
             }
             catch (Exception exception)
             {
-                channel.Writer.TryComplete(exception);
+                writer.TryComplete(exception);
                 throw;
             }
         }
 
-        public async Task ConsumeAsync(
+        private async Task ConsumeAsync(
             InitialVirtualFilesPopulationContext context)
         {
             int placeholderBatchSize = fileBatchProcessor.SupportsBatchWriting
@@ -126,17 +115,8 @@ namespace Cotton.Sync
             RemoteDirectorySnapshot directory)
         {
             RecordInitialVirtualFilesRemotePath(state, directory.RelativePath);
-            fileBatchProcessor.EnqueueInitialVirtualFilesFileBatchWork(
-                state.PendingFileTasks,
-                state.PendingFileBatch,
-                context.SyncPair,
-                context.Options,
-                context.CancellationToken);
-            await DrainCompletedInitialVirtualFilesAsync(
-                    state.PendingFileTasks,
-                    state.PendingFileStates,
-                    context,
-                    waitForOne: false)
+            await EnqueuePendingBatchAsync(context, state).ConfigureAwait(false);
+            await DrainCompletedInitialVirtualFilesAsync(context, state, waitForOne: false)
                 .ConfigureAwait(false);
             await directoryReconciler.CreateRemoteBackedLocalDirectoryAsync(
                     context.SyncPair,
@@ -200,27 +180,9 @@ namespace Cotton.Sync
             }
 
             state.PendingFileBatch.Add(file);
-            int placeholderBatchSize = fileBatchProcessor.SupportsBatchWriting
-                ? context.Options.InitialVirtualFilesPlaceholderBatchSize
-                : 1;
-            if (state.PendingFileBatch.Count >= placeholderBatchSize)
+            if (state.PendingFileBatch.Count == state.FileBatchSize)
             {
-                fileBatchProcessor.EnqueueInitialVirtualFilesFileBatchWork(
-                    state.PendingFileTasks,
-                    state.PendingFileBatch,
-                    context.SyncPair,
-                    context.Options,
-                    context.CancellationToken);
-            }
-
-            if (state.PendingFileTasks.Count >= context.Options.InitialVirtualFilesPlaceholderConcurrency)
-            {
-                await DrainCompletedInitialVirtualFilesAsync(
-                        state.PendingFileTasks,
-                        state.PendingFileStates,
-                        context,
-                        waitForOne: true)
-                    .ConfigureAwait(false);
+                await EnqueuePendingBatchAsync(context, state).ConfigureAwait(false);
             }
         }
 
@@ -242,19 +204,10 @@ namespace Cotton.Sync
             InitialVirtualFilesPopulationContext context,
             InitialVirtualFilesConsumerState state)
         {
-            fileBatchProcessor.EnqueueInitialVirtualFilesFileBatchWork(
-                state.PendingFileTasks,
-                state.PendingFileBatch,
-                context.SyncPair,
-                context.Options,
-                context.CancellationToken);
+            await EnqueuePendingBatchAsync(context, state).ConfigureAwait(false);
             while (state.PendingFileTasks.Count > 0)
             {
-                await DrainCompletedInitialVirtualFilesAsync(
-                        state.PendingFileTasks,
-                        state.PendingFileStates,
-                        context,
-                        waitForOne: true)
+                await DrainCompletedInitialVirtualFilesAsync(context, state, waitForOne: true)
                     .ConfigureAwait(false);
             }
 
@@ -377,12 +330,30 @@ namespace Cotton.Sync
             }
         }
 
+        private async Task EnqueuePendingBatchAsync(
+            InitialVirtualFilesPopulationContext context, InitialVirtualFilesConsumerState state)
+        {
+            if (state.PendingFileBatch.Count == 0)
+            {
+                return;
+            }
+
+            RemoteFileSnapshot[] batch = [.. state.PendingFileBatch];
+            state.PendingFileBatch.Clear();
+            state.PendingFileTasks.Add(fileBatchProcessor.ProcessBatchAsync(
+                context.SyncPair, context.Options, batch, context.CancellationToken));
+            if (state.PendingFileTasks.Count >= context.Options.InitialVirtualFilesPlaceholderConcurrency)
+            {
+                await DrainCompletedInitialVirtualFilesAsync(context, state, waitForOne: true).ConfigureAwait(false);
+            }
+        }
+
         private async Task DrainCompletedInitialVirtualFilesAsync(
-            List<Task<IReadOnlyList<InitialVirtualFilesFileWorkResult>>> pendingFileTasks,
-            List<SyncStateEntry> pendingFileStates,
             InitialVirtualFilesPopulationContext context,
+            InitialVirtualFilesConsumerState state,
             bool waitForOne)
         {
+            List<Task<IReadOnlyList<InitialVirtualFilesFileWorkResult>>> pendingFileTasks = state.PendingFileTasks;
             if (pendingFileTasks.Count == 0)
             {
                 return;
@@ -395,7 +366,7 @@ namespace Cotton.Sync
                 pendingFileTasks.Remove(completedTask);
                 await fileBatchProcessor.CompleteInitialVirtualFilesFileWorkBatchAsync(
                         await completedTask.ConfigureAwait(false),
-                        pendingFileStates,
+                        state.PendingFileStates,
                         context)
                     .ConfigureAwait(false);
             }
@@ -411,7 +382,7 @@ namespace Cotton.Sync
                 pendingFileTasks.RemoveAt(index);
                 await fileBatchProcessor.CompleteInitialVirtualFilesFileWorkBatchAsync(
                         await task.ConfigureAwait(false),
-                        pendingFileStates,
+                        state.PendingFileStates,
                         context)
                     .ConfigureAwait(false);
             }

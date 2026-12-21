@@ -74,10 +74,10 @@ namespace Cotton.Sync
                 DateTime startedAtUtc,
                 CancellationToken cancellationToken)
         {
+            LocalTreeScanProgressReporter progress = new(options, startedAtUtc);
             LocalTreeLookupSnapshot? lookups = await ScanLocalTreeLookupsAsync(
                     localRootPath,
-                    options,
-                    startedAtUtc,
+                    progress,
                     cancellationToken)
                 .ConfigureAwait(false);
             if (lookups is not null)
@@ -85,7 +85,7 @@ namespace Cotton.Sync
                 return (lookups.DirectoriesByPath, lookups.FilesByPath);
             }
 
-            LocalTreeSnapshot tree = await ScanLocalTreeAsync(localRootPath, options, startedAtUtc, cancellationToken)
+            LocalTreeSnapshot tree = await ScanLocalTreeAsync(localRootPath, progress, cancellationToken)
                 .ConfigureAwait(false);
             return (
                 ToDictionary(tree.Directories, directory => directory.RelativePath),
@@ -191,8 +191,7 @@ namespace Cotton.Sync
 
         public async Task<LocalTreeSnapshot> ScanLocalTreeAsync(
             string localRootPath,
-            SyncRunOptions options,
-            DateTime startedAtUtc,
+            IProgress<LocalTreeScanProgress>? progress,
             CancellationToken cancellationToken)
         {
             if (localMetadataTreeScanner is ILocalFileMetadataTreeProgressScanner progressScanner && localContentHasher is not null)
@@ -200,7 +199,7 @@ namespace Cotton.Sync
                 return await progressScanner
                     .ScanTreeMetadataAsync(
                         localRootPath,
-                        new LocalTreeScanProgressReporter(options, startedAtUtc),
+                        progress,
                         cancellationToken)
                     .ConfigureAwait(false);
             }
@@ -224,8 +223,7 @@ namespace Cotton.Sync
 
         public async Task<LocalTreeLookupSnapshot?> ScanLocalTreeLookupsAsync(
             string localRootPath,
-            SyncRunOptions options,
-            DateTime startedAtUtc,
+            IProgress<LocalTreeScanProgress>? progress,
             CancellationToken cancellationToken)
         {
             if (localMetadataTreeLookupScanner is null || localContentHasher is null)
@@ -237,7 +235,7 @@ namespace Cotton.Sync
             LocalTreeLookupSnapshot snapshot = await localMetadataTreeLookupScanner
                 .ScanTreeMetadataLookupsAsync(
                     localRootPath,
-                    new LocalTreeScanProgressReporter(options, startedAtUtc),
+                    progress,
                     cancellationToken)
                 .ConfigureAwait(false);
             stopwatch.Stop();

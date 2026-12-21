@@ -19,28 +19,7 @@ namespace Cotton.Sync
     {
         public bool SupportsBatchWriting => placeholderWriter is IRemoteFilePlaceholderBatchWriter;
 
-        public void EnqueueInitialVirtualFilesFileBatchWork(
-            List<Task<IReadOnlyList<InitialVirtualFilesFileWorkResult>>> pendingFileTasks,
-            List<RemoteFileSnapshot> pendingFileBatch,
-            SyncPair syncPair,
-            SyncRunOptions options,
-            CancellationToken cancellationToken)
-        {
-            if (pendingFileBatch.Count == 0)
-            {
-                return;
-            }
-
-            RemoteFileSnapshot[] batch = [.. pendingFileBatch];
-            pendingFileBatch.Clear();
-            pendingFileTasks.Add(CreateInitialVirtualFilesFileBatchWorkAsync(
-                syncPair,
-                options,
-                batch,
-                cancellationToken));
-        }
-
-        private Task<IReadOnlyList<InitialVirtualFilesFileWorkResult>> CreateInitialVirtualFilesFileBatchWorkAsync(
+        public Task<IReadOnlyList<InitialVirtualFilesFileWorkResult>> ProcessBatchAsync(
             SyncPair syncPair,
             SyncRunOptions options,
             IReadOnlyList<RemoteFileSnapshot> remoteFiles,
@@ -49,11 +28,6 @@ namespace Cotton.Sync
             return Task.Run(
                 async () =>
                 {
-                    if (remoteFiles.Count == 0)
-                    {
-                        return Array.Empty<InitialVirtualFilesFileWorkResult>();
-                    }
-
                     if (placeholderWriter is IRemoteFilePlaceholderBatchWriter batchWriter)
                     {
                         return await CreateInitialVirtualFilesBatchResultsAsync(

@@ -20,33 +20,7 @@ namespace Cotton.Sync
     {
         private static readonly StringComparer PathComparer = StringComparer.OrdinalIgnoreCase;
 
-        public async Task<InitialVirtualFilesStreamingPlanDecision> CreateDecisionAsync(
-            SyncPair syncPair,
-            SyncRunOptions options,
-            DateTime startedAtUtc,
-            CancellationToken cancellationToken)
-        {
-            if (!CanRun(syncPair, options))
-            {
-                return InitialVirtualFilesStreamingPlanDecision.NotApplicable;
-            }
-
-            InitialVirtualFilesStreamingPlanDecision? stateFirstDecision =
-                await TryCreateStateFirstWindowsVirtualFilesStreamingPlanAsync(syncPair, cancellationToken)
-                    .ConfigureAwait(false);
-            if (stateFirstDecision is not null)
-            {
-                return stateFirstDecision;
-            }
-
-            return await InspectLocalTreeForInitialWindowsVirtualFilesStreamingDecisionAsync(
-                    syncPair,
-                    options,
-                    startedAtUtc,
-                    cancellationToken).ConfigureAwait(false);
-        }
-
-        private async Task<InitialVirtualFilesStreamingPlanDecision> CreateInitialWindowsVirtualFilesStreamingPlanDecisionAsync(
+        private async Task<InitialVirtualFilesStreamingPlan?> CreatePlanFromLocalTreeAsync(
             SyncPair syncPair,
             IReadOnlyDictionary<string, LocalDirectorySnapshot> localDirectoriesByPath,
             IReadOnlyDictionary<string, LocalFileSnapshot> localFilesByPath,
@@ -54,12 +28,11 @@ namespace Cotton.Sync
         {
             if (localDirectoriesByPath.Count == 0 && localFilesByPath.Count == 0)
             {
-                return InitialVirtualFilesStreamingPlanDecision.FromPlan(
-                    new InitialVirtualFilesStreamingPlan(
-                        SkipCurrentPlaceholders: false,
-                        CurrentPlaceholderBaselineByPath: new Dictionary<string, InitialVirtualFilesPlaceholderBaseline>(PathComparer),
-                        CurrentLocalFilesByPath: localFilesByPath,
-                        AdoptableUntrackedPlaceholderByPath: new Dictionary<string, LocalFileSnapshot>(PathComparer)));
+                return new InitialVirtualFilesStreamingPlan(
+                    SkipCurrentPlaceholders: false,
+                    CurrentPlaceholderBaselineByPath: new Dictionary<string, InitialVirtualFilesPlaceholderBaseline>(PathComparer),
+                    CurrentLocalFilesByPath: localFilesByPath,
+                    AdoptableUntrackedPlaceholderByPath: new Dictionary<string, LocalFileSnapshot>(PathComparer));
             }
 
             Stopwatch stopwatch = Stopwatch.StartNew();
@@ -80,41 +53,37 @@ namespace Cotton.Sync
             foreach ((string fileKey, LocalFileSnapshot local) in localFilesByPath)
             {
                 if (fileBaselineByPath.TryGetValue(fileKey, out InitialVirtualFilesPlaceholderBaseline baseline)
-                    && IsResumeCompatibleVirtualFilesPlaceholder(local, baseline))
+                    && InitialVirtualFilesPlaceholderPolicy.IsResumeCompatible(local, baseline))
                 {
                     continue;
                 }
 
-                if (IsUntrackedVirtualFilesPlaceholderCompatibleWithInitialStreaming(local))
+                if (local.IsCloudFilesOnlineOnlyPlaceholder)
                 {
                     adoptableUntrackedPlaceholderByPath[fileKey] = local;
                     continue;
                 }
 
-                return InitialVirtualFilesStreamingPlanDecision.NotApplicable;
+                return null;
             }
 
+            DirectoryContentIndex adoptableChildren = DirectoryContentIndex.Create([], adoptableUntrackedPlaceholderByPath.Keys);
             foreach (string directoryKey in localDirectoriesByPath.Keys)
             {
-                if (directoryStateByPath.TryGetValue(directoryKey, out Guid? remoteNodeId)
-                    && remoteNodeId is null)
+                bool canResume = directoryStateByPath.TryGetValue(directoryKey, out Guid? remoteNodeId)
+                    ? remoteNodeId.HasValue
+                    : adoptableChildren.HasChildren(directoryKey);
+                if (!canResume)
                 {
-                    return InitialVirtualFilesStreamingPlanDecision.NotApplicable;
-                }
-
-                if (!directoryStateByPath.ContainsKey(directoryKey)
-                    && !HasAdoptablePlaceholderDescendant(directoryKey, adoptableUntrackedPlaceholderByPath.Keys))
-                {
-                    return InitialVirtualFilesStreamingPlanDecision.NotApplicable;
+                    return null;
                 }
             }
 
-            return InitialVirtualFilesStreamingPlanDecision.FromPlan(
-                new InitialVirtualFilesStreamingPlan(
-                    SkipCurrentPlaceholders: true,
-                    CurrentPlaceholderBaselineByPath: fileBaselineByPath,
-                    CurrentLocalFilesByPath: localFilesByPath,
-                    AdoptableUntrackedPlaceholderByPath: adoptableUntrackedPlaceholderByPath));
+            return new InitialVirtualFilesStreamingPlan(
+                SkipCurrentPlaceholders: true,
+                CurrentPlaceholderBaselineByPath: fileBaselineByPath,
+                CurrentLocalFilesByPath: localFilesByPath,
+                AdoptableUntrackedPlaceholderByPath: adoptableUntrackedPlaceholderByPath);
         }
 
         public bool CanRun(SyncPair syncPair, SyncRunOptions options)
@@ -127,10 +96,16 @@ namespace Cotton.Sync
                 && placeholderWriter is not null;
         }
 
-        private async Task<InitialVirtualFilesStreamingPlanDecision?> TryCreateStateFirstWindowsVirtualFilesStreamingPlanAsync(
+        public async Task<InitialVirtualFilesStreamingPlan?> CreatePlanAsync(
             SyncPair syncPair,
+            SyncRunOptions options,
             CancellationToken cancellationToken)
         {
+            if (!CanRun(syncPair, options))
+            {
+                return null;
+            }
+
             Stopwatch stopwatch = Stopwatch.StartNew();
             InitialVirtualFilesStateFirstInspection inspection = new InitialVirtualFilesStateFirstInspection();
             await foreach (SyncStateEntry entry in stateStore
@@ -149,20 +124,20 @@ namespace Cotton.Sync
                 if (issue is not null)
                 {
                     LogStateFirstPlanSkipped(syncPair, inspection, stopwatch, issue);
-                    return InitialVirtualFilesStreamingPlanDecision.NotApplicable;
+                    return null;
                 }
             }
 
             if (inspection.EntriesSeen == 0)
             {
                 LogStateFirstPlanSkipped(syncPair, inspection, stopwatch, "no persisted state entries");
-                return null;
+                return await InspectLocalTreeAsync(syncPair, cancellationToken).ConfigureAwait(false);
             }
 
             if (localPathScanner is null)
             {
                 LogStateFirstPlanSkipped(syncPair, inspection, stopwatch, "local path metadata lookup is unavailable");
-                return InitialVirtualFilesStreamingPlanDecision.NotApplicable;
+                return null;
             }
 
             LocalTreeLookupSnapshot localStateLookups = await localPathScanner
@@ -177,7 +152,7 @@ namespace Cotton.Sync
             if (incompatibility is not null)
             {
                 LogStateFirstPlanSkipped(syncPair, inspection, stopwatch, incompatibility);
-                return InitialVirtualFilesStreamingPlanDecision.NotApplicable;
+                return null;
             }
 
             stopwatch.Stop();
@@ -189,12 +164,11 @@ namespace Cotton.Sync
                 inspection.OnlineOnlyFileEntries,
                 inspection.MaterializedFileEntries,
                 stopwatch.ElapsedMilliseconds);
-            return InitialVirtualFilesStreamingPlanDecision.FromPlan(
-                new InitialVirtualFilesStreamingPlan(
-                    SkipCurrentPlaceholders: true,
-                    CurrentPlaceholderBaselineByPath: inspection.FileBaselineByPath,
-                    CurrentLocalFilesByPath: localStateLookups.FilesByPath,
-                    AdoptableUntrackedPlaceholderByPath: new Dictionary<string, LocalFileSnapshot>(PathComparer)));
+            return new InitialVirtualFilesStreamingPlan(
+                SkipCurrentPlaceholders: true,
+                CurrentPlaceholderBaselineByPath: inspection.FileBaselineByPath,
+                CurrentLocalFilesByPath: localStateLookups.FilesByPath,
+                AdoptableUntrackedPlaceholderByPath: new Dictionary<string, LocalFileSnapshot>(PathComparer));
         }
 
         private void LogStateFirstPlanSkipped(
@@ -216,22 +190,18 @@ namespace Cotton.Sync
                 stopwatch.ElapsedMilliseconds);
         }
 
-        private async Task<InitialVirtualFilesStreamingPlanDecision> InspectLocalTreeForInitialWindowsVirtualFilesStreamingDecisionAsync(
+        private async Task<InitialVirtualFilesStreamingPlan?> InspectLocalTreeAsync(
             SyncPair syncPair,
-            SyncRunOptions options,
-            DateTime startedAtUtc,
             CancellationToken cancellationToken)
         {
-            SyncRunOptions silentPreflightOptions = CloneWithoutRunProgress(options);
             LocalTreeLookupSnapshot? localTreeLookups = await treeScanner.ScanLocalTreeLookupsAsync(
                     syncPair.LocalRootPath,
-                    silentPreflightOptions,
-                    startedAtUtc,
+                    progress: null,
                     cancellationToken)
                 .ConfigureAwait(false);
             if (localTreeLookups is not null)
             {
-                return await CreateInitialWindowsVirtualFilesStreamingPlanDecisionAsync(
+                return await CreatePlanFromLocalTreeAsync(
                         syncPair,
                         localTreeLookups.DirectoriesByPath,
                         localTreeLookups.FilesByPath,
@@ -241,8 +211,7 @@ namespace Cotton.Sync
 
             LocalTreeSnapshot localTree = await treeScanner.ScanLocalTreeAsync(
                     syncPair.LocalRootPath,
-                    silentPreflightOptions,
-                    startedAtUtc,
+                    progress: null,
                     cancellationToken)
                 .ConfigureAwait(false);
             Dictionary<string, LocalDirectorySnapshot> directoriesByPath = localTree.Directories.ToDictionary(
@@ -251,7 +220,7 @@ namespace Cotton.Sync
             Dictionary<string, LocalFileSnapshot> filesByPath = localTree.Files.ToDictionary(
                 file => SyncPath.ToKey(file.RelativePath),
                 PathComparer);
-            return await CreateInitialWindowsVirtualFilesStreamingPlanDecisionAsync(
+            return await CreatePlanFromLocalTreeAsync(
                     syncPair,
                     directoriesByPath,
                     filesByPath,
@@ -324,49 +293,6 @@ namespace Cotton.Sync
             }
 
             return (directoryStateByPath, fileBaselineByPath);
-        }
-
-        private static bool IsUntrackedVirtualFilesPlaceholderCompatibleWithInitialStreaming(LocalFileSnapshot local)
-        {
-            return local.IsCloudFilesOnlineOnlyPlaceholder;
-        }
-
-        private static bool HasAdoptablePlaceholderDescendant(
-            string directoryKey,
-            IEnumerable<string> adoptablePlaceholderPathKeys)
-        {
-            string directoryPrefix = directoryKey.TrimEnd('/') + "/";
-            return adoptablePlaceholderPathKeys.Any(pathKey =>
-                pathKey.StartsWith(directoryPrefix, StringComparison.OrdinalIgnoreCase));
-        }
-
-        private static bool IsResumeCompatibleVirtualFilesPlaceholder(
-            LocalFileSnapshot local,
-            InitialVirtualFilesPlaceholderBaseline baseline)
-        {
-            return InitialVirtualFilesPlaceholderPolicy.IsResumeCompatible(local, baseline);
-        }
-
-        private static SyncRunOptions CloneWithoutRunProgress(SyncRunOptions options)
-        {
-            return new SyncRunOptions
-            {
-                Scope = options.Scope,
-                DeleteRemotePermanently = options.DeleteRemotePermanently,
-                MinimumLocalUploadAge = options.MinimumLocalUploadAge,
-                MaximumLocalDeletesPerRun = options.MaximumLocalDeletesPerRun,
-                MaximumRemoteDeletesPerRun = options.MaximumRemoteDeletesPerRun,
-                ApprovedRemoteDeletePlan = options.ApprovedRemoteDeletePlan,
-                RemoteChanges = options.RemoteChanges,
-                MaximumStoredResultActivities = options.MaximumStoredResultActivities,
-                InitialVirtualFilesPopulationQueueCapacity = options.InitialVirtualFilesPopulationQueueCapacity,
-                InitialVirtualFilesStateBatchSize = options.InitialVirtualFilesStateBatchSize,
-                InitialVirtualFilesPlaceholderConcurrency = options.InitialVirtualFilesPlaceholderConcurrency,
-                InitialVirtualFilesPlaceholderBatchSize = options.InitialVirtualFilesPlaceholderBatchSize,
-                ActivityProgress = options.ActivityProgress,
-                TransferProgress = options.TransferProgress,
-                CooperativeYieldAsync = options.CooperativeYieldAsync,
-            };
         }
     }
 }

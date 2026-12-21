@@ -22,14 +22,8 @@ namespace Cotton.Sync
             DateTime startedAtUtc,
             CancellationToken cancellationToken)
         {
-            InitialVirtualFilesStreamingPlanDecision streamingPlanDecision =
-                await planner.CreateDecisionAsync(
-                        syncPair,
-                        options,
-                        startedAtUtc,
-                        cancellationToken)
-                    .ConfigureAwait(false);
-            InitialVirtualFilesStreamingPlan? streamingPlan = streamingPlanDecision.Plan;
+            InitialVirtualFilesStreamingPlan? streamingPlan = await planner.CreatePlanAsync(syncPair, options, cancellationToken)
+                .ConfigureAwait(false);
             if (streamingPlan is null)
             {
                 return null;
@@ -62,7 +56,6 @@ namespace Cotton.Sync
                 ?.BeginPopulation(syncPair.SyncPairId, syncPair.LocalRootPath);
             using CancellationTokenSource streamingCancellation =
                 CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            InitialVirtualFilesPopulationSink sink = new(channel.Writer, metrics);
             InitialVirtualFilesPopulationContext context = new(
                 syncPair,
                 options,
@@ -72,15 +65,6 @@ namespace Cotton.Sync
                 streamingPlan,
                 metrics,
                 streamingCancellation.Token);
-            Task producer = pipeline.ProduceAsync(
-                syncPair,
-                options,
-                startedAtUtc,
-                channel,
-                sink,
-                initialVirtualFilesProgress,
-                streamingCancellation.Token);
-            Task consumer = pipeline.ConsumeAsync(context);
             using CancellationTokenSource heartbeatCancellation =
                 CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             Task heartbeat = heartbeatLogger.RunAsync(
@@ -89,14 +73,17 @@ namespace Cotton.Sync
                 stopwatch,
                 metrics,
                 heartbeatCancellation.Token);
-            await InitialVirtualFilesPopulationPipeline.RunAsync(
-                    producer,
-                    consumer,
-                    heartbeat,
-                    channel.Writer,
-                    streamingCancellation,
-                    heartbeatCancellation)
-                .ConfigureAwait(false);
+            try
+            {
+                await pipeline.RunAsync(context, channel.Writer, initialVirtualFilesProgress, streamingCancellation)
+                    .ConfigureAwait(false);
+            }
+            finally
+            {
+                await heartbeatCancellation.CancelAsync().ConfigureAwait(false);
+                await InitialVirtualFilesHeartbeatLogger.IgnoreExpectedCancellationAsync(heartbeat, heartbeatCancellation.Token)
+                    .ConfigureAwait(false);
+            }
 
             stopwatch.Stop();
             CompleteInitialVirtualFilesPopulation(syncPair, options, result, startedAtUtc, streamingPlan, metrics, stopwatch);

@@ -21,6 +21,8 @@ namespace Cotton.Sync
 
         public List<RemoteFileSnapshot> PendingFileBatch { get; } = new(placeholderBatchSize);
 
+        public int FileBatchSize { get; } = placeholderBatchSize;
+
         public List<Task<IReadOnlyList<InitialVirtualFilesFileWorkResult>>> PendingFileTasks { get; } =
             new(placeholderConcurrency);
 
