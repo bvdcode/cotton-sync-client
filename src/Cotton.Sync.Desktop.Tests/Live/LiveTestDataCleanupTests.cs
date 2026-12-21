@@ -67,6 +67,24 @@ namespace Cotton.Sync.Desktop.Tests.Live
             Assert.That(_handler.Reads.Any(path => path.Contains("page=2&", StringComparison.Ordinal)), Is.True);
         }
 
+        [TestCase(1)]
+        [TestCase(2)]
+        public async Task ClearTrashAsync_RefreshesTheSessionOnceBeforeDeleting(int unauthorizedReads)
+        {
+            _handler.UnauthorizedTrashReads = unauthorizedReads;
+            if (unauthorizedReads == 1)
+            {
+                await _cleanup.ClearTrashAsync(_handler.FirstNamespaceId, CancellationToken.None);
+                Assert.That(_handler.Deletes, Is.EqualTo(new[] { $"/api/v1/files/{_handler.FirstFileId}?skipTrash=true" }));
+            }
+            else
+            {
+                Assert.ThrowsAsync<HttpRequestException>(() => _cleanup.ClearTrashAsync(_handler.FirstNamespaceId, CancellationToken.None));
+                Assert.That(_handler.Deletes, Is.Empty);
+            }
+            Assert.That(_handler.RefreshCount, Is.EqualTo(1));
+        }
+
         [Test]
         public async Task ClearAbandonedAsync_RecognizesGeneratedReleaseTreeAndNestedTrash()
         {

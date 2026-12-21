@@ -11,6 +11,8 @@ namespace Cotton.Sync.Desktop.Tests.Live
 {
     internal class LiveTestDataCleanupHandler : HttpMessageHandler
     {
+        public int UnauthorizedTrashReads { get; set; }
+        public int RefreshCount { get; private set; }
         public Guid RootId { get; } = Guid.NewGuid();
         public Guid TrashId { get; } = Guid.NewGuid();
         public Guid WrapperId { get; } = Guid.NewGuid();
@@ -31,12 +33,22 @@ namespace Cotton.Sync.Desktop.Tests.Live
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             string path = request.RequestUri!.AbsolutePath;
+            if (request.Method == HttpMethod.Post && path.EndsWith("/auth/refresh", StringComparison.Ordinal))
+            {
+                RefreshCount++;
+                return Task.FromResult(JsonResponse(new { accessToken = "refreshed-access", refreshToken = "refreshed-refresh" }));
+            }
             if (request.Method == HttpMethod.Delete)
             {
                 Deletes.Add(request.RequestUri.PathAndQuery);
                 return Task.FromResult(JsonResponse(Guid.NewGuid()));
             }
             Reads.Add(request.RequestUri.PathAndQuery);
+            if (UnauthorizedTrashReads > 0 && request.RequestUri.Query.Contains("nodeType=trash&", StringComparison.Ordinal))
+            {
+                UnauthorizedTrashReads--;
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
+            }
             if ((FailingPathFragment is null || path.Contains(FailingPathFragment, StringComparison.Ordinal))
                 && ReadFailures.TryDequeue(out HttpRequestException? failure))
             {

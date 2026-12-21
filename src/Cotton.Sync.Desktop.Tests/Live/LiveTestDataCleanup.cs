@@ -2,6 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -253,12 +254,14 @@ namespace Cotton.Sync.Desktop.Tests.Live
 
         private async Task<HttpResponseMessage> SendReadAsync(string path, CancellationToken cancellationToken)
         {
+            bool refreshed = false;
             for (int attempt = 1; ; attempt++)
             {
                 using HttpRequestMessage request = await CreateRequestAsync(path, cancellationToken);
+                HttpResponseMessage response;
                 try
                 {
-                    return await http.SendAsync(request, cancellationToken);
+                    response = await http.SendAsync(request, cancellationToken);
                 }
                 catch (HttpRequestException exception) when (exception.StatusCode is null
                     && attempt < ReadAttempts && !cancellationToken.IsCancellationRequested)
@@ -266,7 +269,17 @@ namespace Cotton.Sync.Desktop.Tests.Live
                     TestContext.Progress.WriteLine($"Test-account GET {path} lost its connection; "
                         + $"retrying attempt {attempt + 1} of {ReadAttempts}: {exception.Message}");
                     await Task.Delay(ReadRetryDelay, cancellationToken);
+                    continue;
                 }
+
+                if (response.StatusCode != HttpStatusCode.Unauthorized || refreshed)
+                {
+                    return response;
+                }
+
+                response.Dispose();
+                await client.Auth.RefreshAsync(cancellationToken: cancellationToken);
+                refreshed = true;
             }
         }
     }
