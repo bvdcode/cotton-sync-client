@@ -151,13 +151,15 @@ namespace Cotton.Sync
                     context.FileStateByPath,
                     context.CancellationToken)
                 .ConfigureAwait(false);
-            if (context.ScopedDirectoryRename is not null)
+            // An explicitly removed source is already covered by the guarded subtree plan.
+            if (context.ScopedDirectoryRename is { } rename
+                && !context.Options.Scope.LocalDeletedPaths.Contains(rename.SourceRootPath, StringComparer.OrdinalIgnoreCase))
             {
                 await scopedDirectoryDeleteExecutor.DeleteConfirmedScopedVirtualFilesDirectoryRenameSourceAsync(
                         context.SyncPair,
                         context.Options,
                         context.Result,
-                        context.ScopedDirectoryRename,
+                        rename,
                         context.RemoteDirectoriesByPath,
                         context.RemoteFilesByPath,
                         context.DirectoryStateByPath,
