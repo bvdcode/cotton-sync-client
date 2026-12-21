@@ -24,6 +24,8 @@ namespace Cotton.Sync.Desktop.Network
         private long _bytes;
         private double _baseLatencyMs = double.PositiveInfinity;
         private double _probeBase;
+        private double _lastDeliveredRate;
+        private double _recoveryLimit;
         private int _slowResponses;
 
         public AdaptiveTransferRate(double initialRate)
@@ -43,6 +45,8 @@ namespace Cotton.Sync.Desktop.Network
                 _slowResponses = 0;
                 _nextIncrease = now;
                 _lastBackoff = TimeSpan.Zero;
+                _lastDeliveredRate = 0;
+                _recoveryLimit = 0;
                 _probeBase = 0;
                 _bytes = 0;
                 _activeTime = TimeSpan.Zero;
@@ -70,10 +74,22 @@ namespace Cotton.Sync.Desktop.Network
                 // Let outstanding writes drain before interpreting a short sample as another slowdown.
                 if (_lastBackoff == TimeSpan.Zero || now - _lastBackoff >= DrainPeriod)
                 {
-                    BackOff(now, Math.Max(observed, BytesPerSecond / 3));
+                    double floor = BytesPerSecond / 3;
+                    // After a stall, probe only up to a share of the last sustained payload rate.
+                    double limit = observed < floor ? _lastDeliveredRate * CapacityShare : 0;
+                    BackOff(now, Math.Max(observed, floor), limit);
                 }
             }
-            else if (_probeBase > 0)
+            else
+            {
+                _lastDeliveredRate = Math.Min(observed, BytesPerSecond);
+                Probe(now);
+            }
+        }
+
+        private void Probe(TimeSpan now)
+        {
+            if (_probeBase > 0)
             {
                 BytesPerSecond = Math.Min(MaximumRate, _probeBase * RecoveryFactor);
                 _probeBase = 0;
@@ -81,6 +97,13 @@ namespace Cotton.Sync.Desktop.Network
             }
             else if (now >= _nextIncrease)
             {
+                if (BytesPerSecond < _recoveryLimit)
+                {
+                    BytesPerSecond = Math.Min(_recoveryLimit, BytesPerSecond * ProbeFactor);
+                    _nextIncrease = now + DrainPeriod;
+                    return;
+                }
+
                 if (_lastBackoff != TimeSpan.Zero)
                 {
                     _probeBase = BytesPerSecond;
@@ -122,11 +145,13 @@ namespace Cotton.Sync.Desktop.Network
             }
         }
 
-        private void BackOff(TimeSpan now, double observed)
+        private void BackOff(TimeSpan now, double observed, double recoveryLimit = 0)
         {
             BytesPerSecond = Math.Max(MinimumRate, observed * CapacityShare);
             _probeBase = 0;
             _slowResponses = 0;
+            _lastDeliveredRate = 0;
+            _recoveryLimit = recoveryLimit;
             _lastBackoff = now;
             _nextIncrease = now + CruisePeriod;
             _activeTime = TimeSpan.Zero;
