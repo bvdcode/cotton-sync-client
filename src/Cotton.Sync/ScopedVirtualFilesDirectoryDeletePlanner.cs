@@ -200,18 +200,24 @@ namespace Cotton.Sync
                 return $"Could not confirm where “{state.RelativePath}” moved.";
             }
 
-            if (state is not null && !string.IsNullOrWhiteSpace(state.LocalContentHash)
-                && !ContentMatches(state.LocalContentHash, state.RemoteContentHash))
+            if (state is not null && HasDivergedContent(state))
             {
                 return $"Local and cloud versions of “{state.RelativePath}” differed at the last sync.";
             }
 
-            if (remote is not null && (state is null || state.RemoteFileId != remote.File.Id || !RemoteMatchesBaseline(remote.File, state)))
+            if (remote is not null && !MatchesTrackedFile(remote, state))
             {
                 return $"The cloud file “{remote.RelativePath}” is new or changed.";
             }
 
             return null;
         }
+
+        private static bool HasDivergedContent(SyncStateEntry state) =>
+            !string.IsNullOrWhiteSpace(state.LocalContentHash)
+            && !ContentMatches(state.LocalContentHash, state.RemoteContentHash);
+
+        private static bool MatchesTrackedFile(RemoteFileSnapshot remote, SyncStateEntry? state) =>
+            state is not null && state.RemoteFileId == remote.File.Id && RemoteMatchesBaseline(remote.File, state);
     }
 }
