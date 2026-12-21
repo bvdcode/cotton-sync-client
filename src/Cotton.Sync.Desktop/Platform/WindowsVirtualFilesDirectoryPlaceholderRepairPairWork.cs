@@ -56,7 +56,7 @@ namespace Cotton.Sync.Desktop.Platform
             SyncRunRequest request,
             CancellationToken cancellationToken)
         {
-            if (syncPair.Mode != SyncPairMode.WindowsVirtualFiles)
+            if (syncPair.Mode != SyncPairMode.WindowsVirtualFiles || request.MissingOnlineOnlyPaths.Count != 0)
             {
                 return;
             }

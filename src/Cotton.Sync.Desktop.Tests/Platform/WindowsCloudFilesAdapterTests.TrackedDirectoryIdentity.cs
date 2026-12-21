@@ -63,14 +63,19 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             FakeCloudFilesNativeApi native = new();
             byte[] original = previous.ToBytes();
             native.PlaceholderIdentities[target] = original;
+            FileAttributes attributes = FileAttributes.Directory | FileAttributes.ReparsePoint;
             WindowsCloudFilesAdapter adapter = new(CreatePolicy(), native,
                 isReparsePoint: candidate => candidate == target,
-                isCloudFilesReparsePoint: candidate => candidate == target);
+                isCloudFilesReparsePoint: candidate => candidate == target,
+                readFileAttributes: _ => attributes);
 
             if (repair)
             {
                 Assert.That(await adapter.FinalizeTrackedDirectoryAsync(request, store, CancellationToken.None), Is.True);
-                Assert.That(await adapter.FinalizeTrackedDirectoryAsync(request, store, CancellationToken.None), Is.True);
+                Assert.That(native.InSyncPaths, Is.Empty);
+                Assert.That(native.PinStates, Is.Empty);
+                attributes |= (FileAttributes)0x00080000;
+                Assert.That(await adapter.FinalizeTrackedDirectoryAsync(request, store, CancellationToken.None), Is.False);
                 WindowsCloudFilesDirectoryPlaceholderIdentity updated =
                     WindowsCloudFilesDirectoryPlaceholderIdentity.Parse(native.PlaceholderIdentities[target]);
                 Assert.That(updated.NodeId, Is.EqualTo(request.RemoteDirectory.Id));

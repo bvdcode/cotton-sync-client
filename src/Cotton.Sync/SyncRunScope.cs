@@ -10,6 +10,11 @@ namespace Cotton.Sync
     /// </summary>
     public class SyncRunScope
     {
+        /// <summary>
+        /// Limits the number of exact paths carried into a read-only recheck.
+        /// </summary>
+        public const int MaximumMissingOnlineOnlyPaths = 4_096;
+
         private readonly HashSet<string> _localChangedPathKeys;
         private SyncRunScope(
             bool isFull,
@@ -48,6 +53,29 @@ namespace Cotton.Sync
         /// Gets observed renames in filesystem event order.
         /// </summary>
         public IReadOnlyList<LocalPathRename> LocalRenames { get; }
+
+        /// <summary>
+        /// Gets paths that require a metadata check without any local change or delete evidence.
+        /// </summary>
+        public IReadOnlyList<string> MissingOnlineOnlyPaths { get; private init; } = [];
+
+        /// <summary>
+        /// Creates a read-only check of previously missing online-only files.
+        /// </summary>
+        public static SyncRunScope ForMissingOnlineOnlyFiles(IEnumerable<string> relativePaths)
+        {
+            ArgumentNullException.ThrowIfNull(relativePaths);
+            string[] paths = relativePaths.Select(SyncPath.Normalize)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(MaximumMissingOnlineOnlyPaths + 1)
+                .ToArray();
+            if (paths.Length is 0 or > MaximumMissingOnlineOnlyPaths || paths.Any(SyncPathIgnoreRules.ShouldIgnore))
+            {
+                throw new ArgumentException("A recheck requires a bounded set of tracked file paths.", nameof(relativePaths));
+            }
+
+            return new SyncRunScope(false, [], [], []) { MissingOnlineOnlyPaths = paths };
+        }
 
         /// <summary>
         /// Creates a full reconcile that retains observed local renames.

@@ -95,6 +95,15 @@ namespace Cotton.Sync.State
         }
 
         /// <inheritdoc />
+        public IAsyncEnumerable<(string RelativePath, SyncEntryKind Kind)> LoadDirectChildrenAsync(
+            string syncPairId,
+            string relativePath,
+            CancellationToken cancellationToken = default)
+        {
+            return _reader.LoadDirectChildrenAsync(syncPairId, relativePath, cancellationToken);
+        }
+
+        /// <inheritdoc />
         public IAsyncEnumerable<SyncStateEntry> LoadEntriesByRemoteIdsAsync(
             string syncPairId,
             IEnumerable<Guid> remoteNodeIds,

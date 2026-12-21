@@ -7,6 +7,11 @@ namespace Cotton.Sync
 {
     internal static class SyncActivityReporter
     {
+        public static void ReportMissingOnlineOnlyFile(SyncRunResult result, SyncRunOptions options, string relativePath)
+        {
+            Record(result, options, SyncActivity.MissingOnlineOnlyFile(relativePath), publishActivityProgress: true);
+        }
+
         public static void Record(
             SyncRunResult result,
             SyncRunOptions options,
@@ -23,6 +28,12 @@ namespace Cotton.Sync
                 Details = details,
                 RequiresUserAction = requiresUserAction,
             };
+            Record(result, options, activity, publishActivityProgress);
+        }
+
+        private static void Record(
+            SyncRunResult result, SyncRunOptions options, SyncActivity activity, bool publishActivityProgress)
+        {
             result.RecordActivity(activity, options.MaximumStoredResultActivities);
             if (publishActivityProgress)
             {

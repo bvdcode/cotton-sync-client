@@ -47,6 +47,11 @@ namespace Cotton.Sync.App.Runners
         {
             ArgumentNullException.ThrowIfNull(syncPair);
             ArgumentNullException.ThrowIfNull(request);
+            if (request.MissingOnlineOnlyPaths.Count != 0)
+            {
+                await _inner.RunOnceAsync(syncPair, request, cancellationToken).ConfigureAwait(false);
+                return;
+            }
             RemoteChangeFeedReadResult remoteRead = await ReadRemoteChangesAsync(syncPair, cancellationToken)
                 .ConfigureAwait(false);
             RemoteChangeFeedBatch remoteBatch = remoteRead.Batch;

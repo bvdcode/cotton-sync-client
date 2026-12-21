@@ -11,25 +11,61 @@ namespace Cotton.Sync.Desktop.ViewModels
             ? DesktopActionRequiredMessageResolver.GetIssueTitle(ActionRequiredMessage)
             : HeaderStatusText;
 
-        public string DashboardStatusDetails => HasActionRequired
-            ? ActionRequiredMessage
-            : HasCurrentWorkProgress ? CurrentWorkProgressTitle : CurrentProgressText;
+        public string DashboardStatusDetails
+        {
+            get
+            {
+                if (HasActionRequired)
+                {
+                    return ActionRequiredMessage;
+                }
+                if (!HasCurrentWorkProgress)
+                {
+                    return CurrentProgressText;
+                }
+
+                SyncPairRowViewModel[] active = SyncPairs.Where(static row => row.HasCurrentProgress).Take(2).ToArray();
+                return active.Length == 1 ? active[0].DisplayName : CurrentWorkProgressTitle;
+            }
+        }
+
+        public bool ShowDashboardProgress => !HasActionRequired && HasCurrentWorkProgress;
 
         public string DashboardWorkDetails
         {
             get
             {
-                if (!HasCurrentWorkProgress)
+                if (!ShowDashboardProgress)
                 {
                     return string.Empty;
                 }
-
-                return string.Join(" · ", new[]
+                if (!IsRunProgressPrimary)
                 {
-                    HasActionRequired ? CurrentWorkProgressTitle : string.Empty,
-                    CurrentWorkProgressDetails,
-                    CurrentWorkProgressSecondaryDetails,
-                }.Where(static value => !string.IsNullOrWhiteSpace(value)));
+                    return HasCurrentTransfer ? CreateActiveTransferDetails() : string.Empty;
+                }
+
+                string summary = _runProgressByPair.Count == 1
+                    ? _runProgressByPair.Values.First().CurrentPath
+                    : CurrentRunProgressDetails;
+                return CreateHeaderDetails(summary, CurrentWorkProgressSecondaryDetails);
+            }
+        }
+
+        public string DashboardHeaderDetails
+        {
+            get
+            {
+                if (!HasActionRequired)
+                {
+                    return CurrentWorkProgressHeaderDetails;
+                }
+
+                DesktopTransferProgressSnapshot[] transfers = _transferProgressByKey.Values
+                    .Where(static transfer => IsRunTransferDirection(transfer.Direction))
+                    .ToArray();
+                return transfers.Length == 0
+                    ? string.Empty
+                    : CreateAggregateTransferDetails(transfers, includeEstimatedTimeRemaining: true);
             }
         }
 
@@ -37,6 +73,8 @@ namespace Cotton.Sync.Desktop.ViewModels
         {
             OnPropertyChanged(nameof(DashboardStatusTitle));
             OnPropertyChanged(nameof(DashboardStatusDetails));
+            OnPropertyChanged(nameof(ShowDashboardProgress));
+            OnPropertyChanged(nameof(DashboardHeaderDetails));
             OnPropertyChanged(nameof(DashboardWorkDetails));
         }
     }

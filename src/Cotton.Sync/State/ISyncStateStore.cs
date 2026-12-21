@@ -117,6 +117,28 @@ namespace Cotton.Sync.State
         }
 
         /// <summary>
+        /// Streams the display paths and kinds of a directory's immediate children.
+        /// </summary>
+        async IAsyncEnumerable<(string RelativePath, SyncEntryKind Kind)> LoadDirectChildrenAsync(
+            string syncPairId,
+            string relativePath,
+            [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(syncPairId);
+            string parentKey = SyncPath.ToKey(relativePath);
+            await foreach (SyncStateEntry entry in LoadEntriesByPathPrefixAsync(syncPairId, relativePath, cancellationToken)
+                               .WithCancellation(cancellationToken).ConfigureAwait(false))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                string key = SyncPath.ToKey(entry.RelativePath);
+                if (key.LastIndexOf('/') == parentKey.Length && key.StartsWith(parentKey, StringComparison.Ordinal))
+                {
+                    yield return (entry.RelativePath, entry.Kind);
+                }
+            }
+        }
+
+        /// <summary>
         /// Streams directory entries matching remote folder identifiers and file entries matching remote file identifiers.
         /// </summary>
         async IAsyncEnumerable<SyncStateEntry> LoadEntriesByRemoteIdsAsync(

@@ -21,13 +21,12 @@ namespace Cotton.Sync.Desktop.Platform
     {
         public void CreateDirectoryPlaceholder(RemoteDirectoryMaterializationRequest request)
         {
-            EnsureDirectoryPlaceholder(request, createIfMissing: true, out _);
+            EnsureDirectoryPlaceholder(request, createIfMissing: true);
         }
 
-        private bool EnsureDirectoryPlaceholder(RemoteDirectoryMaterializationRequest request, bool createIfMissing,
-            out byte[]? displacedIdentity)
+        private (bool Completed, byte[]? DisplacedIdentity, string? PendingPath) EnsureDirectoryPlaceholder(
+            RemoteDirectoryMaterializationRequest request, bool createIfMissing)
         {
-            displacedIdentity = null;
             ArgumentNullException.ThrowIfNull(request);
             WindowsVirtualFilesRootSafetyResult safety = rootSafety.Validate(request.LocalRootPath);
             if (!safety.IsSafe)
@@ -48,7 +47,7 @@ namespace Cotton.Sync.Desktop.Platform
             bool directoryExists = IsExistingDirectory(fullPlaceholderPath);
             if (!directoryExists && !createIfMissing)
             {
-                return false;
+                return (false, null, null);
             }
 
             registrationManager.EnsureRegistered(request.SyncPairId, safety.FullPath, syncRootIdentity);
@@ -56,9 +55,8 @@ namespace Cotton.Sync.Desktop.Platform
                 placeholderPath, directoryIdentity, request.RemoteDirectory);
             if (directoryExists && isReparsePoint(fullPlaceholderPath))
             {
-                displacedIdentity = RepairDirectoryReparsePoint(request, syncPairId, normalizedPath,
+                return RepairDirectoryReparsePoint(request, syncPairId, normalizedPath,
                     fullPlaceholderPath, directoryPlaceholder, createIfMissing);
-                return displacedIdentity is null;
             }
 
             if (!directoryExists || (createIfMissing && TryDeleteEmptyDirectory(fullPlaceholderPath)))
@@ -69,7 +67,7 @@ namespace Cotton.Sync.Desktop.Platform
                     normalizedPath,
                     fullPlaceholderPath,
                     directoryPlaceholder);
-                return true;
+                return (true, null, null);
             }
 
             ConvertExistingDirectoryPlaceholder(
@@ -79,10 +77,11 @@ namespace Cotton.Sync.Desktop.Platform
                 fullPlaceholderPath,
                 directoryIdentity,
                 directoryPlaceholder);
-            return true;
+            return (true, null, null);
         }
 
-        private byte[]? RepairDirectoryReparsePoint(RemoteDirectoryMaterializationRequest request, Guid syncPairId,
+        private (bool Completed, byte[]? DisplacedIdentity, string? PendingPath) RepairDirectoryReparsePoint(
+            RemoteDirectoryMaterializationRequest request, Guid syncPairId,
             string normalizedPath, string fullPath, WindowsCloudFilesNativePlaceholder placeholder, bool createIfMissing)
         {
             if (!isCloudFilesReparsePoint(fullPath))
@@ -92,13 +91,27 @@ namespace Cotton.Sync.Desktop.Platform
 
             try
             {
-                byte[]? displaced = GetDisplacedDirectoryIdentity(request, syncPairId, fullPath, createIfMissing);
-                if (displaced is null)
+                byte[]? displacedIdentity = GetDisplacedDirectoryIdentity(request, syncPairId, fullPath, createIfMissing);
+                if (displacedIdentity is not null)
                 {
-                    RepairExistingDirectoryPlaceholder(request, request.LocalRootPath, normalizedPath, fullPath, placeholder);
+                    return (false, displacedIdentity, null);
                 }
 
-                return displaced;
+                WindowsCloudFilesPlaceholderState state = nativeApi.GetPlaceholderState(fullPath);
+                if (state == WindowsCloudFilesPlaceholderState.Invalid || !state.HasFlag(WindowsCloudFilesPlaceholderState.InSync))
+                {
+                    if (createIfMissing || !state.HasFlag(WindowsCloudFilesPlaceholderState.Placeholder)
+                        || state.HasFlag(WindowsCloudFilesPlaceholderState.Partial)
+                        || pinStateResolver.ReadExisting(fullPath) == WindowsCloudFilesPinState.Pinned)
+                    {
+                        RecordPendingDirectory(request);
+                        return (false, null, null);
+                    }
+                    return (false, null, fullPath);
+                }
+
+                RepairExistingDirectoryPlaceholder(request, request.LocalRootPath, normalizedPath, fullPath, placeholder);
+                return (true, null, null);
             }
             catch (Exception exception)
             {
@@ -282,19 +295,6 @@ namespace Cotton.Sync.Desktop.Platform
             string fullPlaceholderPath,
             WindowsCloudFilesNativePlaceholder directoryPlaceholder)
         {
-            WindowsCloudFilesPlaceholderState state = nativeApi.GetPlaceholderState(fullPlaceholderPath);
-            if (!state.HasFlag(WindowsCloudFilesPlaceholderState.InSync))
-            {
-                diagnostics.Record(
-                    "convert-directory-placeholder",
-                    "skipped-pending",
-                    request.SyncPairId,
-                    localRootPath,
-                    normalizedPath,
-                    "Directory availability is pending; metadata repair will wait until it is in sync.");
-                return;
-            }
-
             WindowsCloudFilesPinState? existingPinState = pinStateResolver.ReadExisting(fullPlaceholderPath);
             operationExecutor.ExecuteWithTransientPathRetry(
                 () => nativeApi.UpdatePlaceholder(directoryPlaceholder),

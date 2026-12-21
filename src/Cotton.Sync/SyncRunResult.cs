@@ -2,6 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Sync.State;
+using Cotton.Sync.VirtualFiles;
 
 namespace Cotton.Sync
 {
@@ -13,6 +14,7 @@ namespace Cotton.Sync
         private string? _actionRequiredMessage;
         private readonly HashSet<string> _deferredLocalPathKeys = new(StringComparer.OrdinalIgnoreCase);
         private readonly List<string> _deferredLocalPaths = [];
+        private readonly HashSet<string> _missingOnlineOnlyPaths = new(StringComparer.OrdinalIgnoreCase);
         private bool _requiresUserAction;
         private int _totalActivityCount;
 
@@ -44,13 +46,26 @@ namespace Cotton.Sync
         /// <summary>
         /// Gets a value indicating whether the pass stopped on a condition that needs user review.
         /// </summary>
-        public bool RequiresUserAction => _requiresUserAction || Activities.Any(static activity => activity.RequiresUserAction);
+        public bool RequiresUserAction => _requiresUserAction || _missingOnlineOnlyPaths.Count > 0
+            || Activities.Any(static activity => activity.RequiresUserAction);
 
         /// <summary>
-        /// Gets the first user-review message reported by the pass.
+        /// Gets the first user-review message, prioritizing issues that require a full review.
         /// </summary>
         public string? ActionRequiredMessage => _actionRequiredMessage
-            ?? Activities.FirstOrDefault(static activity => activity.RequiresUserAction)?.Details;
+            ?? OtherAction?.Details
+            ?? (_missingOnlineOnlyPaths.Count > 0
+                ? VirtualFileUserFacingCopy.CreateMissingOnlineOnlyMessage(_missingOnlineOnlyPaths.ToArray())
+                : null);
+
+        /// <summary>
+        /// Gets the exact retry scope only if it accounts for every outstanding issue.
+        /// </summary>
+        public IReadOnlyList<string> MissingOnlineOnlyPaths =>
+            _requiresUserAction || HasDeferredLocalPaths || OtherAction is not null ? [] : _missingOnlineOnlyPaths.ToArray();
+
+        private SyncActivity? OtherAction => Activities.FirstOrDefault(static activity =>
+            activity.RequiresUserAction && !activity.IsMissingOnlineOnlyFile);
 
         /// <summary>
         /// Records an emitted activity while keeping the retained result history bounded.
@@ -61,7 +76,11 @@ namespace Cotton.Sync
             ArgumentOutOfRangeException.ThrowIfNegative(maximumStoredActivities);
 
             _totalActivityCount++;
-            if (activity.RequiresUserAction)
+            if (activity.IsMissingOnlineOnlyFile)
+            {
+                TrackMissingOnlineOnlyFile(activity.RelativePath);
+            }
+            else if (activity.RequiresUserAction)
             {
                 _requiresUserAction = true;
                 _actionRequiredMessage ??= activity.Details;
@@ -74,6 +93,18 @@ namespace Cotton.Sync
             }
 
             IsActivityListTruncated = true;
+        }
+
+        private void TrackMissingOnlineOnlyFile(string relativePath)
+        {
+            if (_requiresUserAction || !_missingOnlineOnlyPaths.Add(relativePath)
+                || _missingOnlineOnlyPaths.Count <= SyncRunScope.MaximumMissingOnlineOnlyPaths)
+            {
+                return;
+            }
+
+            _missingOnlineOnlyPaths.Clear();
+            RecordActionRequired(VirtualFileUserFacingCopy.RemoteOnlyLocalChangeRequiresActionMessage);
         }
 
         /// <summary>

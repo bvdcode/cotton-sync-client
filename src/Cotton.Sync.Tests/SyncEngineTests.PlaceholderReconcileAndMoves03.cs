@@ -54,8 +54,10 @@ namespace Cotton.Sync.Tests
             });
         }
 
-        [Test]
-        public async Task RunOnceAsync_WithScopedWindowsVirtualFilesMovesNestedDirectorySubtreeInOnePass()
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task RunOnceAsync_WithScopedWindowsVirtualFilesMovesNestedDirectorySubtreeInOnePass(
+            bool sourceRootDeleted)
         {
             const string oldDirectoryPath = "Source/Album";
             const string oldNestedDirectoryPath = "Source/Album/Disc1";
@@ -107,17 +109,20 @@ namespace Cotton.Sync.Tests
                 Pair(SyncPairMaterializationMode.WindowsVirtualFiles),
                 new SyncRunOptions
                 {
-                    Scope = SyncRunScope.ForLocalChangedPaths(
-                    [
-                        "Source",
-                        oldDirectoryPath,
-                        oldNestedDirectoryPath,
-                        oldFilePath,
-                        "Target",
-                        newDirectoryPath,
-                        newNestedDirectoryPath,
-                        newFilePath,
-                    ]),
+                    MaximumRemoteDeletesPerRun = sourceRootDeleted ? 1 : 2,
+                    Scope = sourceRootDeleted
+                        ? SyncRunScope.ForLocalChangedPaths([oldDirectoryPath, newDirectoryPath], [oldDirectoryPath])
+                        : SyncRunScope.ForLocalChangedPaths(
+                        [
+                            "Source",
+                            oldDirectoryPath,
+                            oldNestedDirectoryPath,
+                            oldFilePath,
+                            "Target",
+                            newDirectoryPath,
+                            newNestedDirectoryPath,
+                            newFilePath,
+                        ]),
                 });
 
             SyncStateEntry? oldDirectoryState = await stateStore.GetAsync("pair-a", oldDirectoryPath);
@@ -129,13 +134,10 @@ namespace Cotton.Sync.Tests
             Assert.Multiple(() =>
             {
                 Assert.That(remoteDirectories.Creates.Select(call => call.Name), Is.EqualTo(new[] { "Album", "Disc1" }));
-                Assert.That(
-                    remoteDirectories.Deletes,
-                    Is.EqualTo(new[]
-                    {
-                        (oldNestedDirectory.Node.Id, false),
-                        (oldDirectory.Node.Id, false),
-                    }));
+                (Guid, bool)[] expectedDeletes = sourceRootDeleted
+                    ? [(oldDirectory.Node.Id, false)]
+                    : [(oldNestedDirectory.Node.Id, false), (oldDirectory.Node.Id, false)];
+                Assert.That(remoteDirectories.Deletes, Is.EqualTo(expectedDeletes));
                 Assert.That(remoteFiles.Moves, Has.Count.EqualTo(1));
                 Assert.That(remoteFiles.Moves[0].RelativePath, Is.EqualTo(newFilePath));
                 Assert.That(remoteFiles.DownloadCalls, Is.Empty);

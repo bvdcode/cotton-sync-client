@@ -63,6 +63,8 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 Assert.That(statusCard, Does.Contain("Text=\"{Binding DashboardStatusDetails}\""));
                 Assert.That(statusCard, Does.Contain("Text=\"{Binding DashboardWorkDetails}\""));
                 Assert.That(statusCard, Does.Contain("Value=\"{Binding CurrentWorkProgressValue}\""));
+                Assert.That(statusCard, Does.Contain("IsVisible=\"{Binding ShowDashboardProgress}\""));
+                Assert.That(statusCard, Does.Not.Contain("IsVisible=\"{Binding HasCurrentWorkProgress}\""));
                 Assert.That(statusCard, Does.Contain("Command=\"{Binding ApproveRemoteMassDeleteCommand}\""));
                 Assert.That(statusCard, Does.Not.Contain("IsVisible=\"{Binding IsStatusCardVisible}\""));
             });

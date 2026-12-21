@@ -2,7 +2,6 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Sync.State;
-using Cotton.Sync.VirtualFiles;
 using static Cotton.Sync.SyncBaselineFactory;
 using static Cotton.Sync.SyncFileStateEvaluator;
 
@@ -113,13 +112,7 @@ namespace Cotton.Sync
                 return;
             }
 
-            SyncActivityReporter.ReportActivity(
-                context.Result,
-                context.Options,
-                SyncActivityKind.Skipped,
-                context.RelativePath,
-                VirtualFileUserFacingCopy.RemoteOnlyLocalChangeRequiresActionMessage,
-                requiresUserAction: true);
+            SyncActivityReporter.ReportMissingOnlineOnlyFile(context.Result, context.Options, context.RelativePath);
         }
 
         private async Task ReconcileRemoteDeletedOnlineOnlyPlaceholderAsync(SyncFileReconciliationContext context)

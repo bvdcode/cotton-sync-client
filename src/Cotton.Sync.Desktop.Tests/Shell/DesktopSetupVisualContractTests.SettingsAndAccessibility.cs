@@ -145,8 +145,8 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 Assert.That(mainWindowXaml, Does.Contain("ToolTip.Tip=\"{Binding DashboardStatusDetails}\""));
                 Assert.That(mainWindowXaml, Does.Contain("Text=\"{Binding DashboardWorkDetails}\""));
                 Assert.That(mainWindowXaml, Does.Contain("ToolTip.Tip=\"{Binding DashboardWorkDetails}\""));
-                Assert.That(mainWindowXaml, Does.Contain("Text=\"{Binding CurrentWorkProgressHeaderDetails}\""));
-                Assert.That(mainWindowXaml, Does.Contain("ToolTip.Tip=\"{Binding CurrentWorkProgressHeaderDetails}\""));
+                Assert.That(mainWindowXaml, Does.Contain("Text=\"{Binding DashboardHeaderDetails}\""));
+                Assert.That(mainWindowXaml, Does.Contain("ToolTip.Tip=\"{Binding DashboardHeaderDetails}\""));
                 Assert.That(mainWindowXaml, Does.Contain("Text=\"{Binding Message}\""));
                 Assert.That(mainWindowXaml, Does.Contain("ToolTip.Tip=\"{Binding Message}\""));
                 Assert.That(mainWindowXaml, Does.Contain("Text=\"{Binding CurrentOperation}\""));

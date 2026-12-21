@@ -13,7 +13,7 @@ namespace Cotton.Sync.App.Runners
     /// <summary>
     /// Manages runtime state and one-shot synchronization requests for one sync pair.
     /// </summary>
-    public class SyncPairRunner : ISyncPairRunner
+    public partial class SyncPairRunner : ISyncPairRunner
     {
         private readonly SemaphoreSlim _operationGate = new(1, 1);
         private readonly ILogger<SyncPairRunner> _logger;
@@ -111,39 +111,6 @@ namespace Cotton.Sync.App.Runners
             }
         }
 
-        /// <inheritdoc />
-        public async Task SyncNowAsync(CancellationToken cancellationToken = default)
-        {
-            await SyncNowAsync(SyncRunRequest.Full, cancellationToken).ConfigureAwait(false);
-        }
-
-        /// <inheritdoc />
-        public async Task SyncNowAsync(SyncRunRequest request, CancellationToken cancellationToken = default)
-        {
-            ArgumentNullException.ThrowIfNull(request);
-            if (!_requestQueue.TryStart(request))
-            {
-                return;
-            }
-
-            try
-            {
-                bool runAgain;
-                do
-                {
-                    SyncRunRequest activeRequest = _requestQueue.GetActiveRequest();
-                    await RunSingleSyncAsync(activeRequest, cancellationToken).ConfigureAwait(false);
-                    runAgain = _requestQueue.CompletePassOrTakeQueued();
-                }
-                while (runAgain);
-            }
-            catch (Exception exception)
-            {
-                _requestQueue.FinishAfterFailure(exception);
-                throw;
-            }
-        }
-
         private async Task RunSingleSyncAsync(SyncRunRequest request, CancellationToken cancellationToken)
         {
             await _operationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -170,7 +137,7 @@ namespace Cotton.Sync.App.Runners
                         syncScope,
                         _syncPair.Id,
                         request.Causes,
-                        request.LocalChangedPaths.Count);
+                        request.LocalChangedPaths.Count + request.MissingOnlineOnlyPaths.Count);
                     _statusController.SetState(SyncPairRunState.Syncing);
                     await _retryExecutor.RunAsync(request, syncCancellation.Token).ConfigureAwait(false);
                     _statusController.SetSuccessfulSyncState(request);
@@ -179,7 +146,7 @@ namespace Cotton.Sync.App.Runners
                         syncScope,
                         _syncPair.Id,
                         request.Causes,
-                        request.LocalChangedPaths.Count);
+                        request.LocalChangedPaths.Count + request.MissingOnlineOnlyPaths.Count);
                 }
                 catch (Exception exception)
                 {
@@ -371,6 +338,10 @@ namespace Cotton.Sync.App.Runners
 
         private string GetLoggedSyncScope(SyncRunRequest request)
         {
+            if (request.MissingOnlineOnlyPaths.Count != 0)
+            {
+                return "online-only verification";
+            }
             if (!request.IsFull)
             {
                 return "scoped";

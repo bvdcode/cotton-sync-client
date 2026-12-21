@@ -272,6 +272,13 @@ namespace Cotton.Sync
 
             SyncRunOptions runOptions = options ?? new SyncRunOptions();
             SyncRunOptionsValidator.Validate(runOptions);
+            if (runOptions.Scope.MissingOnlineOnlyPaths.Count > 0)
+            {
+                MissingOnlineOnlyFileVerifier verifier = new(
+                    _stateStore, _localMetadataPathLookupScanner, _remoteFilePlaceholderWriter as ILocalPlaceholderFileIdReader);
+                return await verifier.VerifyAsync(syncPair, runOptions, cancellationToken).ConfigureAwait(false);
+            }
+
             DateTime startedAtUtc = DateTime.UtcNow;
             bool initialWindowsVirtualFilesStreamingCanApply =
                 _initialVirtualFilesStreamingPlanner.CanRun(syncPair, runOptions);
