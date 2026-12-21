@@ -2,6 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Sync.App.Preferences;
+using Cotton.Sync.App.SyncPairs;
 using Cotton.Sync.Desktop.Platform;
 using Cotton.Sync.Desktop.Startup;
 
@@ -97,16 +98,21 @@ namespace Cotton.Sync.Desktop.Shell
 
         private IReadOnlyList<DesktopSyncPairSnapshot> CreatePairs(DateTime syncedAt)
         {
+            if (scenario == DesktopVisualSmokeScenario.VirtualFilesSeeding)
+            {
+                return CreateDashboardPairs(syncedAt, SyncPairMode.WindowsVirtualFiles);
+            }
+
             return scenario is DesktopVisualSmokeScenario.Connecting
                 or DesktopVisualSmokeScenario.SignInError
                 or DesktopVisualSmokeScenario.AddFolder
                 or DesktopVisualSmokeScenario.AddFolderManyRemoteFolders
                 or DesktopVisualSmokeScenario.EmptyDashboard
                 ? []
-                : CreateDashboardPairs(syncedAt);
+                : CreateDashboardPairs(syncedAt, SyncPairMode.FullMirror);
         }
 
-        private IReadOnlyList<DesktopSyncPairSnapshot> CreateDashboardPairs(DateTime syncedAt)
+        private IReadOnlyList<DesktopSyncPairSnapshot> CreateDashboardPairs(DateTime syncedAt, SyncPairMode documentsMode)
         {
             return
             [
@@ -121,7 +127,8 @@ namespace Cotton.Sync.Desktop.Shell
                     1842,
                     scenario == DesktopVisualSmokeScenario.Error
                         ? DesktopActionRequiredMessageResolver.MissingDesktopSyncChangesApiMessage
-                        : null),
+                        : null,
+                    Mode: documentsMode),
                 new DesktopSyncPairSnapshot(
                     VisualSmokeFixtureIds.PhotosPairId,
                     "Camera uploads",

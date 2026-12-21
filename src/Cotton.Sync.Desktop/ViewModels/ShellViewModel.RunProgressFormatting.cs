@@ -238,28 +238,29 @@ namespace Cotton.Sync.Desktop.ViewModels
 
         private static string CreateSingleRunProgressDetails(DesktopRunProgressSnapshot progress)
         {
-            string label = GetRunStageLabel(progress.Stage);
-            string details = CreateRunProgressDetails(progress);
-            string stageDetails;
-            if (string.IsNullOrWhiteSpace(details))
-            {
-                stageDetails = label;
-            }
-            else if (IsStartingCountedRunProgress(progress)
-                || (!progress.FilesTotal.HasValue
-                    && (progress.FilesCompleted <= 0 || progress.Stage == SyncRunProgressStage.FinalizingCloudFiles)))
-            {
-                stageDetails = details;
-            }
-            else
-            {
-                stageDetails = label + " · " + details;
-            }
-
+            string stageDetails = CreateRunStageDetails(progress);
             string context = CreateRunContextDetails(progress);
             return string.IsNullOrWhiteSpace(context)
                 ? stageDetails
                 : stageDetails + " · " + context;
+        }
+
+        private static string CreateRunStageDetails(DesktopRunProgressSnapshot progress)
+        {
+            string label = GetRunStageLabel(progress.Stage);
+            string details = CreateRunProgressDetails(progress);
+            if (string.IsNullOrWhiteSpace(details))
+            {
+                return label;
+            }
+            if (IsStartingCountedRunProgress(progress)
+                || (!progress.FilesTotal.HasValue
+                    && (progress.FilesCompleted <= 0 || progress.Stage == SyncRunProgressStage.FinalizingCloudFiles)))
+            {
+                return details;
+            }
+
+            return label + " · " + details;
         }
 
         private static string CreateRunContextDetails(DesktopRunProgressSnapshot progress)

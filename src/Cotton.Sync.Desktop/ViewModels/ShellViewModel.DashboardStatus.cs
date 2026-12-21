@@ -44,9 +44,14 @@ namespace Cotton.Sync.Desktop.ViewModels
                     return HasCurrentTransfer ? CreateActiveTransferDetails() : string.Empty;
                 }
 
-                string summary = _runProgressByPair.Count == 1
-                    ? _runProgressByPair.Values.First().CurrentPath
-                    : CurrentRunProgressDetails;
+                string summary = CurrentRunProgressDetails;
+                if (_runProgressByPair.Count == 1)
+                {
+                    DesktopRunProgressSnapshot progress = _runProgressByPair.Values.First();
+                    summary = IsOpenEndedPlaceholderCreation(progress) && progress.FilesCompleted > 0
+                        ? FormatReadyCloudItems(progress.FilesCompleted)
+                        : progress.CurrentPath;
+                }
                 return CreateHeaderDetails(summary, CurrentWorkProgressSecondaryDetails);
             }
         }

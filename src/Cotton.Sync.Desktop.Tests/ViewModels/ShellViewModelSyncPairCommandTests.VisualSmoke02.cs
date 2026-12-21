@@ -90,13 +90,14 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
                 Assert.That(viewModel.GlobalStatus, Is.EqualTo("Syncing"));
                 Assert.That(viewModel.HasCurrentWorkProgress, Is.True);
                 Assert.That(viewModel.CurrentWorkProgressTitle, Is.EqualTo("Cloud"));
+                Assert.That(viewModel.DashboardWorkDetails, Is.EqualTo("118054 cloud items ready"));
                 Assert.That(
                     viewModel.CurrentWorkProgressDetails,
                     Is.EqualTo("Making cloud files available \u00B7 118054 cloud items ready \u00B7 scanning cloud \u00B7 saving state"));
                 Assert.That(viewModel.CurrentWorkProgressSecondaryDetails, Is.Empty);
                 Assert.That(viewModel.CurrentWorkProgressHeaderRateDetails, Does.Not.Contain("left"));
                 Assert.That(viewModel.IsCurrentWorkProgressIndeterminate, Is.True);
-                Assert.That(viewModel.CurrentWorkProgressAutomationName, Is.EqualTo("Open-ended cloud file progress"));
+                Assert.That(viewModel.CurrentWorkProgressAutomationName, Is.EqualTo(viewModel.CurrentWorkProgressDetails));
                 Assert.That(row.CurrentOperation, Is.EqualTo("Preparing cloud files"));
                 Assert.That(row.CurrentProgressAutomationName, Is.EqualTo("Open-ended cloud file progress"));
             });
