@@ -35,6 +35,14 @@ namespace Cotton.Sync.Remote
             CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// Moves a directory and its contents to another parent while preserving their identities.
+        /// </summary>
+        Task<NodeDto> MoveDirectoryAsync(
+            Guid nodeId,
+            Guid parentNodeId,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Deletes a remote directory entry.
         /// </summary>
         Task DeleteDirectoryAsync(

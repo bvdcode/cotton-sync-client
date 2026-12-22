@@ -254,6 +254,21 @@ namespace Cotton.Sync.Tests
 
             public List<(Guid NodeId, string Name)> Renames { get; } = [];
 
+            public List<(Guid NodeId, Guid ParentNodeId)> DirectoryMoves { get; } = [];
+
+            public Task<NodeDto> MoveDirectoryAsync(Guid nodeId, Guid parentNodeId,
+                CancellationToken cancellationToken = default)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                NodeDto original = ExistingDirectories.Single(node => node.Id == nodeId);
+                DirectoryMoves.Add((nodeId, parentNodeId));
+                return Task.FromResult(new NodeDto
+                {
+                    Id = nodeId, ParentId = parentNodeId, Name = original.Name,
+                    CreatedAt = original.CreatedAt, UpdatedAt = original.UpdatedAt,
+                });
+            }
+
             public Task<NodeDto> RenameDirectoryAsync(Guid nodeId, string name,
                 CancellationToken cancellationToken = default)
             {

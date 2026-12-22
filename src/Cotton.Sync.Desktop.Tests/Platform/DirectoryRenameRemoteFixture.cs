@@ -89,13 +89,28 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         public Task<NodeDto> RenameDirectoryAsync(Guid nodeId, string name,
             CancellationToken cancellationToken = default)
         {
+            NodeDto node = _directories.Values.Single(child => child.Id == nodeId);
+            return RelocateDirectoryAsync(nodeId, node.ParentId!.Value, name, cancellationToken);
+        }
+
+        public Task<NodeDto> MoveDirectoryAsync(Guid nodeId, Guid parentNodeId,
+            CancellationToken cancellationToken = default)
+        {
+            NodeDto node = _directories.Values.Single(child => child.Id == nodeId);
+            return RelocateDirectoryAsync(nodeId, parentNodeId, node.Name, cancellationToken);
+        }
+
+        private Task<NodeDto> RelocateDirectoryAsync(Guid nodeId, Guid parentNodeId, string name,
+            CancellationToken cancellationToken)
+        {
             cancellationToken.ThrowIfCancellationRequested();
             KeyValuePair<string, NodeDto> source = _directories.Single(entry => entry.Value.Id == nodeId);
-            string parentPath = source.Key[..(source.Key.Length - source.Value.Name.Length)];
+            string parentPath = parentNodeId == root.Id ? string.Empty
+                : _directories.Single(entry => entry.Value.Id == parentNodeId).Key + "/";
             _directories.Remove(source.Key);
             NodeDto renamed = new()
             {
-                Id = source.Value.Id, ParentId = source.Value.ParentId, Name = name,
+                Id = source.Value.Id, ParentId = parentNodeId, Name = name,
                 CreatedAt = source.Value.CreatedAt, UpdatedAt = DateTime.UtcNow,
             };
             _directories.Add(parentPath + name, renamed);

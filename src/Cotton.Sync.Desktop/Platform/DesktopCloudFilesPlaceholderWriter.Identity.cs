@@ -35,6 +35,29 @@ namespace Cotton.Sync.Desktop.Platform
             }
         }
 
+        public Guid? ReadDirectoryId(SyncPair syncPair, string relativePath)
+        {
+            if (!TryCreateSyncPairSettings(syncPair.SyncPairId, syncPair.LocalRootPath,
+                syncPair.RemoteRootNodeId, out SyncPairSettings settings))
+            {
+                return null;
+            }
+
+            try
+            {
+                byte[] bytes = _cloudFilesAdapter.GetPlaceholderIdentity(settings, relativePath);
+                WindowsCloudFilesDirectoryPlaceholderIdentity identity = WindowsCloudFilesDirectoryPlaceholderIdentity.Parse(bytes);
+                return identity.SyncPairId == settings.Id && identity.RemoteRootNodeId == settings.RemoteRootNodeId
+                    ? identity.NodeId : null;
+            }
+            catch (Exception exception) when (IsRecoverablePlaceholderFailure(exception)
+                || exception is System.Text.Json.JsonException)
+            {
+                _logger.LogWarning(exception, "Could not verify the Cloud Files directory identity of {RelativePath}.", relativePath);
+                return null;
+            }
+        }
+
         private bool TryCreateSyncPairSettings(
             string pairId, string localRootPath, Guid remoteRootNodeId,
             out SyncPairSettings syncPair)

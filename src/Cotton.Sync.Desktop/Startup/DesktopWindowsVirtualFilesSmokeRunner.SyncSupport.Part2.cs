@@ -108,6 +108,17 @@ namespace Cotton.Sync.Desktop.Startup
                 throw new InvalidOperationException("Non-empty preservation smoke must not delete remote directories.");
             }
 
+            public Task<NodeDto> MoveDirectoryAsync(Guid nodeId, Guid parentNodeId,
+                CancellationToken cancellationToken = default)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                NodeDto node = _children.Values.Single(child => child.Id == nodeId);
+                _children.Remove((node.ParentId!.Value, node.Name));
+                node.ParentId = parentNodeId;
+                _children.Add((parentNodeId, node.Name), node);
+                return Task.FromResult(node);
+            }
+
             public record CreateDirectoryCall(Guid ParentNodeId, string Name, NodeDto ReturnedNode);
         }
 

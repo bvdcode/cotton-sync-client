@@ -56,6 +56,13 @@ namespace Cotton.Sync.Remote
         }
 
         /// <inheritdoc />
+        public Task<NodeDto> MoveDirectoryAsync(Guid nodeId, Guid parentNodeId,
+            CancellationToken cancellationToken = default)
+        {
+            return _nodes.MoveAsync(nodeId, parentNodeId, cancellationToken);
+        }
+
+        /// <inheritdoc />
         public Task DeleteDirectoryAsync(
             Guid nodeId,
             bool skipTrash = false,

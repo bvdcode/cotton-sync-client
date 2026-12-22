@@ -14,6 +14,7 @@ namespace Cotton.Sync.Desktop.Platform
     internal partial class DesktopCloudFilesPlaceholderWriter :
         IRemoteFilePlaceholderBatchWriter,
         ILocalPlaceholderFileIdReader,
+        ILocalPlaceholderDirectoryIdReader,
         IRemoteFilePlaceholderPopulationObserver,
         IRemoteFileMaterializationObserver,
         IRemoteDirectoryMaterializationObserver,
