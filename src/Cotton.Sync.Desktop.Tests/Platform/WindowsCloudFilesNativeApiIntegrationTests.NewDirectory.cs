@@ -21,8 +21,11 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         [TestCase(true, false)]
         [TestCase(false, true)]
         [TestCase(true, true)]
+        [TestCase(false, false, true)]
+        [TestCase(true, true, true)]
         [Explicit("Registers a temporary Windows Cloud Files sync root.")]
-        public async Task SyncNewDirectory_ThenRenamePreservesCloudFilesIdentity(bool fullReconcile, bool? hydratedFile)
+        public async Task SyncNewDirectory_ThenRenamePreservesCloudFilesIdentity(
+            bool fullReconcile, bool? hydratedFile, bool moveParentAndChild = false)
         {
             string root = Path.Combine(Path.GetTempPath(), "cotton-cloud-files-new-folder-" + Guid.NewGuid().ToString("N"));
             string statePath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".db");
@@ -92,6 +95,47 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                         PlaceholderHydrationState = hydratedFile.Value
                             ? SyncPlaceholderHydrationState.Hydrated : SyncPlaceholderHydrationState.RemoteOnly,
                     });
+                }
+
+                if (moveParentAndChild)
+                {
+                    string destination = "New folder";
+                    Directory.Move(Path.Combine(root, "Backups"), Path.Combine(root, "Archive"));
+                    Directory.Move(Path.Combine(root, "Archive", destination), Path.Combine(root, destination));
+                    LocalPathRename[] moves = [new("Backups", "Archive"), new("Archive/New folder", destination)];
+                    SyncRunOptions nested = new()
+                    {
+                        Scope = fullReconcile ? SyncRunScope.ForFull(moves) :
+                            SyncRunScope.ForLocalChangedPaths(["Backups", "Archive", "Archive/New folder", destination], [], moves),
+                    };
+                    SyncRunResult moved = await engine.RunOnceAsync(syncPair, nested);
+                    Assert.That(moved.RequiresUserAction, Is.False);
+                    foreach (string path in new[] { "Archive", destination })
+                    {
+                        SyncStateEntry state = (await stateStore.GetAsync(syncPair.SyncPairId, path))!;
+                        nativeApi.SetInSyncState(Path.Combine(root, path));
+                        adapter.CreateDirectoryPlaceholder(WindowsCloudFilesDirectoryRequestFactory.Create(pair, state, path));
+                    }
+                    string targetFile = destination + "/" + file.Name;
+                    adapter.CreateFilePlaceholder(new(syncPair.SyncPairId, root, pair.RemoteRootNodeId, targetFile, file,
+                        hydratedFile == true ? SyncPlaceholderHydrationState.Hydrated : SyncPlaceholderHydrationState.RemoteOnly));
+                    DesktopCloudFilesPlaceholderWriter reader = new(cloudFilesAdapter: adapter);
+                    SyncEngine restarted = new(new LocalFileScanner(), remote, remote,
+                        new SqliteSyncStateStore(statePath), remoteDirectories: remote);
+                    SyncRunResult repeated = await restarted.RunOnceAsync(syncPair);
+                    Assert.Multiple(() =>
+                    {
+                        Assert.That(reader.ReadDirectoryId(syncPair, destination), Is.EqualTo(original.NodeId));
+                        Assert.That(reader.ReadFileId(syncPair, targetFile), Is.EqualTo(file.Id));
+                        Assert.That(repeated.RequiresUserAction, Is.False);
+                        Assert.That(remote.Creates, Is.EqualTo(2));
+                        Assert.That(remote.Renames, Is.EqualTo(2));
+                        Assert.That(remote.Deletes, Is.Zero);
+                        Assert.That(Directory.GetFileSystemEntries(Path.Combine(root, "Archive")), Is.Empty);
+                    });
+                    Assert.That((await ReadExternallyAsync(Path.Combine(root, targetFile))).Trim().ToLowerInvariant(),
+                        Is.EqualTo(contentHash));
+                    return;
                 }
 
                 foreach (string name in new[] { "Reports", "Final reports", "Archived reports" })

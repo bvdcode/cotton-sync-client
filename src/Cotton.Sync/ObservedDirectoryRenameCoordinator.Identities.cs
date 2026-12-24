@@ -28,6 +28,12 @@ namespace Cotton.Sync
             }
 
             List<SyncStateEntry> sources = await LoadSourcesAsync(context, candidates).ConfigureAwait(false);
+            if (!context.Options.Scope.IsFull && await ExpandInferredTargetsAsync(
+                    context, candidates, sources, directoryIdentityReader).ConfigureAwait(false))
+            {
+                sources = await LoadSourcesAsync(context, candidates).ConfigureAwait(false);
+            }
+
             HashSet<Guid> seen = [];
             Dictionary<string, string> verified = new(StringComparer.OrdinalIgnoreCase);
             foreach (SyncStateEntry source in sources.OrderBy(entry => GetPathDepth(entry.RelativePath)))
@@ -44,8 +50,8 @@ namespace Cotton.Sync
                     throw UnconfirmedMove(source, path);
                 }
 
-                bool covered = IsCoveredByParent(verified, sourceKey, key);
-                if (!covered && !context.Options.Scope.IsFull && !context.DirectoryStateByPath.ContainsKey(sourceKey))
+                string? afterParentMove = PathAfterParentMove(verified, sourceKey);
+                if (afterParentMove is null && !context.Options.Scope.IsFull && !context.DirectoryStateByPath.ContainsKey(sourceKey))
                 {
                     await LoadMoveSourceAsync(context, source, sourceKey, path).ConfigureAwait(false);
                 }
@@ -56,13 +62,60 @@ namespace Cotton.Sync
                     throw UnconfirmedMove(source, path);
                 }
                 verified.Add(sourceKey, key);
-                if (!covered)
+                if (!string.Equals(afterParentMove, key, StringComparison.OrdinalIgnoreCase))
                 {
                     targets[sourceKey] = key;
                     inferred.Add(sourceKey);
                 }
             }
             return inferred;
+        }
+
+        private async Task<bool> ExpandInferredTargetsAsync(SyncRunContext context,
+            Dictionary<Guid, string> candidates, List<SyncStateEntry> sources, ILocalPlaceholderDirectoryIdReader reader)
+        {
+            HashSet<string> scanned = context.Options.Scope.LocalRenames
+                .Select(rename => SyncPath.ToKey(rename.TargetPath)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            int initialCount = context.LocalDirectoriesByPath.Count;
+            foreach (string target in sources.Select(source => candidates[source.RemoteNodeId!.Value]).OrderBy(GetPathDepth))
+            {
+                if (!HasScannedAncestor(target, scanned))
+                {
+                    await ExpandTargetAsync(context, context.LocalDirectoriesByPath[target].RelativePath).ConfigureAwait(false);
+                    scanned.Add(target);
+                }
+            }
+            if (context.LocalDirectoriesByPath.Count == initialCount)
+            {
+                return false;
+            }
+
+            Dictionary<Guid, string> expanded = FindDisplacedDirectories(context, reader);
+            foreach (SyncStateEntry source in sources)
+            {
+                Guid id = source.RemoteNodeId!.Value;
+                if (expanded.GetValueOrDefault(id) != candidates[id])
+                {
+                    throw UnconfirmedMove(source, context.LocalDirectoriesByPath[candidates[id]].RelativePath);
+                }
+            }
+            foreach ((Guid id, string target) in expanded)
+            {
+                candidates[id] = target;
+            }
+            return true;
+        }
+
+        private static bool HasScannedAncestor(string path, HashSet<string> scanned)
+        {
+            for (string key = path; key.Length > 0; key = GetParentPath(key))
+            {
+                if (scanned.Contains(key))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static bool IsOccupied(SyncRunContext context, string sourceKey, string key)
@@ -72,16 +125,16 @@ namespace Cotton.Sync
                 || context.RemoteDirectoriesByPath.ContainsKey(key) || context.RemoteFilesByPath.ContainsKey(key);
         }
 
-        private static bool IsCoveredByParent(Dictionary<string, string> verified, string sourceKey, string targetKey)
+        private static string? PathAfterParentMove(Dictionary<string, string> moves, string sourceKey)
         {
             for (string parent = GetParentPath(sourceKey); parent.Length > 0; parent = GetParentPath(parent))
             {
-                if (verified.TryGetValue(parent, out string? target))
+                if (moves.TryGetValue(parent, out string? target))
                 {
-                    return string.Equals(ReplacePathPrefix(sourceKey, parent, target), targetKey, StringComparison.OrdinalIgnoreCase);
+                    return ReplacePathPrefix(sourceKey, parent, target);
                 }
             }
-            return false;
+            return null;
         }
 
         private async Task<List<SyncStateEntry>> LoadSourcesAsync(SyncRunContext context, Dictionary<Guid, string> candidates)

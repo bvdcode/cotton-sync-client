@@ -28,11 +28,14 @@ namespace Cotton.Sync
             }
 
             Dictionary<string, string> targets = new(LocalRenameTargetResolver.Resolve(
-                context.DirectoryStateByPath, context.Options.Scope.LocalRenames), StringComparer.OrdinalIgnoreCase);
+                context.DirectoryStateByPath, context.Options.Scope.LocalRenames, includeDescendants: true),
+                StringComparer.OrdinalIgnoreCase);
             IReadOnlySet<string> inferred = await AddIdentityTargetsAsync(context, targets).ConfigureAwait(false);
-            foreach ((string sourceKey, string targetKey) in targets.OrderBy(item => GetPathDepth(item.Key)))
+            Dictionary<string, string> relocated = new(StringComparer.OrdinalIgnoreCase);
+            foreach ((string originalKey, string targetKey) in targets.OrderBy(item => GetPathDepth(item.Key)))
             {
                 context.CancellationToken.ThrowIfCancellationRequested();
+                string sourceKey = PathAfterParentMove(relocated, originalKey) ?? originalKey;
                 if (!context.DirectoryStateByPath.TryGetValue(sourceKey, out SyncStateEntry? source)
                     || context.LocalDirectoriesByPath.ContainsKey(sourceKey)
                     || !context.LocalDirectoriesByPath.TryGetValue(targetKey, out LocalDirectorySnapshot? target)
@@ -53,8 +56,7 @@ namespace Cotton.Sync
                     continue;
                 }
 
-                await ExpandTargetAsync(context, target.RelativePath).ConfigureAwait(false);
-                if (inferred.Contains(sourceKey)
+                if (inferred.Contains(originalKey)
                     && directoryIdentityReader!.ReadDirectoryId(context.SyncPair, target.RelativePath) != source.RemoteNodeId)
                 {
                     throw UnconfirmedMove(source, target.RelativePath);
@@ -75,7 +77,8 @@ namespace Cotton.Sync
                 MoveRemoteSubtree(context.RemoteFilesByPath, sourceKey, sourcePath, targetPath,
                     (entry, path) => new RemoteFileSnapshot { RelativePath = path, File = entry.File },
                     entry => entry.RelativePath);
-                SyncActivityReporter.Record(context.Result, context.Options, SyncActivityKind.Converged,
+                relocated.Add(originalKey, targetKey);
+                SyncActivityReporter.Record(context.Result, context.Options, SyncActivityKind.Moved,
                     target.RelativePath, "Moved remote folder while preserving its identity.");
             }
         }
