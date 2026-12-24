@@ -82,7 +82,9 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             Assert.That(recent.Descendants().Any(element =>
                 element.Attribute("Text")?.Value == "{Binding RecentOperation}"), Is.True);
             Assert.That(progress.Attribute("AutomationProperties.Name")?.Value, Is.EqualTo("{Binding RecentProgressName}"));
-            Assert.That(details.Attribute("AutomationProperties.Name")?.Value, Is.EqualTo("{Binding RecentProgressDetails}"));
+            Assert.That(details.Parent?.Name.LocalName, Is.EqualTo("Label"));
+            Assert.That(details.Parent?.Attribute("Target")?.Value, Is.EqualTo("{Binding #RecentFileProgress}"));
+            Assert.That(details.Parent?.Attribute("AutomationProperties.Name")?.Value, Is.EqualTo("{Binding RecentProgressDetails}"));
         }
 
         [Test]
