@@ -143,8 +143,7 @@ namespace Cotton.Sync.Desktop.Platform
                 request.LocalRootPath, request.RelativePath,
                 $"Expected pair={syncPairId:D}, root={request.RemoteRootNodeId:D}, node={request.RemoteDirectory.Id:D}; "
                 + $"found pair={identity.SyncPairId:D}, root={identity.RemoteRootNodeId:D}, node={identity.NodeId:D}, path={identity.RelativePath}.");
-            throw new InvalidOperationException(
-                $"{request.RelativePath}: Existing Cloud Files directory placeholder has a foreign or stale identity.");
+            throw new InvalidOperationException(VirtualFileUserFacingCopy.CreateFolderLocationUnconfirmedMessage(request.RelativePath));
         }
 
         private void CreateRemoteDirectoryPlaceholder(

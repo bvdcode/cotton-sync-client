@@ -6,16 +6,19 @@ using Cotton.Sync.Local;
 using Cotton.Sync.Remote;
 using Cotton.Sync.State;
 using Cotton.Sync.VirtualFiles;
+using Microsoft.Extensions.Logging;
 using static Cotton.Sync.SyncPathOperations;
 
 namespace Cotton.Sync
 {
-    internal class ObservedDirectoryRenameCoordinator(
+    internal partial class ObservedDirectoryRenameCoordinator(
         IRemoteDirectorySynchronizer? remoteDirectories,
         ISyncStateStore stateStore,
         ILocalPlaceholderDirectoryIdReader? directoryIdentityReader,
         ILocalFileMetadataPathLookupScanner? localScanner,
-        SyncDirectoryReconciler directoryReconciler)
+        IRemotePathLookupCrawler? remoteScanner,
+        SyncDirectoryReconciler directoryReconciler,
+        ILogger logger)
     {
         public async Task CoalesceAsync(SyncRunContext context)
         {
@@ -26,7 +29,7 @@ namespace Cotton.Sync
 
             Dictionary<string, string> targets = new(LocalRenameTargetResolver.Resolve(
                 context.DirectoryStateByPath, context.Options.Scope.LocalRenames), StringComparer.OrdinalIgnoreCase);
-            AddIdentityTargets(context, targets);
+            IReadOnlySet<string> inferred = await AddIdentityTargetsAsync(context, targets).ConfigureAwait(false);
             foreach ((string sourceKey, string targetKey) in targets.OrderBy(item => GetPathDepth(item.Key)))
             {
                 context.CancellationToken.ThrowIfCancellationRequested();
@@ -36,13 +39,26 @@ namespace Cotton.Sync
                     || context.DirectoryStateByPath.ContainsKey(targetKey)
                     || context.RemoteDirectoriesByPath.ContainsKey(targetKey)
                     || !context.RemoteDirectoriesByPath.TryGetValue(sourceKey, out RemoteDirectorySnapshot? remote)
-                    || source.RemoteNodeId != remote.Node.Id
-                    || await HasStoredEntriesAsync(context, target.RelativePath).ConfigureAwait(false))
+                    || source.RemoteNodeId != remote.Node.Id)
                 {
                     continue;
                 }
 
+                if (await HasStoredEntriesAsync(context, target.RelativePath).ConfigureAwait(false))
+                {
+                    if (context.SyncPair.MaterializationMode == SyncPairMaterializationMode.WindowsVirtualFiles)
+                    {
+                        throw UnconfirmedMove(source, target.RelativePath);
+                    }
+                    continue;
+                }
+
                 await ExpandTargetAsync(context, target.RelativePath).ConfigureAwait(false);
+                if (inferred.Contains(sourceKey)
+                    && directoryIdentityReader!.ReadDirectoryId(context.SyncPair, target.RelativePath) != source.RemoteNodeId)
+                {
+                    throw UnconfirmedMove(source, target.RelativePath);
+                }
                 await EnsureDestinationParentAsync(context, target.RelativePath).ConfigureAwait(false);
                 NodeDto renamed = await RelocateAsync(context, remoteDirectories, remote, target).ConfigureAwait(false);
 
@@ -113,53 +129,6 @@ namespace Cotton.Sync
             foreach ((string key, LocalFileSnapshot file) in snapshot.FilesByPath)
             {
                 context.LocalFilesByPath[key] = file;
-            }
-        }
-
-        private void AddIdentityTargets(SyncRunContext context, IDictionary<string, string> targets)
-        {
-            if (directoryIdentityReader is null
-                || context.SyncPair.MaterializationMode != SyncPairMaterializationMode.WindowsVirtualFiles)
-            {
-                return;
-            }
-
-            Dictionary<Guid, string> sources = context.DirectoryStateByPath
-                .Where(entry => entry.Value.RemoteNodeId.HasValue
-                    && !context.LocalDirectoriesByPath.ContainsKey(entry.Key)
-                    && context.RemoteDirectoriesByPath.TryGetValue(entry.Key, out RemoteDirectorySnapshot? remote)
-                    && remote.Node.Id == entry.Value.RemoteNodeId)
-                .GroupBy(entry => entry.Value.RemoteNodeId!.Value)
-                .Where(group => group.Count() == 1)
-                .ToDictionary(group => group.Key, group => group.Single().Key);
-            if (sources.Count == 0)
-            {
-                return;
-            }
-
-            HashSet<string> changedKeys = context.Options.Scope.LocalChangedPaths.Select(SyncPath.ToKey)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            foreach ((string key, LocalDirectorySnapshot folder) in context.LocalDirectoriesByPath)
-            {
-                if (context.DirectoryStateByPath.ContainsKey(key) && !changedKeys.Contains(key))
-                {
-                    continue;
-                }
-
-                Guid? id = directoryIdentityReader.ReadDirectoryId(context.SyncPair, folder.RelativePath);
-                if (id.HasValue && sources.TryGetValue(id.Value, out string? sourceKey))
-                {
-                    if (context.DirectoryStateByPath.ContainsKey(key) || context.RemoteDirectoriesByPath.ContainsKey(key))
-                    {
-                        throw new InvalidDataException("The moved local folder conflicts with an existing cloud folder. Both cloud folders were kept.");
-                    }
-                    if (targets.TryGetValue(sourceKey, out string? existing)
-                        && !string.Equals(existing, key, StringComparison.OrdinalIgnoreCase))
-                    {
-                        throw new InvalidDataException("Multiple local folders claim the same cloud directory identity.");
-                    }
-                    targets[sourceKey] = key;
-                }
             }
         }
 

@@ -11,10 +11,14 @@ namespace Cotton.Sync.Tests
 {
     public partial class SyncEngineTests
     {
-        [TestCase(false, false)]
-        [TestCase(true, false)]
-        [TestCase(false, true)]
-        public async Task RunOnceAsync_RecoveryMovesOriginalCloudDirectoryWithUnrelatedChanges(bool occupiedTarget, bool newParent)
+        [TestCase(false, false, null)]
+        [TestCase(true, false, null)]
+        [TestCase(false, true, null)]
+        [TestCase(false, false, "Books")]
+        [TestCase(false, false, "Books/Reference")]
+        [TestCase(true, false, "Books")]
+        public async Task RunOnceAsync_RecoveryMovesOriginalCloudDirectoryWithUnrelatedChanges(
+            bool occupiedTarget, bool newParent, string? destinationEvent)
         {
             const string source = "Library/Books";
             string target = newParent ? "Archive/Books" : "Books";
@@ -52,17 +56,21 @@ namespace Cotton.Sync.Tests
                 [target] = original.Node.Id,
                 [target + "/" + child] = nested.Node.Id,
             });
-            SyncEngine engine = new(scanner, new DescendantPathRemoteTreeCrawler(tree), files, store,
+            DescendantPathRemoteTreeCrawler crawler = new(tree);
+            SyncEngine engine = new(scanner, crawler, files, store,
                 remoteDirectories: directories, remoteFilePlaceholderWriter: writer);
 
             SyncRunOptions options = new()
             {
-                Scope = SyncRunScope.ForLocalChangedPaths([source, target, "new.txt"], [source]),
+                Scope = destinationEvent is not null
+                    ? SyncRunScope.ForLocalChangedPaths([destinationEvent, "new.txt"])
+                    : SyncRunScope.ForLocalChangedPaths([source, target, "new.txt"], [source]),
             };
             SyncPair pair = Pair(SyncPairMaterializationMode.WindowsVirtualFiles);
             if (occupiedTarget)
             {
                 Assert.ThrowsAsync<InvalidDataException>(() => engine.RunOnceAsync(pair, options));
+                Assert.That(directories.Creates, Is.Empty);
                 Assert.That(directories.DirectoryMoves, Is.Empty);
                 Assert.That(directories.Deletes, Is.Empty);
                 Assert.That(files.Deletes, Is.Empty);
@@ -73,6 +81,8 @@ namespace Cotton.Sync.Tests
 
             Assert.Multiple(() =>
             {
+                Assert.That(crawler.FullCrawlCalls, Is.Zero);
+                Assert.That(crawler.PathCrawlCalls, Is.EqualTo(destinationEvent is not null ? 2 : 1));
                 Assert.That(directories.Creates, Has.Count.EqualTo(newParent ? 1 : 0));
                 Guid expectedParent = newParent ? directories.Creates.Single().ReturnedNode.Id : _remoteRootNodeId;
                 Assert.That(directories.DirectoryMoves, Is.EqualTo(new[] { (original.Node.Id, expectedParent) }));
@@ -87,11 +97,106 @@ namespace Cotton.Sync.Tests
             Assert.That(await store.GetAsync("pair-a", source), Is.Null);
         }
 
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public async Task RunOnceAsync_UnresolvedMovePreservesBothLocationsBeforeReconciliation(bool full, bool occupied)
+        {
+            const string source = "Library/Books/Reference";
+            const string target = "Books/Reference";
+            RemoteDirectorySnapshot original = RemoteDirectory(source);
+            RemoteDirectorySnapshot destination = RemoteDirectory(target);
+            RemoteTreeSnapshot tree = RemoteTree();
+            FakeLocalFileScanner scanner = new();
+            scanner.Directories.AddRange([LocalDirectory("Books"), LocalDirectory(target)]);
+            FakeRemoteDirectorySynchronizer directories = new();
+            FakeRemoteFileSynchronizer files = new();
+            SqliteSyncStateStore store = new(_databasePath);
+            await InsertDirectoryBaselineAsync(store, source, original.Node);
+            if (occupied)
+            {
+                tree.Directories.Add(destination);
+                await InsertDirectoryBaselineAsync(store, target, destination.Node);
+            }
+
+            DirectoryIdentityPlaceholderWriter writer = new(new Dictionary<string, Guid> { [target] = original.Node.Id });
+            SyncEngine engine = new(scanner, new DescendantPathRemoteTreeCrawler(tree), files, store,
+                remoteDirectories: directories, remoteFilePlaceholderWriter: writer);
+            SyncRunOptions options = new()
+            {
+                Scope = full ? SyncRunScope.Full : SyncRunScope.ForLocalChangedPaths([target]),
+            };
+            InvalidDataException? failure = Assert.ThrowsAsync<InvalidDataException>(() =>
+                engine.RunOnceAsync(Pair(SyncPairMaterializationMode.WindowsVirtualFiles), options));
+            Assert.Multiple(() =>
+            {
+                Assert.That(failure!.Message, Does.Contain(target).And.Not.Contain(source));
+                Assert.That(directories.Creates, Is.Empty);
+                Assert.That(directories.DirectoryMoves, Is.Empty);
+                Assert.That(directories.Deletes, Is.Empty);
+                Assert.That(files.Deletes, Is.Empty);
+            });
+            Assert.That((await store.GetAsync("pair-a", source))?.RemoteNodeId, Is.EqualTo(original.Node.Id));
+            Assert.That((await store.GetAsync("pair-a", target))?.RemoteNodeId, Is.EqualTo(occupied ? destination.Node.Id : (Guid?)null));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task RunOnceAsync_DoesNotMoveWhenSourceStillExistsOrDestinationChangesDuringVerification(bool sourceExists)
+        {
+            const string source = "Library/Books";
+            const string target = "Books";
+            RemoteDirectorySnapshot library = RemoteDirectory("Library");
+            RemoteDirectorySnapshot original = RemoteDirectory(source, library.Node.Id);
+            RemoteTreeSnapshot tree = RemoteTree();
+            tree.Directories.AddRange([library, original]);
+            FakeLocalFileScanner scanner = new();
+            scanner.Directories.AddRange([LocalDirectory("Library"), LocalDirectory(target)]);
+            if (sourceExists)
+            {
+                scanner.Directories.Add(LocalDirectory(source));
+            }
+            SqliteSyncStateStore store = new(_databasePath);
+            await InsertDirectoryBaselineAsync(store, source, original.Node);
+            FakeRemoteDirectorySynchronizer directories = new();
+            directories.ExistingDirectories.Add(original.Node);
+            DirectoryIdentityPlaceholderWriter writer = new(new Dictionary<string, Guid> { [target] = original.Node.Id })
+            {
+                ChangeAfterRead = !sourceExists,
+            };
+            SyncEngine engine = new(scanner, new DescendantPathRemoteTreeCrawler(tree), new FakeRemoteFileSynchronizer(),
+                store, remoteDirectories: directories, remoteFilePlaceholderWriter: writer);
+            SyncRunOptions options = new() { Scope = SyncRunScope.ForLocalChangedPaths([target]) };
+
+            Assert.ThrowsAsync<InvalidDataException>(() =>
+                engine.RunOnceAsync(Pair(SyncPairMaterializationMode.WindowsVirtualFiles), options));
+            Assert.That(directories.DirectoryMoves, Is.Empty);
+            Assert.That(directories.Creates, Is.Empty);
+            Assert.That(directories.Deletes, Is.Empty);
+            Assert.That((await store.GetAsync("pair-a", source))?.RemoteNodeId, Is.EqualTo(original.Node.Id));
+            Assert.That(await store.GetAsync("pair-a", target), Is.Null);
+        }
+
         private class DirectoryIdentityPlaceholderWriter(IReadOnlyDictionary<string, Guid> ids)
             : FakeRemoteFilePlaceholderWriter, ILocalPlaceholderDirectoryIdReader
         {
-            public Guid? ReadDirectoryId(SyncPair syncPair, string relativePath) =>
-                ids.TryGetValue(relativePath, out Guid id) ? id : null;
+            private bool _read;
+            public bool ChangeAfterRead { get; init; }
+
+            public Guid? ReadDirectoryId(SyncPair syncPair, string relativePath)
+            {
+                if (!ids.TryGetValue(relativePath, out Guid id))
+                {
+                    return null;
+                }
+                if (ChangeAfterRead && _read)
+                {
+                    return Guid.NewGuid();
+                }
+                _read = true;
+                return id;
+            }
         }
     }
 }

@@ -23,6 +23,19 @@ namespace Cotton.Sync.VirtualFiles
         public const string CloudFilesPlaceholderFailedMessage =
             "Windows virtual files could not make a cloud file available in File Explorer. Check diagnostics and retry sync.";
 
+        private const string FolderLocationUnconfirmedMessage =
+            "Cotton couldn't match this folder to its cloud copy. Some changes may be missing on this device or in the cloud.";
+
+        public static string CreateFolderLocationUnconfirmedMessage(string path)
+        {
+            return FolderLocationUnconfirmedMessage + Environment.NewLine + Environment.NewLine + path;
+        }
+
+        public static bool IsFolderLocationUnconfirmedMessage(string? message)
+        {
+            return message?.StartsWith(FolderLocationUnconfirmedMessage, StringComparison.Ordinal) == true;
+        }
+
         public const string CloudFilesMetadataIncompleteMessage =
             "Windows could not finish cloud file setup (0x80070299). "
             + "Affected files remain on this device. Other files can still sync.";
@@ -56,7 +69,8 @@ namespace Cotton.Sync.VirtualFiles
 
         public static bool IsCloudFilesIncompleteMessage(string? message)
         {
-            return IsMetadataIncompleteMessage(message) || IsDehydrationIncompleteMessage(message);
+            return IsMetadataIncompleteMessage(message) || IsDehydrationIncompleteMessage(message)
+                || IsFolderLocationUnconfirmedMessage(message);
         }
 
         public static string CreateMetadataIncompleteMessage(IReadOnlyList<string> paths)

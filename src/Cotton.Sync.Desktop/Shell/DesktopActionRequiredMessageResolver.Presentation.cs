@@ -27,7 +27,7 @@ namespace Cotton.Sync.Desktop.Shell
                 return VirtualFileUserFacingCopy.CloudFilesDehydrationIncompleteTitle;
             }
 
-            return VirtualFileUserFacingCopy.IsMetadataIncompleteMessage(message)
+            return VirtualFileUserFacingCopy.IsCloudFilesIncompleteMessage(message)
                 ? "Sync incomplete"
                 : "Action required";
         }

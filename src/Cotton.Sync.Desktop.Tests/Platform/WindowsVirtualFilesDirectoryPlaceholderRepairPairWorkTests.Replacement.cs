@@ -5,6 +5,7 @@ using Cotton.Sync.App.Runners;
 using Cotton.Sync.App.SyncPairs;
 using Cotton.Sync.Desktop.Platform;
 using Cotton.Sync.State;
+using Cotton.Sync.VirtualFiles;
 
 namespace Cotton.Sync.Desktop.Tests.Platform
 {
@@ -43,6 +44,18 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 Directory.Move(sourcePath, targetPath);
                 native.SetPinState(targetPath, WindowsCloudFilesPinState.Pinned);
                 native.SetInSyncState(targetPath, inSync);
+
+                FakeSyncStateStore ambiguous = new();
+                ambiguous.UpsertDirectory(pair, target, targetId);
+                ambiguous.UpsertDirectory(pair, source, sourceId);
+                byte[] before = native.GetPlaceholderIdentity(targetPath);
+                WindowsVirtualFilesDirectoryPlaceholderRepairPairWork blocked = new(new RecordingSyncPairWork(), ambiguous, adapter);
+                InvalidOperationException? failure = Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    blocked.RunOnceAsync(pair, SyncRunRequest.ForLocalChangedPaths([target])));
+                Assert.That(failure!.Message, Is.EqualTo(VirtualFileUserFacingCopy.CreateFolderLocationUnconfirmedMessage(target)));
+                Assert.That(native.GetPlaceholderIdentity(targetPath), Is.EqualTo(before));
+                Assert.That(Directory.Exists(sourcePath), Is.False);
+                Assert.That(await File.ReadAllBytesAsync(Path.Combine(targetPath, "local.bin")), Is.EqualTo(content));
 
                 await repair.RunOnceAsync(pair, SyncRunRequest.ForLocalChangedPaths([target]));
                 byte[] bytes = native.GetPlaceholderIdentity(targetPath);

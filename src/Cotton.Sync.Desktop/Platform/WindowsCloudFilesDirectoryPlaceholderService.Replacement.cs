@@ -32,7 +32,7 @@ namespace Cotton.Sync.Desktop.Platform
             {
                 if (entry.RemoteNodeId != currentNode || !string.Equals(path, entry.RelativePath, StringComparison.OrdinalIgnoreCase))
                 {
-                    throw new InvalidOperationException($"{path}: Another tracked directory still uses this Cloud Files identity ({entry.RelativePath}).");
+                    throw UnconfirmedLocation(request, path, previous, entry);
                 }
 
                 confirmed = true;
@@ -41,7 +41,7 @@ namespace Cotton.Sync.Desktop.Platform
             cancellationToken.ThrowIfCancellationRequested();
             if (!confirmed)
             {
-                throw new InvalidOperationException($"{path}: The current cloud folder could not be confirmed in the sync state.");
+                throw UnconfirmedLocation(request, path, previous, null);
             }
 
             string fullPath = Path.GetFullPath(Path.Combine(request.LocalRootPath, path));
@@ -56,6 +56,15 @@ namespace Cotton.Sync.Desktop.Platform
                 $"Previous node={previous.NodeId:D}, path={previous.RelativePath}; tracked node={currentNode:D}.");
             inSyncManager.NotifyShellPathUpdated(fullPath, isDirectory: true);
             return true;
+        }
+
+        private InvalidOperationException UnconfirmedLocation(RemoteDirectoryMaterializationRequest request,
+            string path, WindowsCloudFilesDirectoryPlaceholderIdentity previous, SyncStateEntry? conflictingEntry)
+        {
+            diagnostics.Record("replace-directory-identity", "blocked", request.SyncPairId, request.LocalRootPath, path,
+                $"Previous node={previous.NodeId:D}, path={previous.RelativePath}; expected node={request.RemoteDirectory.Id:D}; "
+                + $"conflicting node={conflictingEntry?.RemoteNodeId:D}, path={conflictingEntry?.RelativePath}.");
+            return new InvalidOperationException(VirtualFileUserFacingCopy.CreateFolderLocationUnconfirmedMessage(path));
         }
     }
 }

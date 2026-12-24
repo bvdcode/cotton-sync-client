@@ -187,7 +187,8 @@ namespace Cotton.Sync.Desktop.Shell
                 return null;
             }
 
-            if (message.Contains(VirtualFileUserFacingCopy.CloudFilesMetadataIncompleteMessage, StringComparison.Ordinal)
+            if (VirtualFileUserFacingCopy.IsFolderLocationUnconfirmedMessage(message)
+                || message.Contains(VirtualFileUserFacingCopy.CloudFilesMetadataIncompleteMessage, StringComparison.Ordinal)
                 || message.Contains(VirtualFileUserFacingCopy.CloudFilesDehydrationIncompleteMessage, StringComparison.Ordinal))
             {
                 return message.Trim();

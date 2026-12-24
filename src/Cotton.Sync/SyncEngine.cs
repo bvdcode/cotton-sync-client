@@ -251,7 +251,7 @@ namespace Cotton.Sync
                 _remoteDirectoryMoveCoordinator,
                 new ObservedDirectoryRenameCoordinator(_remoteDirectories, _stateStore,
                     _remoteFilePlaceholderWriter as ILocalPlaceholderDirectoryIdReader, _localMetadataPathLookupScanner,
-                    _directoryReconciler),
+                    _remotePathLookupCrawler, _directoryReconciler, _logger),
                 _directoryReconciler,
                 _stateFileHashLoader,
                 _onlineOnlyPlaceholderMoveCoordinator,

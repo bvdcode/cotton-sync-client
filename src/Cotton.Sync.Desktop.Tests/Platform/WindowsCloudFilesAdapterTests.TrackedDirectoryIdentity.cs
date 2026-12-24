@@ -64,7 +64,9 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             byte[] original = previous.ToBytes();
             native.PlaceholderIdentities[target] = original;
             FileAttributes attributes = FileAttributes.Directory | FileAttributes.ReparsePoint;
+            WindowsCloudFilesDiagnostics diagnostics = new();
             WindowsCloudFilesAdapter adapter = new(CreatePolicy(), native,
+                diagnostics: diagnostics,
                 isReparsePoint: candidate => candidate == target,
                 isCloudFilesReparsePoint: candidate => candidate == target,
                 readFileAttributes: _ => attributes);
@@ -84,8 +86,16 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             }
             else
             {
-                Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                InvalidOperationException? failure = Assert.ThrowsAsync<InvalidOperationException>(async () =>
                     await adapter.FinalizeTrackedDirectoryAsync(request, store, CancellationToken.None));
+                if (scenario is "still tracked" or "unconfirmed target" or "different target")
+                {
+                    Assert.That(failure!.Message, Is.EqualTo(VirtualFileUserFacingCopy.CreateFolderLocationUnconfirmedMessage(path)));
+                    WindowsCloudFilesDiagnosticEvent diagnostic = diagnostics.Snapshot().Single(item =>
+                        item.Operation == "replace-directory-identity" && item.Status == "blocked");
+                    Assert.That(diagnostic.RelativePath, Is.EqualTo(path));
+                    Assert.That(diagnostic.Details, Does.Contain(previousPath).And.Contain(previous.NodeId.ToString("D")));
+                }
                 Assert.That(native.IdentityUpdatedPaths, Is.Empty);
                 Assert.That(native.PlaceholderIdentities[target], Is.EqualTo(original));
             }

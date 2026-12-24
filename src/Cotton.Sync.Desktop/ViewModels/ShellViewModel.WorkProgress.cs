@@ -117,6 +117,11 @@ namespace Cotton.Sync.Desktop.ViewModels
         {
             if (HasActionRequired)
             {
+                if (VirtualFileUserFacingCopy.IsFolderLocationUnconfirmedMessage(ActionRequiredMessage))
+                {
+                    return "Folder sync is incomplete.";
+                }
+
                 if (VirtualFileUserFacingCopy.IsDehydrationIncompleteMessage(ActionRequiredMessage))
                 {
                     return "Some files still use local disk space. File synchronization can continue.";
