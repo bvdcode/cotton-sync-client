@@ -233,6 +233,8 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
 
             Assert.Multiple(() =>
             {
+                Assert.That(viewModel.ShowDashboardStatus, Is.True);
+                Assert.That(viewModel.IsRecentVisible, Is.True);
                 Assert.That(viewModel.GlobalStatus, Is.EqualTo("Action required"));
                 Assert.That(viewModel.HeaderStatusText, Is.EqualTo("Action required"));
                 Assert.That(viewModel.HasActionRequired, Is.True);

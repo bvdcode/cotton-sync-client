@@ -106,6 +106,9 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
                 Assert.That(viewModel.Activities, Has.Count.EqualTo(initialActivityCount + 1));
                 Assert.That(activity.Kind, Is.EqualTo("Uploaded"));
                 Assert.That(activity.Path, Is.EqualTo("Documents/file-099.txt"));
+                Assert.That(viewModel.RecentChanges, Has.Count.EqualTo(30));
+                Assert.That(viewModel.RecentChanges.First().ItemName, Is.EqualTo("file-099.txt"));
+                Assert.That(viewModel.RecentChanges.Last().ItemName, Is.EqualTo("file-070.txt"));
                 Assert.That(activity.Details, Is.EqualTo("Uploaded Documents/file-099.txt"));
             });
         }

@@ -137,6 +137,7 @@ namespace Cotton.Sync.Desktop.ViewModels
                 return Task.CompletedTask;
             }
 
+            SetFoldersVisible(true);
             SelectedSyncPair = target;
             ClearRemoveSyncPairConfirmation();
             IsSelectedSyncPairEditorVisible = true;

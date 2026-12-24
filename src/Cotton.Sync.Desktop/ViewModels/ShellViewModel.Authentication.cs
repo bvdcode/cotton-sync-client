@@ -184,6 +184,9 @@ namespace Cotton.Sync.Desktop.ViewModels
         private void ApplySignedOutState(string globalStatus)
         {
             InvalidatePendingSessionEvents();
+            RecentChanges.Clear();
+            Activities.Clear();
+            SetFoldersVisible(false);
             CancelStoredSessionRetry();
             HasStoredSession = false;
             StoredSessionRestoreMessage = string.Empty;

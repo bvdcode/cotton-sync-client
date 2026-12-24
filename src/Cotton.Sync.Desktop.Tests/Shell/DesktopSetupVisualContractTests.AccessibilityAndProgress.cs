@@ -57,7 +57,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 "Classes=\"statusCard dashboard\"", "IsVisible=\"{Binding HasDashboardNotifications}\"");
             Assert.Multiple(() =>
             {
-                Assert.That(statusCard, Does.Contain("IsVisible=\"{Binding HasSyncPairs}\""));
+                Assert.That(statusCard, Does.Contain("IsVisible=\"{Binding ShowDashboardStatus}\""));
                 Assert.That(statusCard, Does.Contain("RowDefinitions=\"20,32,32,4,32\""));
                 Assert.That(statusCard, Does.Contain("Classes.actionRequired=\"{Binding HasStatusAttention}\""));
                 Assert.That(statusCard, Does.Contain("Text=\"{Binding DashboardStatusDetails}\""));
@@ -196,7 +196,13 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             Assert.Multiple(() =>
             {
                 Assert.That(CountOccurrences(mainWindowXaml, "KeyboardNavigation.TabNavigation=\"Cycle\""), Is.EqualTo(1));
-                Assert.That(CountOccurrences(mainWindowXaml, "IsEnabled=\"{Binding IsDashboardChromeVisible}\""), Is.EqualTo(2));
+                System.Xml.Linq.XDocument document = System.Xml.Linq.XDocument.Parse(mainWindowXaml);
+                foreach (string view in new[] { "IsDashboardChromeVisible", "IsFoldersVisible", "IsRecentVisible" })
+                {
+                    System.Xml.Linq.XElement panel = document.Descendants().Single(element =>
+                        element.Attribute("IsVisible")?.Value == "{Binding " + view + "}");
+                    Assert.That(panel.Attribute("IsEnabled")?.Value, Is.EqualTo("{Binding IsDashboardChromeVisible}"));
+                }
                 Assert.That(mainWindowXaml, Does.Contain("x:Name=\"CancelAddSyncPairButton\""));
                 Assert.That(mainWindowXaml, Does.Contain("x:Name=\"CloseSettingsButton\""));
                 Assert.That(mainWindowXaml, Does.Contain("x:Name=\"SettingsTabControl\""));

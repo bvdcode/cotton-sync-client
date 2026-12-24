@@ -58,7 +58,10 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                         && element.Attribute("Classes")?.Value.Split(' ').Contains("flatIcon") == true
                         && element.Descendants().Any(child => child.Attribute("Kind")?.Value == "Refresh"));
                 Assert.That(flatRefreshButtons, Is.EqualTo(2));
-                Assert.That(CountOccurrences(mainWindowXaml, "Foreground=\"{DynamicResource CottonPrimaryBrush}\""), Is.EqualTo(3));
+                int primaryRefreshIcons = document.Descendants().Count(element =>
+                    element.Attribute("Kind")?.Value == "Refresh"
+                    && element.Attribute("Foreground")?.Value == "{DynamicResource CottonPrimaryBrush}");
+                Assert.That(primaryRefreshIcons, Is.EqualTo(3));
                 Assert.That(appXaml, Does.Contain("Style Selector=\"Button.flatIcon\""));
                 Assert.That(appXaml, Does.Contain("Property=\"Background\" Value=\"Transparent\""));
             });

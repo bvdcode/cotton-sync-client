@@ -24,6 +24,7 @@ namespace Cotton.Sync.Desktop.ViewModels
     {
         private void OnSyncPairsChanged(object? sender, NotifyCollectionChangedEventArgs e)
         {
+            RaiseDashboardViewProperties();
             OnPropertyChanged(nameof(HasNoSyncPairs));
             OnPropertyChanged(nameof(HasSyncPairs));
             OnPropertyChanged(nameof(IsStatusCardVisible));
@@ -49,6 +50,7 @@ namespace Cotton.Sync.Desktop.ViewModels
         {
             OnPropertyChanged(nameof(HasConflicts));
             OnPropertyChanged(nameof(HasStatusAttention));
+            OnPropertyChanged(nameof(ShowDashboardStatus));
             OnPropertyChanged(nameof(HasOfflineStatus));
             OnPropertyChanged(nameof(IsStatusCardVisible));
             OnPropertyChanged(nameof(HasDashboardNotifications));

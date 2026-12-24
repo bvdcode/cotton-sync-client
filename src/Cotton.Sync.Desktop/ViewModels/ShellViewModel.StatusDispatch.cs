@@ -77,6 +77,14 @@ namespace Cotton.Sync.Desktop.ViewModels
                 if (_pendingCoalescedActivity is not null
                     && CanReplacePendingActivity(_pendingCoalescedActivity, activity))
                 {
+                    if (IsFileChange(_pendingCoalescedActivity))
+                    {
+                        _pendingRecent.Enqueue(_pendingCoalescedActivity);
+                        if (_pendingRecent.Count >= MaxActivityRows)
+                        {
+                            _pendingRecent.Dequeue();
+                        }
+                    }
                     _pendingCoalescedActivity = activity;
                     return true;
                 }
@@ -97,13 +105,20 @@ namespace Cotton.Sync.Desktop.ViewModels
         private void ApplyPendingCoalescedActivity()
         {
             DesktopActivitySnapshot? activity;
+            DesktopActivitySnapshot[] recent;
             lock (_activityDispatchGate)
             {
+                recent = _pendingRecent.ToArray();
+                _pendingRecent.Clear();
                 activity = _pendingCoalescedActivity;
                 _pendingCoalescedActivity = null;
                 _isCoalescedActivityDispatchScheduled = false;
             }
 
+            foreach (DesktopActivitySnapshot item in recent)
+            {
+                AddRecentChange(item);
+            }
             if (activity is not null)
             {
                 ApplyActivity(activity);
@@ -159,6 +174,7 @@ namespace Cotton.Sync.Desktop.ViewModels
 
             DateTimeOffset occurredAt = new DateTimeOffset(DateTime.SpecifyKind(activity.OccurredAtUtc, DateTimeKind.Utc))
                 .ToLocalTime();
+            AddRecentChange(activity);
             AddActivity(
                 activity.Kind,
                 activity.Path,

@@ -107,6 +107,10 @@ namespace Cotton.Sync.Desktop
 
         internal void ShowShell()
         {
+            if (!IsVisible || WindowState == WindowState.Minimized)
+            {
+                _viewModel.ShowRecentChanges();
+            }
             _lifecyclePolicy.RequestShow();
             ShowInTaskbar = true;
             Opacity = 1;

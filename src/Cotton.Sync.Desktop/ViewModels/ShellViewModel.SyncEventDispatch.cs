@@ -74,6 +74,7 @@ namespace Cotton.Sync.Desktop.ViewModels
 
             lock (_activityDispatchGate)
             {
+                _pendingRecent.Clear();
                 _pendingCoalescedActivity = null;
                 _isCoalescedActivityDispatchScheduled = false;
             }

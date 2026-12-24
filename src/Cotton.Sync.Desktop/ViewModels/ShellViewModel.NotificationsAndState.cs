@@ -315,6 +315,7 @@ namespace Cotton.Sync.Desktop.ViewModels
             OnPropertyChanged(nameof(PauseResumeCommand));
             OnPropertyChanged(nameof(IsSyncPaused));
             OnPropertyChanged(nameof(HasStatusAttention));
+            OnPropertyChanged(nameof(ShowDashboardStatus));
             OnPropertyChanged(nameof(HasOfflineStatus));
             OnPropertyChanged(nameof(HasWaitingStatus));
             OnPropertyChanged(nameof(IsStatusCardVisible));

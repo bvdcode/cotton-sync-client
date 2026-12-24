@@ -81,6 +81,7 @@ namespace Cotton.Sync.Desktop.ViewModels
 
         private Task ToggleActivityAsync()
         {
+            SetFoldersVisible(true);
             IsActivityVisible = !IsActivityVisible;
             return Task.CompletedTask;
         }

@@ -317,6 +317,7 @@ namespace Cotton.Sync.Desktop.ViewModels
                 CanCancelRemoveSyncPair,
                 HandleCommandError);
             OpenWebCommand = new AsyncRelayCommand(OpenWebAsync, () => IsSignedIn, HandleCommandError);
+            ToggleFoldersCommand = new AsyncRelayCommand(ToggleFoldersAsync, onError: HandleCommandError);
             ToggleActivityCommand = new AsyncRelayCommand(ToggleActivityAsync, () => IsSignedIn, HandleCommandError);
             SelfTestCommand = new AsyncRelayCommand(SelfTestAsync, () => !IsBusy, HandleCommandError);
             ExportDiagnosticsCommand = new AsyncRelayCommand(
