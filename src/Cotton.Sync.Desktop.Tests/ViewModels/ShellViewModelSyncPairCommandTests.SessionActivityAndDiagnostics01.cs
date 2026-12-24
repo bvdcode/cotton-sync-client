@@ -144,6 +144,9 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
 
             dispatcher.DrainAll();
 
+            Assert.That(viewModel.RecentChanges, Has.Count.EqualTo(30));
+            Assert.That(viewModel.RecentChanges.First().ItemName, Is.EqualTo("file-099.txt"));
+            Assert.That(viewModel.RecentChanges.Last().ItemName, Is.EqualTo("file-070.txt"));
             ActivityRowViewModel activity = viewModel.Activities.First();
             Assert.Multiple(() =>
             {

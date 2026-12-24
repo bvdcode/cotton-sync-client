@@ -590,12 +590,17 @@
               </StackPanel>
             </Button>
           </Grid>
-          <Grid Grid.Row="1" Margin="12,0,12,6" RowDefinitions="Auto,Auto" RowSpacing="6"
+          <Grid Grid.Row="1" Margin="12,0,12,6" RowDefinitions="Auto,Auto,Auto" RowSpacing="5"
                 ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding ShowDashboardProgress}">
-            <TextBlock Text="{Binding CurrentWorkProgressTitle}" TextTrimming="CharacterEllipsis"
-                       ToolTip.Tip="{Binding DashboardWorkDetails}" FontSize="12" />
+            <TextBlock Text="{Binding RecentOperation}" TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="{Binding CurrentWorkProgressTitle}" FontSize="12" />
             <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding DashboardHeaderDetails}" FontSize="12" />
-            <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Height="4"
+            <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="secondary" FontSize="12"
+                       Text="{Binding DashboardWorkDetails}" TextTrimming="CharacterEllipsis"
+                       AutomationProperties.Name="{Binding RecentProgressDetails}"
+                       ToolTip.Tip="{Binding DashboardWorkDetails}" />
+            <ProgressBar Grid.Row="2" Grid.ColumnSpan="2" Height="4"
+                         AutomationProperties.Name="{Binding RecentProgressName}"
                          Minimum="0" Maximum="100" Value="{Binding CurrentWorkProgressValue}"
                          IsIndeterminate="{Binding IsCurrentWorkProgressIndeterminate}" />
           </Grid>

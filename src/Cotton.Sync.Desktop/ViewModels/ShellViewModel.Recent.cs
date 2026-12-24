@@ -16,6 +16,18 @@ namespace Cotton.Sync.Desktop.ViewModels
 
         public bool ShowDashboardStatus => HasSyncPairs && (IsFoldersVisible || HasStatusAttention);
 
+        public string RecentOperation => _runProgressByPair.Count == 1
+            ? CreateRunProgressOperation(_runProgressByPair.Values.First())
+            : CurrentWorkProgressTitle;
+
+        public string RecentProgressName => HasOpenEndedCloudFileProgress
+            ? SyncPairRowViewModel.OpenEndedProgressName
+            : CurrentWorkProgressAutomationName;
+
+        public string RecentProgressDetails => HasOpenEndedCloudFileProgress
+            ? CurrentWorkProgressAutomationName
+            : DashboardWorkDetails;
+
         public AsyncRelayCommand ToggleFoldersCommand { get; }
 
         internal void ShowRecentChanges()

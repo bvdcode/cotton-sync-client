@@ -71,6 +71,21 @@ namespace Cotton.Sync.Desktop.Tests.Shell
         }
 
         [Test]
+        public void RecentActivity_ExposesOperationAndProgressToScreenReaders()
+        {
+            System.Xml.Linq.XDocument document = System.Xml.Linq.XDocument.Load(GetDesktopFilePath("MainWindow.axaml"));
+            System.Xml.Linq.XElement recent = document.Descendants().Single(element =>
+                element.Attribute("IsVisible")?.Value == "{Binding IsRecentVisible}");
+            System.Xml.Linq.XElement progress = recent.Descendants().Single(element => element.Name.LocalName == "ProgressBar");
+            System.Xml.Linq.XElement details = recent.Descendants().Single(element =>
+                element.Attribute("Text")?.Value == "{Binding DashboardWorkDetails}");
+            Assert.That(recent.Descendants().Any(element =>
+                element.Attribute("Text")?.Value == "{Binding RecentOperation}"), Is.True);
+            Assert.That(progress.Attribute("AutomationProperties.Name")?.Value, Is.EqualTo("{Binding RecentProgressName}"));
+            Assert.That(details.Attribute("AutomationProperties.Name")?.Value, Is.EqualTo("{Binding RecentProgressDetails}"));
+        }
+
+        [Test]
         public void DashboardNotifications_UseDashboardVisibilityGate()
         {
             string mainWindowXaml = File.ReadAllText(GetDesktopFilePath("MainWindow.axaml"));

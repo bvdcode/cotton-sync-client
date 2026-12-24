@@ -242,7 +242,7 @@ namespace Cotton.Sync.Desktop.ViewModels
 
                 return _runProgressByPair.Count == 1
                     ? CreateRunStageDetails(_runProgressByPair.Values.First())
-                    : "Open-ended cloud file progress";
+                    : SyncPairRowViewModel.OpenEndedProgressName;
             }
         }
 

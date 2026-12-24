@@ -98,6 +98,10 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
                 Assert.That(viewModel.CurrentWorkProgressHeaderRateDetails, Does.Not.Contain("left"));
                 Assert.That(viewModel.IsCurrentWorkProgressIndeterminate, Is.True);
                 Assert.That(viewModel.CurrentWorkProgressAutomationName, Is.EqualTo(viewModel.CurrentWorkProgressDetails));
+                Assert.That(viewModel.IsRecentVisible && viewModel.ShowDashboardProgress, Is.True);
+                Assert.That(viewModel.RecentOperation, Is.EqualTo("Preparing cloud files"));
+                Assert.That(viewModel.RecentProgressName, Is.EqualTo(row.CurrentProgressAutomationName));
+                Assert.That(viewModel.RecentProgressDetails, Is.EqualTo(viewModel.CurrentWorkProgressDetails));
                 Assert.That(row.CurrentOperation, Is.EqualTo("Preparing cloud files"));
                 Assert.That(row.CurrentProgressAutomationName, Is.EqualTo("Open-ended cloud file progress"));
             });

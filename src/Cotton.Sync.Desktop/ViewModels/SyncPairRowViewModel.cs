@@ -142,11 +142,13 @@ namespace Cotton.Sync.Desktop.ViewModels
             }
         }
 
+        internal const string OpenEndedProgressName = "Open-ended cloud file progress";
+
         public string CurrentProgressAutomationName =>
             IsCurrentProgressIndeterminate
             && IsWindowsVirtualFilesMode
             && string.Equals(CurrentOperation, "Preparing cloud files", StringComparison.Ordinal)
-                ? "Open-ended cloud file progress"
+                ? OpenEndedProgressName
                 : "Folder sync progress";
 
         public string EditableDisplayName

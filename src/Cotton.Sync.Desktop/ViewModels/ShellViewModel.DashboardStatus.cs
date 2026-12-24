@@ -76,6 +76,9 @@ namespace Cotton.Sync.Desktop.ViewModels
 
         private void RaiseDashboardStatusProperties()
         {
+            OnPropertyChanged(nameof(RecentOperation));
+            OnPropertyChanged(nameof(RecentProgressName));
+            OnPropertyChanged(nameof(RecentProgressDetails));
             OnPropertyChanged(nameof(ShowDashboardStatus));
             OnPropertyChanged(nameof(DashboardStatusTitle));
             OnPropertyChanged(nameof(DashboardStatusDetails));
