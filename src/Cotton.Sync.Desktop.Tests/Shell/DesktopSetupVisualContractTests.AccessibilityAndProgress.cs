@@ -75,7 +75,15 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 element.Attribute("Value")?.Value == "{Binding DashboardTransferValue}").ToList();
             Assert.That(bars, Has.Count.EqualTo(2));
             Assert.That(bars.All(bar => bar.Attribute("AutomationProperties.Name")?.Value
-                == "{Binding CurrentWorkProgressAutomationName}"), Is.True);
+                == "{Binding RecentProgressName}"), Is.True);
+            var summary = document.Descendants().Single(element =>
+                element.Attribute("Text")?.Value == "{Binding DashboardTransferText}");
+            Assert.That(summary.Parent?.Attribute("AutomationProperties.Name")?.Value,
+                Is.EqualTo("{Binding RecentProgressDetails}"));
+            var issue = document.Descendants().Single(element => element.Attribute("Click")?.Value == "OnIssueClick");
+            Assert.That(issue.Attribute("AutomationProperties.Name")?.Value, Is.EqualTo("{Binding DashboardStatusTitle}"));
+            Assert.That(issue.Descendants().Any(element =>
+                element.Attribute("AutomationProperties.Name")?.Value == "{Binding DashboardStatusDetails}"), Is.True);
             Assert.That(bars.All(bar => bar.Attribute("IsIndeterminate") is null), Is.True);
             Assert.That(document.Descendants().Count(element =>
                 element.Attribute("ContentTemplate")?.Value == "{StaticResource RecentRows}"), Is.EqualTo(2));

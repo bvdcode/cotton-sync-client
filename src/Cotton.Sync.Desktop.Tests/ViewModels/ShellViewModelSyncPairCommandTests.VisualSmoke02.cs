@@ -99,7 +99,7 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
                 Assert.That(viewModel.IsCurrentWorkProgressIndeterminate, Is.True);
                 Assert.That(viewModel.CurrentWorkProgressAutomationName, Is.EqualTo(viewModel.CurrentWorkProgressDetails));
                 Assert.That(viewModel.IsFoldersVisible && viewModel.ShowDashboardProgress, Is.True);
-                Assert.That(viewModel.RecentOperation, Is.EqualTo("Preparing cloud files"));
+                Assert.That(viewModel.DashboardTransferText, Is.EqualTo("Preparing cloud files"));
                 Assert.That(viewModel.RecentProgressName, Is.EqualTo(row.CurrentProgressAutomationName));
                 Assert.That(viewModel.RecentProgressDetails, Is.EqualTo(viewModel.CurrentWorkProgressDetails));
                 Assert.That(row.CurrentOperation, Is.EqualTo("Preparing cloud files"));

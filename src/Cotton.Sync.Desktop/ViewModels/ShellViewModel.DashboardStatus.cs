@@ -11,9 +11,20 @@ namespace Cotton.Sync.Desktop.ViewModels
             ? 100d * completed / total
             : 0;
 
-        public string DashboardTransferText => TryCalculateAggregateRunTransferBytes(out long completed, out long total)
-            ? FormatBytes(completed) + " / " + FormatBytes(total)
-            : string.Empty;
+        public string DashboardTransferText
+        {
+            get
+            {
+                if (HasOpenEndedCloudFileProgress && !HasActionRequired)
+                {
+                    return RecentOperation;
+                }
+
+                return TryCalculateAggregateRunTransferBytes(out long completed, out long total)
+                    ? FormatBytes(completed) + " / " + FormatBytes(total)
+                    : string.Empty;
+            }
+        }
 
         public string DashboardStatusTitle => HasActionRequired
             ? DesktopActionRequiredMessageResolver.GetIssueTitle(ActionRequiredMessage)

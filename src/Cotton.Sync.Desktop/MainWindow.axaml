@@ -20,16 +20,20 @@
                 AutomationProperties.Name="{Binding DashboardStatusTitle}" ToolTip.Tip="Show sync details">
           <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
             <materialIcons:MaterialIcon Kind="AlertOutline" Width="14" Height="14" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="1" Text="{Binding DashboardStatusTitle}" TextTrimming="CharacterEllipsis"
-                       FontSize="12" VerticalAlignment="Center" />
+            <Label Grid.Column="1" Padding="0" VerticalAlignment="Center" IsHitTestVisible="False"
+                   Foreground="{DynamicResource CottonWarningBrush}" AutomationProperties.Name="{Binding DashboardStatusDetails}">
+              <TextBlock Text="{Binding DashboardStatusTitle}" TextTrimming="CharacterEllipsis" FontSize="12" />
+            </Label>
             <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronDown" Width="14" Height="14" VerticalAlignment="Center"
                                         IsVisible="{Binding !ShowDashboardStatus}" />
             <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronUp" Width="14" Height="14" VerticalAlignment="Center"
                                         IsVisible="{Binding ShowDashboardStatus}" />
           </Grid>
         </Button>
-        <TextBlock Grid.Column="1" Text="{Binding DashboardTransferText}" Classes="secondary"
-                   VerticalAlignment="Center" FontSize="11" ToolTip.Tip="{Binding CurrentWorkProgressAutomationName}" />
+        <Label Grid.Column="1" Padding="0" VerticalAlignment="Center"
+               AutomationProperties.Name="{Binding RecentProgressDetails}" ToolTip.Tip="{Binding RecentProgressDetails}">
+          <TextBlock Text="{Binding DashboardTransferText}" Classes="secondary" FontSize="11" />
+        </Label>
       </Grid>
     </DataTemplate>
     <DataTemplate x:Key="RecentRows">
@@ -80,7 +84,7 @@
             </Button>
           </Grid>
           <ProgressBar Grid.Row="1" Height="3" Value="{Binding DashboardTransferValue}"
-                       AutomationProperties.Name="{Binding CurrentWorkProgressAutomationName}" />
+                       AutomationProperties.Name="{Binding RecentProgressName}" />
           <TextBlock Grid.Row="2" Margin="14,12" Text="Recent activity" FontWeight="SemiBold" FontSize="14" />
           <ContentControl Grid.Row="3" Content="{Binding}" ContentTemplate="{StaticResource RecentRows}"
                           HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
@@ -110,7 +114,7 @@
         Background="{DynamicResource CottonAppBackgroundBrush}">
     <Border Background="{DynamicResource CottonPrimaryBrush}" IsVisible="{Binding !IsDashboardVisible}" />
     <ProgressBar Height="3" Value="{Binding DashboardTransferValue}" IsVisible="{Binding IsDashboardVisible}"
-                 AutomationProperties.Name="{Binding CurrentWorkProgressAutomationName}" />
+                 AutomationProperties.Name="{Binding RecentProgressName}" />
 
     <Border Grid.Row="1"
             Background="{DynamicResource CottonSurfaceBrush}"
