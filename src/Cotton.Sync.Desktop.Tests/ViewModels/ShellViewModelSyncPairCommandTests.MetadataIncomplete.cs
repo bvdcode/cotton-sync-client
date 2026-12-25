@@ -9,15 +9,18 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
 {
     public partial class ShellViewModelSyncPairCommandTests
     {
-        [Test]
-        public async Task UnconfirmedFolderLocation_ShowsIncompleteWithoutTechnicalInstructionsOrRetry()
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task UnconfirmedFolderLocation_ShowsIncompleteWithoutTechnicalInstructionsOrRetry(bool moveConflict)
         {
             Guid pairId = Guid.NewGuid();
             FakeDesktopShellController controller = new(CreateSignedInSnapshot(CreatePair(pairId, "Cloud", "Idle")));
             using ShellViewModel viewModel = CreateViewModel(controller);
             await viewModel.InitializeAsync();
             const string path = "Books/Reference";
-            string message = VirtualFileUserFacingCopy.CreateFolderLocationUnconfirmedMessage(path);
+            string message = moveConflict
+                ? VirtualFileUserFacingCopy.CreateFolderMoveConflictMessage("Library/Books", path)
+                : VirtualFileUserFacingCopy.CreateFolderLocationUnconfirmedMessage(path);
             DesktopNotificationTracker tracker = new();
             Dictionary<Guid, string> names = new() { [pairId] = "Cloud" };
             foreach (string status in new[] { "Error", "Scanning", "Syncing", "Error" })
@@ -29,6 +32,10 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
                     Assert.That(viewModel.DashboardStatusTitle, Is.EqualTo("Sync incomplete"));
                     Assert.That(viewModel.HeaderStatusText, Is.EqualTo("Sync incomplete"));
                     Assert.That(viewModel.DashboardStatusDetails, Does.Contain(path).And.Not.Contain("identity"));
+                    if (moveConflict)
+                    {
+                        Assert.That(viewModel.DashboardStatusDetails, Does.Contain("Library/Books").And.Contain("Folder sync paused"));
+                    }
                     Assert.That(viewModel.CurrentProgressText, Does.Not.Contain("Fix"));
                     Assert.That(viewModel.CanRetryActionRequired, Is.False);
                     Assert.That(viewModel.CanApproveRemoteMassDelete, Is.False);

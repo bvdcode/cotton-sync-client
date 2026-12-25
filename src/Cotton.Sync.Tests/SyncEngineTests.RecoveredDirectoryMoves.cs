@@ -127,11 +127,23 @@ namespace Cotton.Sync.Tests
             {
                 Scope = full ? SyncRunScope.Full : SyncRunScope.ForLocalChangedPaths([target]),
             };
-            InvalidDataException? failure = Assert.ThrowsAsync<InvalidDataException>(() =>
-                engine.RunOnceAsync(Pair(SyncPairMaterializationMode.WindowsVirtualFiles), options));
+            SyncPair pair = Pair(SyncPairMaterializationMode.WindowsVirtualFiles);
+            if (occupied)
+            {
+                SyncRunResult result = await engine.RunOnceAsync(pair, options);
+                Assert.That(result.RequiresUserAction, Is.True);
+                Assert.That(result.ActionRequiredMessage, Is.EqualTo(
+                    VirtualFileUserFacingCopy.CreateFolderMoveConflictMessage("Library/Books", "Books")));
+                Assert.That(result.Activities.Single().Kind, Is.EqualTo(SyncActivityKind.Skipped));
+            }
+            else
+            {
+                InvalidDataException? failure = Assert.ThrowsAsync<InvalidDataException>(() =>
+                    engine.RunOnceAsync(pair, options));
+                Assert.That(failure!.Message, Does.Contain(target).And.Not.Contain(source));
+            }
             Assert.Multiple(() =>
             {
-                Assert.That(failure!.Message, Does.Contain(target).And.Not.Contain(source));
                 Assert.That(directories.Creates, Is.Empty);
                 Assert.That(directories.DirectoryMoves, Is.Empty);
                 Assert.That(directories.Deletes, Is.Empty);

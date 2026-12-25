@@ -26,6 +26,14 @@ namespace Cotton.Sync.VirtualFiles
         private const string FolderLocationUnconfirmedMessage =
             "Cotton couldn't match this folder to its cloud copy. Some changes may be missing on this device or in the cloud.";
 
+        private const string FolderMoveConflictMessage =
+            "Folder sync paused. Cotton couldn't verify that all files are in the new location.";
+
+        public static string CreateFolderMoveConflictMessage(string source, string target)
+        {
+            return string.Join(Environment.NewLine, FolderMoveConflictMessage, string.Empty, source, target);
+        }
+
         public static string CreateFolderLocationUnconfirmedMessage(string path)
         {
             return FolderLocationUnconfirmedMessage + Environment.NewLine + Environment.NewLine + path;
@@ -33,7 +41,8 @@ namespace Cotton.Sync.VirtualFiles
 
         public static bool IsFolderLocationUnconfirmedMessage(string? message)
         {
-            return message?.StartsWith(FolderLocationUnconfirmedMessage, StringComparison.Ordinal) == true;
+            return message?.StartsWith(FolderLocationUnconfirmedMessage, StringComparison.Ordinal) == true
+                || message?.StartsWith(FolderMoveConflictMessage, StringComparison.Ordinal) == true;
         }
 
         public const string CloudFilesMetadataIncompleteMessage =

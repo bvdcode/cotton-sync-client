@@ -34,6 +34,7 @@ namespace Cotton.Sync
                 sources = await LoadSourcesAsync(context, candidates).ConfigureAwait(false);
             }
 
+            await ResolveTrackedMovesAsync(context, candidates, sources, targets).ConfigureAwait(false);
             HashSet<Guid> seen = [];
             Dictionary<string, string> verified = new(StringComparer.OrdinalIgnoreCase);
             foreach (SyncStateEntry source in sources.OrderBy(entry => GetPathDepth(entry.RelativePath)))
