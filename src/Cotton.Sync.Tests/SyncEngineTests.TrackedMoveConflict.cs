@@ -101,8 +101,9 @@ namespace Cotton.Sync.Tests
             FakeRemoteFileSynchronizer files = new();
             FakeRemoteDirectorySynchronizer folders = new();
             DescendantPathRemoteTreeCrawler crawler = new(tree);
+            RecordingLogger<SyncEngine> logger = new();
             SyncEngine engine = new(scanner, crawler, files, store,
-                remoteDirectories: folders, remoteFilePlaceholderWriter: writer);
+                remoteDirectories: folders, remoteFilePlaceholderWriter: writer, logger: logger);
             string[] changed = issue == "parent-only" ? ["Books"] : [target, "Books/Other", "Archive"];
             SyncRunOptions options = new()
             {
@@ -114,6 +115,17 @@ namespace Cotton.Sync.Tests
             SqliteSyncStateStore reopened = new(_databasePath);
             Assert.That(result.RequiresUserAction, Is.EqualTo(issue is not null), result.ActionRequiredMessage);
             Assert.That((await reopened.GetAsync("pair-a", target))?.RemoteNodeId, Is.EqualTo(destination.Node.Id));
+            if (issue is "missing" or "changed" or "size" or "missing-root-file")
+            {
+                string path = issue switch
+                {
+                    "missing" => "Books/Reference/second.pdf",
+                    "missing-root-file" => "Books/index.txt",
+                    _ => newFile,
+                };
+                Assert.That(logger.Entries.Any(entry => entry.Message.Contains("Folder merge", StringComparison.Ordinal)
+                    && entry.Message.Contains(path, StringComparison.OrdinalIgnoreCase)), Is.True);
+            }
             if (issue is null)
             {
                 Assert.That(await reopened.GetAsync("pair-a", source), Is.Null);

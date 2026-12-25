@@ -1,6 +1,7 @@
 using Cotton.Sync.Local;
 using Cotton.Sync.Remote;
 using Cotton.Sync.State;
+using Microsoft.Extensions.Logging;
 using static Cotton.Sync.SyncPathOperations;
 
 namespace Cotton.Sync
@@ -25,6 +26,7 @@ namespace Cotton.Sync
                 .ToList();
             if (branches.Count == 0)
             {
+                logger.LogWarning("Folder merge could not be verified because the source identities are still present or tracked at multiple paths.");
                 return confirmed;
             }
 
@@ -33,6 +35,7 @@ namespace Cotton.Sync
                 context.SyncPair.RemoteRootNodeId, roots, progress: null, context.CancellationToken).ConfigureAwait(false);
             if (cloud.RootNode.Id != context.SyncPair.RemoteRootNodeId)
             {
+                logger.LogWarning("Folder merge lookup returned a different cloud root.");
                 return confirmed;
             }
             string[] paths = roots.Concat(branches.SelectMany(branch => branch)
@@ -50,11 +53,23 @@ namespace Cotton.Sync
                 if (context.LocalDirectoriesByPath.ContainsKey(from) || context.LocalFilesByPath.ContainsKey(from)
                     || context.RemoteDirectoriesByPath.ContainsKey(from) || context.RemoteFilesByPath.ContainsKey(from)
                     || local.DirectoriesByPath.ContainsKey(from) || local.FilesByPath.ContainsKey(from)
-                    || cloud.DirectoriesByPath.ContainsKey(from) || cloud.FilesByPath.ContainsKey(from)
-                    || cloud.DirectoriesByPath.GetValueOrDefault(to)?.HasCompleteChildListing != true
-                    || context.Options.Scope.LocalDeletedPaths.Any(path =>
-                        IsSameOrDescendantPathKey(path, to) || IsSameOrDescendantPathKey(to, path))
-                    || !await ContainsTrackedContentsAsync(context, cloud, branch.Key.Source, to).ConfigureAwait(false))
+                    || cloud.DirectoriesByPath.ContainsKey(from) || cloud.FilesByPath.ContainsKey(from))
+                {
+                    logger.LogWarning("Folder merge source still exists at {Path}.", from);
+                    continue;
+                }
+                if (cloud.DirectoriesByPath.GetValueOrDefault(to)?.HasCompleteChildListing != true)
+                {
+                    logger.LogWarning("Folder merge target is missing or not fully listed at {Path}.", to);
+                    continue;
+                }
+                if (context.Options.Scope.LocalDeletedPaths.Any(path =>
+                    IsSameOrDescendantPathKey(path, to) || IsSameOrDescendantPathKey(to, path)))
+                {
+                    logger.LogWarning("A pending local deletion overlaps the folder merge target {Path}.", to);
+                    continue;
+                }
+                if (!await ContainsTrackedContentsAsync(context, cloud, branch.Key.Source, to).ConfigureAwait(false))
                 {
                     continue;
                 }
@@ -71,6 +86,10 @@ namespace Cotton.Sync
                         && directoryIdentityReader.ReadDirectoryId(context.SyncPair, target.RelativePath) == id)
                     {
                         confirmed.Add(id);
+                    }
+                    else
+                    {
+                        logger.LogWarning("Folder merge identities could not be confirmed at {Path}. Source still in cloud: {SourceLive}.", key, live.Contains(id));
                     }
                 }
             }
@@ -89,19 +108,33 @@ namespace Cotton.Sync
                 {
                     if (cloud.DirectoriesByPath.GetValueOrDefault(key)?.HasCompleteChildListing != true)
                     {
+                        logger.LogWarning("Folder merge subfolder is missing or not fully listed at {Path}.", key);
                         return false;
                     }
                     continue;
                 }
 
-                if (entry.Kind != SyncEntryKind.File || !cloud.FilesByPath.TryGetValue(key, out RemoteFileSnapshot? copy)
-                    || copy.File.SizeBytes != entry.RemoteSizeBytes
-                    || !SyncFileStateEvaluator.ContentMatches(copy.File.ContentHash, entry.RemoteContentHash)
-                    || !MatchesCurrentScan(context, key, copy))
+                if (entry.Kind != SyncEntryKind.File || !cloud.FilesByPath.TryGetValue(key, out RemoteFileSnapshot? copy))
                 {
+                    logger.LogWarning("Folder merge could not find the tracked file at {Path}.", key);
+                    return false;
+                }
+                if (copy.File.SizeBytes != entry.RemoteSizeBytes
+                    || !SyncFileStateEvaluator.ContentMatches(copy.File.ContentHash, entry.RemoteContentHash))
+                {
+                    logger.LogWarning("Folder merge file size or content differs from the tracked copy at {Path}.", key);
+                    return false;
+                }
+                if (!MatchesCurrentScan(context, key, copy))
+                {
+                    logger.LogWarning("Folder merge lookup disagrees with the current scan at {Path}.", key);
                     return false;
                 }
                 matchedFile = true;
+            }
+            if (!matchedFile)
+            {
+                logger.LogWarning("Folder merge has no tracked file to verify under {Path}.", source);
             }
             return matchedFile;
         }

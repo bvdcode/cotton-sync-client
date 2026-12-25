@@ -31,7 +31,8 @@ namespace Cotton.Sync.VirtualFiles
 
         public static string CreateFolderMoveConflictMessage(string source, string target)
         {
-            return string.Join(Environment.NewLine, FolderMoveConflictMessage, string.Empty, source, target);
+            return string.Join(Environment.NewLine, FolderMoveConflictMessage, string.Empty,
+                $"From  {source}", $"To  {target}");
         }
 
         public static string CreateFolderLocationUnconfirmedMessage(string path)
