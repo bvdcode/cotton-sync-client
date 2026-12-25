@@ -19,6 +19,9 @@ namespace Cotton.Sync.Tests
         [TestCase("changed")]
         [TestCase("size")]
         [TestCase("missing")]
+        [TestCase("missing-root-file")]
+        [TestCase("parent-only")]
+        [TestCase("incomplete-root")]
         [TestCase("incomplete")]
         [TestCase("identity")]
         [TestCase("delete")]
@@ -40,6 +43,7 @@ namespace Cotton.Sync.Tests
             RemoteDirectorySnapshot previous = RemoteDirectory("Library/Books", library.Node.Id);
             RemoteDirectorySnapshot original = RemoteDirectory(source, previous.Node.Id);
             RemoteDirectorySnapshot current = RemoteDirectory("Books");
+            current.HasCompleteChildListing = issue != "incomplete-root";
             RemoteDirectorySnapshot destination = RemoteDirectory(target, current.Node.Id);
             destination.HasCompleteChildListing = issue != "incomplete";
             SqliteSyncStateStore store = new(_databasePath);
@@ -54,10 +58,20 @@ namespace Cotton.Sync.Tests
             {
                 await InsertPlaceholderBaselineAsync(store, source + "/second.pdf", RemoteFile(source + "/second.pdf", HashText("two")));
             }
+            const string rootFile = "Library/Books/index.txt";
+            NodeFileManifestDto index = RemoteFile(rootFile, HashText("index"), sizeBytes: 5);
+            index.NodeId = previous.Node.Id;
+            await InsertPlaceholderBaselineAsync(store, rootFile, index);
             NodeFileManifestDto merged = RemoteFile(newFile, issue == "changed" ? HashText("new") : old.ContentHash,
                 sameFileId ? old.Id : null, issue == "size" ? 4 : 3);
             merged.NodeId = destination.Node.Id;
             RemoteTreeSnapshot tree = RemoteTree(merged);
+            if (issue is not ("missing-root-file" or "parent-only"))
+            {
+                NodeFileManifestDto rootCopy = RemoteFile("Books/index.txt", index.ContentHash, index.Id, index.SizeBytes);
+                rootCopy.NodeId = current.Node.Id;
+                tree.Files.Add(new RemoteFileSnapshot { RelativePath = "Books/index.txt", File = rootCopy });
+            }
             tree.Directories.AddRange([current, destination]);
             FakeLocalFileScanner scanner = new();
             scanner.Directories.AddRange([LocalDirectory("Books"), LocalDirectory(target)]);
@@ -89,10 +103,11 @@ namespace Cotton.Sync.Tests
             DescendantPathRemoteTreeCrawler crawler = new(tree);
             SyncEngine engine = new(scanner, crawler, files, store,
                 remoteDirectories: folders, remoteFilePlaceholderWriter: writer);
+            string[] changed = issue == "parent-only" ? ["Books"] : [target, "Books/Other", "Archive"];
             SyncRunOptions options = new()
             {
                 Scope = full ? SyncRunScope.Full
-                    : SyncRunScope.ForLocalChangedPaths([target, "Books/Other", "Archive"], issue == "delete" ? [target] : []),
+                    : SyncRunScope.ForLocalChangedPaths(changed, issue == "delete" ? [target] : []),
             };
             SyncPair pair = Pair(SyncPairMaterializationMode.WindowsVirtualFiles);
             SyncRunResult result = await engine.RunOnceAsync(pair, options);
@@ -103,18 +118,24 @@ namespace Cotton.Sync.Tests
             {
                 Assert.That(await reopened.GetAsync("pair-a", source), Is.Null);
                 Assert.That((await reopened.GetAsync("pair-a", newFile))?.RemoteFileId, Is.EqualTo(merged.Id));
-                Assert.That(writer.Requests.Select(item => item.RelativePath), Is.EqualTo(new[] { newFile }));
+                string[] expected = full ? [newFile, "Books/index.txt"] : [newFile];
+                Assert.That(writer.Requests.Select(item => item.RelativePath), Is.EquivalentTo(expected));
                 scanner.Files.Add(CloudFilesPlaceholderLocal(newFile, merged.SizeBytes));
+                if (full)
+                {
+                    scanner.Files.Add(CloudFilesPlaceholderLocal("Books/index.txt", index.SizeBytes));
+                }
                 SyncEngine restarted = new(scanner, new DescendantPathRemoteTreeCrawler(tree), files, reopened,
                     remoteDirectories: folders, remoteFilePlaceholderWriter: writer);
                 SyncRunResult repeat = await restarted.RunOnceAsync(pair, options);
                 Assert.That(repeat.RequiresUserAction, Is.False, repeat.ActionRequiredMessage);
-                Assert.That(writer.Requests, Has.Count.EqualTo(1));
+                Assert.That(writer.Requests, Has.Count.EqualTo(expected.Length));
             }
             else
             {
                 Assert.That((await reopened.GetAsync("pair-a", source))?.RemoteNodeId, Is.EqualTo(original.Node.Id));
                 Assert.That((await reopened.GetAsync("pair-a", oldFile))?.RemoteFileId, Is.EqualTo(old.Id));
+                Assert.That((await reopened.GetAsync("pair-a", rootFile))?.RemoteFileId, Is.EqualTo(index.Id));
                 if (issue == "alias")
                 {
                     Assert.That((await reopened.GetAsync("pair-a", "Archive/Reference"))?.RemoteNodeId, Is.EqualTo(original.Node.Id));

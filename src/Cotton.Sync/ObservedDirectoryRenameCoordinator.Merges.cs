@@ -17,63 +17,74 @@ namespace Cotton.Sync
             }
 
             HashSet<Guid> live = context.RemoteDirectoriesByPath.Values.Select(folder => folder.Node.Id).ToHashSet();
-            List<SyncStateEntry> missing = conflicts.GroupBy(entry => entry.RemoteNodeId!.Value)
+            var branches = conflicts.GroupBy(entry => entry.RemoteNodeId!.Value)
                 .Where(group => group.Count() == 1 && !live.Contains(group.Key))
-                .Select(group => group.Single()).ToList();
-            if (missing.Count == 0)
+                .Select(group => group.Single())
+                .GroupBy(entry => GetConflictingBranches(entry.RelativePath,
+                    context.LocalDirectoriesByPath[candidates[entry.RemoteNodeId!.Value]].RelativePath))
+                .ToList();
+            if (branches.Count == 0)
             {
                 return confirmed;
             }
 
-            string[] paths = missing.SelectMany(entry => new[]
-            {
-                entry.RelativePath,
-                context.LocalDirectoriesByPath[candidates[entry.RemoteNodeId!.Value]].RelativePath,
-            }).ToArray();
+            string[] roots = branches.SelectMany(branch => new[] { branch.Key.Source, branch.Key.Target }).ToArray();
             RemoteTreeLookupSnapshot cloud = await remoteScanner.CrawlPathLookupsAsync(
-                context.SyncPair.RemoteRootNodeId, paths, progress: null, context.CancellationToken).ConfigureAwait(false);
+                context.SyncPair.RemoteRootNodeId, roots, progress: null, context.CancellationToken).ConfigureAwait(false);
+            if (cloud.RootNode.Id != context.SyncPair.RemoteRootNodeId)
+            {
+                return confirmed;
+            }
+            string[] paths = roots.Concat(branches.SelectMany(branch => branch)
+                .Select(entry => context.LocalDirectoriesByPath[candidates[entry.RemoteNodeId!.Value]].RelativePath))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             LocalTreeLookupSnapshot local = await localScanner.ScanPathMetadataLookupsAsync(
                 context.SyncPair.LocalRootPath, paths, progress: null,
                 includeDirectoryDescendants: false, context.CancellationToken).ConfigureAwait(false);
             live.UnionWith(cloud.DirectoriesByPath.Values.Select(folder => folder.Node.Id));
-            foreach (SyncStateEntry source in missing)
+            foreach (IGrouping<(string Source, string Target), SyncStateEntry> branch in branches)
             {
                 context.CancellationToken.ThrowIfCancellationRequested();
-                Guid id = source.RemoteNodeId!.Value;
-                string from = SyncPath.ToKey(source.RelativePath);
-                string to = candidates[id];
-                Guid? targetId = context.DirectoryStateByPath[to].RemoteNodeId;
-                if (live.Contains(id) || cloud.RootNode.Id != context.SyncPair.RemoteRootNodeId
-                    || context.LocalDirectoriesByPath.ContainsKey(from) || context.LocalFilesByPath.ContainsKey(from)
+                string from = SyncPath.ToKey(branch.Key.Source);
+                string to = SyncPath.ToKey(branch.Key.Target);
+                if (context.LocalDirectoriesByPath.ContainsKey(from) || context.LocalFilesByPath.ContainsKey(from)
                     || context.RemoteDirectoriesByPath.ContainsKey(from) || context.RemoteFilesByPath.ContainsKey(from)
                     || local.DirectoriesByPath.ContainsKey(from) || local.FilesByPath.ContainsKey(from)
                     || cloud.DirectoriesByPath.ContainsKey(from) || cloud.FilesByPath.ContainsKey(from)
-                    || !local.DirectoriesByPath.TryGetValue(to, out LocalDirectorySnapshot? target)
-                    || context.RemoteDirectoriesByPath.GetValueOrDefault(to)?.Node.Id != targetId
-                    || cloud.DirectoriesByPath.GetValueOrDefault(to)?.Node.Id != targetId
+                    || cloud.DirectoriesByPath.GetValueOrDefault(to)?.HasCompleteChildListing != true
                     || context.Options.Scope.LocalDeletedPaths.Any(path =>
-                        IsSameOrDescendantPathKey(path, to) || IsSameOrDescendantPathKey(to, path)))
+                        IsSameOrDescendantPathKey(path, to) || IsSameOrDescendantPathKey(to, path))
+                    || !await ContainsTrackedContentsAsync(context, cloud, branch.Key.Source, to).ConfigureAwait(false))
                 {
                     continue;
                 }
 
-                if (await ContainsTrackedContentsAsync(context, cloud, source, to).ConfigureAwait(false)
-                    && directoryIdentityReader.ReadDirectoryId(context.SyncPair, target.RelativePath) == id)
+                foreach (SyncStateEntry source in branch)
                 {
-                    confirmed.Add(id);
+                    Guid id = source.RemoteNodeId!.Value;
+                    string key = candidates[id];
+                    Guid? targetId = context.DirectoryStateByPath[key].RemoteNodeId;
+                    if (!live.Contains(id)
+                        && local.DirectoriesByPath.TryGetValue(key, out LocalDirectorySnapshot? target)
+                        && context.RemoteDirectoriesByPath.GetValueOrDefault(key)?.Node.Id == targetId
+                        && cloud.DirectoriesByPath.GetValueOrDefault(key)?.Node.Id == targetId
+                        && directoryIdentityReader.ReadDirectoryId(context.SyncPair, target.RelativePath) == id)
+                    {
+                        confirmed.Add(id);
+                    }
                 }
             }
             return confirmed;
         }
 
         private async Task<bool> ContainsTrackedContentsAsync(SyncRunContext context, RemoteTreeLookupSnapshot cloud,
-            SyncStateEntry source, string target)
+            string source, string target)
         {
             bool matchedFile = false;
             await foreach (SyncStateEntry entry in stateStore.LoadEntriesByPathPrefixAsync(
-                context.SyncPair.SyncPairId, source.RelativePath, context.CancellationToken).ConfigureAwait(false))
+                context.SyncPair.SyncPairId, source, context.CancellationToken).ConfigureAwait(false))
             {
-                string key = SyncPath.ToKey(ReplacePathPrefix(entry.RelativePath, source.RelativePath, target));
+                string key = SyncPath.ToKey(ReplacePathPrefix(entry.RelativePath, source, target));
                 if (entry.Kind == SyncEntryKind.Directory)
                 {
                     if (cloud.DirectoriesByPath.GetValueOrDefault(key)?.HasCompleteChildListing != true)
@@ -86,16 +97,25 @@ namespace Cotton.Sync
                 if (entry.Kind != SyncEntryKind.File || !cloud.FilesByPath.TryGetValue(key, out RemoteFileSnapshot? copy)
                     || copy.File.SizeBytes != entry.RemoteSizeBytes
                     || !SyncFileStateEvaluator.ContentMatches(copy.File.ContentHash, entry.RemoteContentHash)
-                    || !context.RemoteFilesByPath.TryGetValue(key, out RemoteFileSnapshot? scanned)
-                    || scanned.File.Id != copy.File.Id || scanned.File.SizeBytes != copy.File.SizeBytes
-                    || !SyncFileStateEvaluator.ContentMatches(scanned.File.ContentHash, copy.File.ContentHash)
-                    || (context.FileStateByPath.ContainsKey(key) && !context.LocalFilesByPath.ContainsKey(key)))
+                    || !MatchesCurrentScan(context, key, copy))
                 {
                     return false;
                 }
                 matchedFile = true;
             }
             return matchedFile;
+        }
+
+        private static bool MatchesCurrentScan(SyncRunContext context, string key, RemoteFileSnapshot copy)
+        {
+            if (!context.RemoteFilesByPath.TryGetValue(key, out RemoteFileSnapshot? scanned))
+            {
+                return !context.Options.Scope.IsFull && !context.LocalFilesByPath.ContainsKey(key)
+                    && !context.FileStateByPath.ContainsKey(key);
+            }
+            return scanned.File.Id == copy.File.Id && scanned.File.SizeBytes == copy.File.SizeBytes
+                && SyncFileStateEvaluator.ContentMatches(scanned.File.ContentHash, copy.File.ContentHash)
+                && (!context.FileStateByPath.ContainsKey(key) || context.LocalFilesByPath.ContainsKey(key));
         }
     }
 }

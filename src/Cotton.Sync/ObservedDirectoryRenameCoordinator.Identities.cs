@@ -21,6 +21,7 @@ namespace Cotton.Sync
                 return inferred;
             }
 
+            await LoadScopedChildDirectoriesAsync(context).ConfigureAwait(false);
             Dictionary<Guid, string> candidates = FindDisplacedDirectories(context, directoryIdentityReader);
             if (candidates.Count == 0)
             {
@@ -72,14 +73,61 @@ namespace Cotton.Sync
             return inferred;
         }
 
+        private async Task LoadScopedChildDirectoriesAsync(SyncRunContext context)
+        {
+            if (context.Options.Scope.IsFull || localScanner is null)
+            {
+                return;
+            }
+
+            HashSet<string> requested = context.Options.Scope.LocalChangedPaths.Select(SyncPath.ToKey)
+                .Where(context.LocalDirectoriesByPath.ContainsKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (requested.Count == 0)
+            {
+                return;
+            }
+
+            string[] paths = context.RemoteDirectoriesByPath
+                .Where(item => context.DirectoryStateByPath.ContainsKey(item.Key)
+                    && !context.LocalDirectoriesByPath.ContainsKey(item.Key)
+                    && HasScannedAncestor(item.Key, requested))
+                .Select(item => item.Value.RelativePath).ToArray();
+            if (paths.Length == 0)
+            {
+                return;
+            }
+            LocalTreeLookupSnapshot children = await localScanner.ScanPathMetadataLookupsAsync(
+                context.SyncPair.LocalRootPath, paths, progress: null,
+                includeDirectoryDescendants: false, context.CancellationToken).ConfigureAwait(false);
+            foreach (string path in paths)
+            {
+                string key = SyncPath.ToKey(path);
+                if (children.DirectoriesByPath.TryGetValue(key, out LocalDirectorySnapshot? child))
+                {
+                    context.LocalDirectoriesByPath.TryAdd(key, child);
+                }
+            }
+        }
+
         private async Task<bool> ExpandInferredTargetsAsync(SyncRunContext context,
             Dictionary<Guid, string> candidates, List<SyncStateEntry> sources, ILocalPlaceholderDirectoryIdReader reader)
         {
             HashSet<string> scanned = context.Options.Scope.LocalRenames
                 .Select(rename => SyncPath.ToKey(rename.TargetPath)).ToHashSet(StringComparer.OrdinalIgnoreCase);
             int initialCount = context.LocalDirectoriesByPath.Count;
-            foreach (string target in sources.Select(source => candidates[source.RemoteNodeId!.Value]).OrderBy(GetPathDepth))
+            HashSet<string> requested = context.Options.Scope.LocalChangedPaths.Select(SyncPath.ToKey)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (SyncStateEntry source in sources.OrderBy(entry => GetPathDepth(candidates[entry.RemoteNodeId!.Value])))
             {
+                string target = candidates[source.RemoteNodeId!.Value];
+                if (context.DirectoryStateByPath.ContainsKey(target))
+                {
+                    string root = GetConflictingBranches(source.RelativePath, target).Target;
+                    if (requested.Contains(root) && context.LocalDirectoriesByPath.ContainsKey(root))
+                    {
+                        target = root;
+                    }
+                }
                 if (!HasScannedAncestor(target, scanned))
                 {
                     await ExpandTargetAsync(context, context.LocalDirectoriesByPath[target].RelativePath).ConfigureAwait(false);
