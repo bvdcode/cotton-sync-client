@@ -127,6 +127,16 @@ namespace Cotton.Sync.Desktop.ViewModels
                     ApplyStatus(new DesktopSyncStatusSnapshot(
                         [new DesktopSyncPairStatusSnapshot(SyncPairs[0].Id, "Error", dehydrationMessage)]));
                     return true;
+                case DesktopVisualSmokeScenario.TrayPanel:
+                    AddRecentChange(new DesktopActivitySnapshot(nameof(SyncActivityKind.Uploaded),
+                        "Documents/Report.pdf", string.Empty, DateTime.UtcNow.AddMinutes(-5)));
+                    AddRecentChange(new DesktopActivitySnapshot(nameof(SyncActivityKind.Moved),
+                        "Projects/Design", string.Empty, DateTime.UtcNow.AddMinutes(-3)));
+                    AddRecentChange(new DesktopActivitySnapshot(nameof(SyncActivityKind.Downloaded),
+                        "Photos/Trip.jpg", string.Empty, DateTime.UtcNow));
+                    ApplyStatus(new DesktopSyncStatusSnapshot([new DesktopSyncPairStatusSnapshot(SyncPairs[0].Id,
+                        "Error", VirtualFileUserFacingCopy.CreateFolderMoveConflictMessage("Library/Books", "Books"))]));
+                    return true;
                 case DesktopVisualSmokeScenario.MetadataIncomplete:
                     string metadataMessage = VirtualFileUserFacingCopy.CreateMetadataIncompleteMessage(
                         ["Library/Lessons/Video editing/Advanced course/2026/30.1 Комплексная работа по всем пройденным темам.mp4",

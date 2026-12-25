@@ -71,7 +71,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             {
                 Assert.That(trayController, Does.Contain("_showMenuItem = CreateMenuItem(\"Show\", ShowWindow)"));
                 Assert.That(trayController, Does.Contain("_quitMenuItem = CreateMenuItem(\"Quit\", Quit)"));
-                Assert.That(trayController, Does.Contain("trayIcon.Clicked += (_, _) => RunOnUiThread(ShowWindow)"));
+                Assert.That(trayController, Does.Contain("trayIcon.Clicked += (_, _) => RunOnUiThread(_window.ToggleTrayPanel)"));
                 Assert.That(trayController, Does.Contain("_window.ShowShell()"));
                 Assert.That(trayController, Does.Contain("_window.RequestQuit()"));
             });
@@ -86,7 +86,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             {
                 Assert.That(trayController, Does.Contain("using Avalonia.Threading;"));
                 Assert.That(trayController, Does.Contain("RunOnUiThread(action)"));
-                Assert.That(trayController, Does.Contain("RunOnUiThread(ShowWindow)"));
+                Assert.That(trayController, Does.Contain("RunOnUiThread(_window.ToggleTrayPanel)"));
                 Assert.That(trayController, Does.Contain("Dispatcher.UIThread.CheckAccess()"));
                 Assert.That(trayController, Does.Contain("Dispatcher.UIThread.Post(ExecuteIfActive)"));
                 Assert.That(trayController, Does.Contain("if (!_disposed)"));

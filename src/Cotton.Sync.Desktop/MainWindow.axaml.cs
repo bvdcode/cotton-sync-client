@@ -58,7 +58,7 @@ namespace Cotton.Sync.Desktop
             _viewModel = new ShellViewModel(
                 controller,
                 new WindowLocalFolderPicker(this),
-                DesktopNotificationServiceFactory.CreateDefault(),
+                visualSmokeScenario is null ? DesktopNotificationServiceFactory.CreateDefault() : new UnsupportedDesktopNotificationService(),
                 new AvaloniaDesktopThemeService(),
                 checkForUpdatesOnStartup: visualSmokeScenario is null,
                 notifyOnSessionRestore: notifyOnSessionRestore);
@@ -96,21 +96,10 @@ namespace Cotton.Sync.Desktop
             _lifecyclePolicy.RequestQuit();
         }
 
-        internal void SetTrayLifecycleAvailable(bool available)
-        {
-            _lifecyclePolicy.SetTrayAvailability(available);
-            if (!available && !IsVisible)
-            {
-                ShowShell();
-            }
-        }
-
         internal void ShowShell()
         {
-            if (!IsVisible || WindowState == WindowState.Minimized)
-            {
-                _viewModel.ShowRecentChanges();
-            }
+            _trayPanel?.Hide();
+            _viewModel.ShowFolders();
             _lifecyclePolicy.RequestShow();
             ShowInTaskbar = true;
             Opacity = 1;
@@ -161,6 +150,8 @@ namespace Cotton.Sync.Desktop
             _hasStartedShutdown = true;
             Closing -= OnClosing;
             Closed -= OnClosed;
+            _trayPanel?.Close();
+            _trayPanel = null;
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _viewModel.UpdateInstallShutdownRequested -= OnUpdateInstallShutdownRequested;
             _ = ShutdownShellAsync();
@@ -206,6 +197,12 @@ namespace Cotton.Sync.Desktop
                     DashboardDetailsScrollViewer.Offset = default;
                     return;
                 case nameof(ShellViewModel.IsDashboardVisible):
+                    if (!viewModel.IsDashboardVisible)
+                    {
+                        _trayPanel?.Hide();
+                    }
+                    ApplyWindowMode(viewModel);
+                    return;
                 case nameof(ShellViewModel.IsSignInStepVisible):
                     ApplyWindowMode(viewModel);
                     return;
@@ -325,6 +322,10 @@ namespace Cotton.Sync.Desktop
             _hasInitializedShell = true;
             await viewModel.InitializeAsync().ConfigureAwait(true);
             await viewModel.ApplyVisualSmokeScenarioAsync(_visualSmokeScenario).ConfigureAwait(true);
+            if (_visualSmokeScenario == DesktopVisualSmokeScenario.TrayPanel)
+            {
+                Dispatcher.UIThread.Post(PreviewTrayPanel, DispatcherPriority.ApplicationIdle);
+            }
         }
 
         private void ScrollSelectedSyncPairIntoView(ShellViewModel viewModel)

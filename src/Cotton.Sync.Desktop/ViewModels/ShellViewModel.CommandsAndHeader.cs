@@ -318,6 +318,7 @@ namespace Cotton.Sync.Desktop.ViewModels
             {
                 if (SetProperty(ref _actionRequiredMessage, value))
                 {
+                    _showIssueDetails = false;
                     _statusPresentationRevision++;
                     if (IsMissingDesktopSyncChangesApiMessage(value))
                     {

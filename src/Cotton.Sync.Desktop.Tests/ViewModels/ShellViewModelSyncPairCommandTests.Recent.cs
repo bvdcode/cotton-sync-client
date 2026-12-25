@@ -6,28 +6,31 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
     public partial class ShellViewModelSyncPairCommandTests
     {
         [Test]
-        public async Task RecentChanges_OpensWithConfiguredFoldersAndRetainsAccessToFolderControls()
+        public async Task Dashboard_OpensWithFoldersAndKeepsRecentActivityOptIn()
         {
             Guid id = Guid.NewGuid();
             FakeDesktopShellController controller = new(CreateSignedInSnapshot(CreatePair(id, "Documents", "Idle")));
             using ShellViewModel model = CreateViewModel(controller);
             await model.InitializeAsync();
 
-            Assert.That(model.IsRecentVisible, Is.True);
-            Assert.That(model.IsFoldersVisible, Is.False);
+            Assert.That(model.IsFoldersVisible, Is.True);
+            Assert.That(model.IsRecentVisible, Is.False);
             Assert.That(model.ShowDashboardStatus, Is.False);
             await ExecuteAsync(model.ToggleFoldersCommand);
-            Assert.That(model.IsFoldersVisible, Is.True);
-            model.ShowRecentChanges();
             Assert.That(model.IsRecentVisible, Is.True);
+            model.ShowFolders();
+            Assert.That(model.IsFoldersVisible, Is.True);
             await ExecuteAsync(model.ToggleActivityCommand);
             Assert.That(model.IsActivityVisible && model.IsFoldersVisible, Is.True);
-            model.ShowRecentChanges();
             controller.ReportStatus(new DesktopSyncStatusSnapshot([
                 new DesktopSyncPairStatusSnapshot(id, "Error", "Folder unavailable")
             ]));
+            Assert.That(model.ShowDashboardStatus, Is.False);
+            model.ToggleIssueDetails();
             Assert.That(model.ShowDashboardStatus, Is.True);
-            Assert.That(model.IsRecentVisible, Is.True);
+            Assert.That(model.IsFoldersVisible, Is.True);
+            model.ToggleIssueDetails();
+            Assert.That(model.ShowDashboardStatus, Is.False);
         }
 
         [Test]

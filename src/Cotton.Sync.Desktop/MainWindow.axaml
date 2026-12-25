@@ -10,10 +10,107 @@
         MinHeight="280"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource CottonAppBackgroundBrush}">
+  <Window.Resources>
+    <DataTemplate x:Key="StatusLine">
+      <Grid ColumnDefinitions="*,Auto" Height="20" ColumnSpacing="6">
+        <TextBlock Text="{Binding HeaderStatusText}" Classes="secondary" FontSize="12"
+                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsVisible="{Binding !HasActionRequired}" />
+        <Button Classes="flatIcon" Click="OnIssueClick" Padding="0" MinHeight="0" HorizontalAlignment="Left"
+                IsVisible="{Binding HasActionRequired}" Foreground="{DynamicResource CottonWarningBrush}"
+                AutomationProperties.Name="{Binding DashboardStatusTitle}" ToolTip.Tip="Show sync details">
+          <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
+            <materialIcons:MaterialIcon Kind="AlertOutline" Width="14" Height="14" VerticalAlignment="Center" />
+            <TextBlock Grid.Column="1" Text="{Binding DashboardStatusTitle}" TextTrimming="CharacterEllipsis"
+                       FontSize="12" VerticalAlignment="Center" />
+            <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronDown" Width="14" Height="14" VerticalAlignment="Center"
+                                        IsVisible="{Binding !ShowDashboardStatus}" />
+            <materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronUp" Width="14" Height="14" VerticalAlignment="Center"
+                                        IsVisible="{Binding ShowDashboardStatus}" />
+          </Grid>
+        </Button>
+        <TextBlock Grid.Column="1" Text="{Binding DashboardTransferText}" Classes="secondary"
+                   VerticalAlignment="Center" FontSize="11" ToolTip.Tip="{Binding CurrentWorkProgressAutomationName}" />
+      </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="RecentRows">
+      <Grid>
+        <TextBlock Classes="secondary" Text="No file changes this session"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !RecentChanges.Count}" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl ItemsSource="{Binding RecentChanges}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Padding="12,9" BorderBrush="{DynamicResource CottonBorderBrush}" BorderThickness="0,1,0,0">
+                  <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" RowDefinitions="Auto,Auto" RowSpacing="3">
+                    <materialIcons:MaterialIcon Grid.RowSpan="2" Kind="{Binding ResultIcon}" Width="20" Height="20"
+                                                Foreground="{DynamicResource CottonPrimaryBrush}" />
+                    <TextBlock Grid.Column="1" Text="{Binding ItemName}" ToolTip.Tip="{Binding Path}"
+                               TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="13" />
+                    <TextBlock Grid.Column="2" Classes="secondary" Text="{Binding Time}" FontSize="12" />
+                    <Grid Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                      <TextBlock Text="{Binding ResultText}" FontSize="12" />
+                      <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding Location}" FontSize="12"
+                                 TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}" />
+                    </Grid>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="TrayPanel">
+      <Border Background="{DynamicResource CottonSurfaceBrush}" BorderBrush="{DynamicResource CottonBorderBrush}"
+              BorderThickness="1" ClipToBounds="True">
+        <Grid RowDefinitions="Auto,3,Auto,*,Auto">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="14,12" ColumnSpacing="8">
+            <Image Source="avares://Cotton.Sync.Desktop/Assets/icon-192.png" Width="28" Height="28" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+              <TextBlock FontWeight="SemiBold" Text="Cotton Sync" FontSize="16" ToolTip.Tip="{Binding HeaderTitleText}" />
+              <ContentControl Content="{Binding}" ContentTemplate="{StaticResource StatusLine}" HorizontalContentAlignment="Stretch" />
+            </StackPanel>
+            <Button Grid.Column="2" Classes="icon flatIcon" Click="OnTraySettingsClick"
+                    AutomationProperties.Name="Settings" ToolTip.Tip="Settings">
+              <materialIcons:MaterialIcon Kind="CogOutline" Width="18" Height="18" />
+            </Button>
+            <Button Grid.Column="3" Classes="icon flatIcon" Click="OnTrayCloseClick"
+                    AutomationProperties.Name="Close panel" ToolTip.Tip="Close panel">
+              <materialIcons:MaterialIcon Kind="Close" Width="18" Height="18" />
+            </Button>
+          </Grid>
+          <ProgressBar Grid.Row="1" Height="3" Value="{Binding DashboardTransferValue}"
+                       AutomationProperties.Name="{Binding CurrentWorkProgressAutomationName}" />
+          <TextBlock Grid.Row="2" Margin="14,12" Text="Recent activity" FontWeight="SemiBold" FontSize="14" />
+          <ContentControl Grid.Row="3" Content="{Binding}" ContentTemplate="{StaticResource RecentRows}"
+                          HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+          <Border Grid.Row="4" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CottonBorderBrush}" Padding="12">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+              <Button Classes="compact" Click="OnTrayFoldersClick" HorizontalAlignment="Stretch">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <materialIcons:MaterialIcon Kind="FolderMultipleOutline" Width="16" Height="16" />
+                  <TextBlock Text="Manage folders" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Grid.Column="1" Classes="icon flatIcon" Command="{Binding OpenTrayFolderCommand}"
+                      AutomationProperties.Name="{Binding TrayOpenFolderLabel}" ToolTip.Tip="{Binding TrayOpenFolderLabel}">
+                <materialIcons:MaterialIcon Kind="FolderOpenOutline" Width="18" Height="18" />
+              </Button>
+              <Button Grid.Column="2" Classes="icon flatIcon" Command="{Binding OpenWebCommand}"
+                      AutomationProperties.Name="Open in web" ToolTip.Tip="Open in web">
+                <materialIcons:MaterialIcon Kind="Web" Width="18" Height="18" />
+              </Button>
+            </Grid>
+          </Border>
+        </Grid>
+      </Border>
+    </DataTemplate>
+  </Window.Resources>
   <Grid RowDefinitions="3,Auto,*"
         Background="{DynamicResource CottonAppBackgroundBrush}">
-    <Border Grid.Row="0"
-            Background="{DynamicResource CottonPrimaryBrush}" />
+    <Border Background="{DynamicResource CottonPrimaryBrush}" IsVisible="{Binding !IsDashboardVisible}" />
+    <ProgressBar Height="3" Value="{Binding DashboardTransferValue}" IsVisible="{Binding IsDashboardVisible}"
+                 AutomationProperties.Name="{Binding CurrentWorkProgressAutomationName}" />
 
     <Border Grid.Row="1"
             Background="{DynamicResource CottonSurfaceBrush}"
@@ -37,14 +134,12 @@
         <StackPanel Grid.Column="1"
                     Spacing="1"
                     VerticalAlignment="Center">
-          <TextBlock Text="{Binding HeaderTitleText}"
+          <TextBlock Text="{Binding HeaderTitleText}" TextTrimming="CharacterEllipsis"
                      Foreground="{DynamicResource CottonTextPrimaryBrush}"
                      FontSize="17"
                      FontWeight="SemiBold" />
-          <TextBlock Text="{Binding HeaderStatusText}"
-                     Classes="secondary"
-                     FontSize="12"
-                     TextTrimming="CharacterEllipsis" />
+          <ContentControl Content="{Binding}" ContentTemplate="{StaticResource StatusLine}"
+                          HorizontalContentAlignment="Stretch" />
         </StackPanel>
         <StackPanel Grid.Column="2"
                     Orientation="Horizontal"
@@ -54,7 +149,7 @@
           <Button Classes="icon flatIcon"
                   ToolTip.Tip="Sync now"
                   AutomationProperties.Name="Sync now"
-                  IsVisible="{Binding CanSyncNow}"
+                  IsEnabled="{Binding CanSyncNow}"
                   Command="{Binding SyncNowCommand}">
             <materialIcons:MaterialIcon Kind="Refresh"
                                         Width="16"
@@ -357,55 +452,13 @@
                 Classes.offline="{Binding HasOfflineStatus}"
                 Classes.waiting="{Binding HasWaitingStatus}"
                 IsVisible="{Binding ShowDashboardStatus}">
-          <Grid Name="DashboardStatusGrid"
-                RowDefinitions="20,32,32,4,32"
-                RowSpacing="6">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-              <TextBlock Text="{Binding DashboardStatusTitle}"
-                         FontSize="14"
-                         FontWeight="SemiBold"
-                         TextTrimming="CharacterEllipsis" />
-              <TextBlock Grid.Column="1"
-                         Text="{Binding DashboardHeaderDetails}"
-                         Classes="secondary"
-                         FontSize="12"
-                         MaxWidth="230"
-                         ToolTip.Tip="{Binding DashboardHeaderDetails}"
-                         TextTrimming="CharacterEllipsis" />
-            </Grid>
-            <ScrollViewer Grid.Row="1"
-                          Grid.RowSpan="2"
-                          Name="DashboardDetailsScrollViewer"
-                          VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled">
-              <StackPanel Spacing="6">
-                <SelectableTextBlock Text="{Binding DashboardStatusDetails}"
-                                     FontSize="12"
-                                     TextWrapping="Wrap"
-                                     ToolTip.Tip="{Binding DashboardStatusDetails}" />
-                <TextBlock Text="{Binding DashboardWorkDetails}"
-                           IsVisible="{Binding ShowDashboardProgress}"
-                           Classes="secondary"
-                           FontSize="12"
-                           MaxLines="2"
-                           TextWrapping="Wrap"
-                           ToolTip.Tip="{Binding DashboardWorkDetails}"
-                           TextTrimming="CharacterEllipsis" />
-              </StackPanel>
+          <Grid Name="DashboardStatusGrid" RowDefinitions="Auto,Auto" RowSpacing="6">
+            <ScrollViewer Name="DashboardDetailsScrollViewer" MaxHeight="178"
+                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <SelectableTextBlock Text="{Binding DashboardStatusDetails}" FontSize="13"
+                                   TextWrapping="Wrap" />
             </ScrollViewer>
-            <ProgressBar Grid.Row="3"
-                         Height="4"
-                         Minimum="0"
-                         Maximum="100"
-                         Value="{Binding CurrentWorkProgressValue}"
-                         AutomationProperties.Name="{Binding CurrentWorkProgressAutomationName}"
-                         IsVisible="{Binding ShowDashboardProgress}"
-                         IsIndeterminate="{Binding IsCurrentWorkProgressIndeterminate}" />
-            <StackPanel Grid.Row="4"
-                        IsVisible="{Binding HasActionRequired}"
-                        Orientation="Horizontal"
-                        Spacing="6"
-                        HorizontalAlignment="Right">
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
               <Button Classes="compact"
                       ToolTip.Tip="{Binding RemoteMassDeleteApprovalToolTip}"
                       AutomationProperties.Name="{Binding RemoteMassDeleteApprovalToolTip}"
@@ -436,22 +489,6 @@
                                               Foreground="{DynamicResource CottonPrimaryBrush}"
                                               VerticalAlignment="Center" />
                   <TextBlock Text="Retry"
-                             FontSize="12"
-                             VerticalAlignment="Center" />
-                </StackPanel>
-              </Button>
-              <Button Classes="compact"
-                      ToolTip.Tip="Run desktop self-test"
-                      AutomationProperties.Name="Run desktop self-test"
-                      Command="{Binding SelfTestCommand}">
-                <StackPanel Orientation="Horizontal"
-                            Spacing="5">
-                  <materialIcons:MaterialIcon Kind="CheckCircleOutline"
-                                              Width="14"
-                                              Height="14"
-                                              Foreground="{DynamicResource CottonTextPrimaryBrush}"
-                                              VerticalAlignment="Center" />
-                  <TextBlock Text="Diagnostics"
                              FontSize="12"
                              VerticalAlignment="Center" />
                 </StackPanel>
@@ -580,7 +617,7 @@
               CornerRadius="6"
               IsVisible="{Binding IsRecentVisible}"
               IsEnabled="{Binding IsDashboardChromeVisible}">
-        <Grid RowDefinitions="Auto,Auto,*">
+        <Grid RowDefinitions="Auto,*">
           <Grid ColumnDefinitions="*,Auto" Margin="12,10,10,10">
             <TextBlock Text="Recent activity" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
             <Button Grid.Column="1" Classes="compact" Command="{Binding ToggleFoldersCommand}">
@@ -590,46 +627,8 @@
               </StackPanel>
             </Button>
           </Grid>
-          <Grid Grid.Row="1" Margin="12,0,12,6" RowDefinitions="Auto,Auto,Auto" RowSpacing="5"
-                ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding ShowDashboardProgress}">
-            <TextBlock Text="{Binding RecentOperation}" TextTrimming="CharacterEllipsis"
-                       ToolTip.Tip="{Binding CurrentWorkProgressTitle}" FontSize="12" />
-            <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding DashboardHeaderDetails}" FontSize="12" />
-            <Label Grid.Row="1" Grid.ColumnSpan="2" Padding="0" Target="{Binding #RecentFileProgress}"
-                   AutomationProperties.Name="{Binding RecentProgressDetails}"
-                   ToolTip.Tip="{Binding RecentProgressDetails}">
-              <TextBlock Classes="secondary" FontSize="12" Text="{Binding DashboardWorkDetails}"
-                         TextTrimming="CharacterEllipsis" />
-            </Label>
-            <ProgressBar x:Name="RecentFileProgress" Grid.Row="2" Grid.ColumnSpan="2" Height="4"
-                         AutomationProperties.Name="{Binding RecentProgressName}"
-                         Minimum="0" Maximum="100" Value="{Binding CurrentWorkProgressValue}"
-                         IsIndeterminate="{Binding IsCurrentWorkProgressIndeterminate}" />
-          </Grid>
-          <TextBlock Grid.Row="2" Classes="secondary" Text="No file changes this session"
-                     HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !RecentChanges.Count}" />
-          <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl ItemsSource="{Binding RecentChanges}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <Border Padding="12,9" BorderBrush="{DynamicResource CottonBorderBrush}" BorderThickness="0,1,0,0">
-                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" RowDefinitions="Auto,Auto" RowSpacing="3">
-                      <materialIcons:MaterialIcon Grid.RowSpan="2" Kind="{Binding ResultIcon}" Width="20" Height="20"
-                                                  Foreground="{DynamicResource CottonPrimaryBrush}" />
-                      <TextBlock Grid.Column="1" Text="{Binding ItemName}" ToolTip.Tip="{Binding Path}"
-                                 TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="13" />
-                      <TextBlock Grid.Column="2" Classes="secondary" Text="{Binding Time}" FontSize="12" />
-                      <Grid Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                        <TextBlock Text="{Binding ResultText}" FontSize="12" />
-                        <TextBlock Grid.Column="1" Classes="secondary" Text="{Binding Location}" FontSize="12"
-                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}" />
-                      </Grid>
-                    </Grid>
-                  </Border>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
+          <ContentControl Grid.Row="1" Content="{Binding}" ContentTemplate="{StaticResource RecentRows}"
+                          HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
         </Grid>
       </Border>
 
@@ -772,7 +771,7 @@
                                 CornerRadius="6"
                                 Background="{DynamicResource CottonSurfaceMutedBrush}">
                           <Grid ColumnDefinitions="*,Auto,Auto"
-                                RowDefinitions="Auto,16,6,Auto,Auto,Auto"
+                                RowDefinitions="Auto,Auto,Auto,Auto"
                                 ColumnSpacing="10">
                             <Grid ColumnDefinitions="Auto,*"
                                   ColumnSpacing="7">
@@ -794,23 +793,7 @@
                                          ToolTip.Tip="{Binding DisplayName}"
                                          TextTrimming="CharacterEllipsis" />
                             </Grid>
-                            <TextBlock Grid.Row="1"
-                                       Text="{Binding CurrentOperation}"
-                                       FontSize="12"
-                                       FontWeight="SemiBold"
-                                       ToolTip.Tip="{Binding CurrentOperation}"
-                                       TextTrimming="CharacterEllipsis"
-                                       IsVisible="{Binding HasCurrentOperation}" />
-                            <ProgressBar Grid.Row="2"
-                                         Height="3"
-                                         Margin="0,3,0,0"
-                                         Minimum="0"
-                                         Maximum="100"
-                                         Value="{Binding CurrentProgressValue}"
-                                         AutomationProperties.Name="{Binding CurrentProgressAutomationName}"
-                                         IsIndeterminate="{Binding IsCurrentProgressIndeterminate}"
-                                         IsVisible="{Binding HasCurrentProgress}" />
-                            <Grid Grid.Row="3"
+                            <Grid Grid.Row="1" Margin="0,6,0,0"
                                   ColumnDefinitions="Auto,*"
                                   ColumnSpacing="8">
                               <Border Width="22"
@@ -845,7 +828,7 @@
                                          TextTrimming="CharacterEllipsis"
                                          Opacity="0.74" />
                             </Grid>
-                            <TextBlock Grid.Row="4"
+                            <TextBlock Grid.Row="2"
                                        Text="{Binding RemotePathLabel}"
                                        ToolTip.Tip="{Binding RemotePathLabel}"
                                        FontSize="12"
@@ -853,7 +836,7 @@
                                        Opacity="0.74"
                                        IsVisible="{Binding HasRemotePathLabel}" />
                             <Button Grid.Column="1"
-                                    Grid.RowSpan="5"
+                                    Grid.RowSpan="3"
                                     Classes="icon"
                                     ToolTip.Tip="Open local folder"
                                     AutomationProperties.Name="Open local folder"
@@ -866,7 +849,7 @@
                                                           Foreground="{DynamicResource CottonTextPrimaryBrush}" />
                             </Button>
                             <Button Grid.Column="2"
-                                    Grid.RowSpan="5"
+                                    Grid.RowSpan="3"
                                     Classes="icon"
                                     ToolTip.Tip="Rename or manage sync folder"
                                     AutomationProperties.Name="Rename or manage sync folder"
@@ -878,7 +861,7 @@
                                                           Height="16"
                                                           Foreground="{DynamicResource CottonTextPrimaryBrush}" />
                             </Button>
-                            <Border Grid.Row="5"
+                            <Border Grid.Row="3"
                                     Grid.ColumnSpan="3"
                                     Margin="0,6,0,0"
                                     Padding="6"

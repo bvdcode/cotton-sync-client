@@ -115,7 +115,7 @@ namespace Cotton.Sync.Desktop.Shell
                 IsVisible = DesktopPlatformCapabilities.IsTrayLifecycleSupported,
                 Menu = new NativeMenu(),
             };
-            trayIcon.Clicked += (_, _) => RunOnUiThread(ShowWindow);
+            trayIcon.Clicked += (_, _) => RunOnUiThread(_window.ToggleTrayPanel);
             return trayIcon;
         }
 

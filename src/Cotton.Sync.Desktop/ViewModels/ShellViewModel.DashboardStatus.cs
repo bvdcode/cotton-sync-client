@@ -7,6 +7,14 @@ namespace Cotton.Sync.Desktop.ViewModels
 {
     internal partial class ShellViewModel
     {
+        public double DashboardTransferValue => TryCalculateAggregateRunTransferBytes(out long completed, out long total)
+            ? 100d * completed / total
+            : 0;
+
+        public string DashboardTransferText => TryCalculateAggregateRunTransferBytes(out long completed, out long total)
+            ? FormatBytes(completed) + " / " + FormatBytes(total)
+            : string.Empty;
+
         public string DashboardStatusTitle => HasActionRequired
             ? DesktopActionRequiredMessageResolver.GetIssueTitle(ActionRequiredMessage)
             : HeaderStatusText;
@@ -76,6 +84,8 @@ namespace Cotton.Sync.Desktop.ViewModels
 
         private void RaiseDashboardStatusProperties()
         {
+            OnPropertyChanged(nameof(DashboardTransferValue));
+            OnPropertyChanged(nameof(DashboardTransferText));
             OnPropertyChanged(nameof(RecentOperation));
             OnPropertyChanged(nameof(RecentProgressName));
             OnPropertyChanged(nameof(RecentProgressDetails));

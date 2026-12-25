@@ -6,7 +6,8 @@ namespace Cotton.Sync.Desktop.ViewModels
     internal partial class ShellViewModel
     {
         private readonly Queue<DesktopActivitySnapshot> _pendingRecent = new();
-        private bool _showFolders;
+        private bool _showFolders = true;
+        private bool _showIssueDetails;
 
         public ObservableCollection<ActivityRowViewModel> RecentChanges { get; } = [];
 
@@ -14,7 +15,13 @@ namespace Cotton.Sync.Desktop.ViewModels
 
         public bool IsFoldersVisible => !IsRecentVisible;
 
-        public bool ShowDashboardStatus => HasSyncPairs && (IsFoldersVisible || HasStatusAttention);
+        public bool ShowDashboardStatus => HasActionRequired && _showIssueDetails;
+
+        internal void ToggleIssueDetails()
+        {
+            _showIssueDetails = !ShowDashboardStatus && HasActionRequired;
+            OnPropertyChanged(nameof(ShowDashboardStatus));
+        }
 
         public string RecentOperation => _runProgressByPair.Count == 1
             ? CreateRunProgressOperation(_runProgressByPair.Values.First())
@@ -30,11 +37,11 @@ namespace Cotton.Sync.Desktop.ViewModels
 
         public AsyncRelayCommand ToggleFoldersCommand { get; }
 
-        internal void ShowRecentChanges()
+        internal void ShowFolders()
         {
             if (IsDashboardChromeVisible && !IsSelectedSyncPairEditorVisible)
             {
-                SetFoldersVisible(false);
+                SetFoldersVisible(true);
             }
         }
 

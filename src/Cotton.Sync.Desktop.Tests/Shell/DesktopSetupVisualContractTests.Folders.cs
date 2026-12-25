@@ -123,39 +123,29 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 Assert.That(foldersSection, Does.Contain("Text=\"{Binding ToggleEnabledShortLabel}\""));
                 Assert.That(foldersSection, Does.Contain("Text=\"Remove\""));
                 Assert.That(foldersSection, Does.Contain("Classes=\"compact danger\""));
-                Assert.That(foldersSection, Does.Contain("Grid.Row=\"5\""));
-                Assert.That(foldersSection, Does.Contain("RowDefinitions=\"Auto,16,6,Auto,Auto,Auto\""));
+                Assert.That(foldersSection, Does.Contain("Grid.Row=\"3\""));
+                Assert.That(foldersSection, Does.Contain("RowDefinitions=\"Auto,Auto,Auto,Auto\""));
                 Assert.That(foldersSection, Does.Not.Contain("<Path Data="));
                 Assert.That(foldersSection, Does.Not.Contain("Content=\"{Binding ToggleEnabledIcon}\""));
                 Assert.That(foldersSection, Does.Not.Contain("Content=\"💾\""));
                 Assert.That(foldersSection, Does.Not.Contain("Content=\"🗑\""));
                 Assert.That(foldersSection, Does.Not.Contain("Content=\"-\""));
                 Assert.That(foldersSection, Does.Not.Contain("ToolTip.Tip=\"Close folder controls\""));
-                Assert.That(foldersSection, Does.Contain("Text=\"{Binding CurrentOperation}\""));
-                Assert.That(foldersSection, Does.Contain("IsVisible=\"{Binding HasCurrentOperation}\""));
-                Assert.That(foldersSection, Does.Contain("Value=\"{Binding CurrentProgressValue}\""));
-                Assert.That(foldersSection, Does.Contain("Margin=\"0,3,0,0\""));
-                Assert.That(foldersSection, Does.Contain("IsIndeterminate=\"{Binding IsCurrentProgressIndeterminate}\""));
-                Assert.That(foldersSection, Does.Contain("IsVisible=\"{Binding HasCurrentProgress}\""));
+                Assert.That(foldersSection, Does.Not.Contain("Text=\"{Binding CurrentOperation}\""));
+                Assert.That(foldersSection, Does.Not.Contain("Value=\"{Binding CurrentProgressValue}\""));
+                Assert.That(foldersSection, Does.Not.Contain("IsVisible=\"{Binding HasCurrentProgress}\""));
             });
         }
 
         [Test]
         public void DashboardFolders_TruncatesLongVirtualFilesLabelsAndPaths()
         {
-            string mainWindowXaml = File.ReadAllText(GetDesktopFilePath("MainWindow.axaml"));
-            string foldersSection = GetSlice(
-                mainWindowXaml,
-                "<TextBlock Text=\"Folders\"",
-                "<TextBlock Text=\"Activity\"");
-            string modeAndLocalPathRow = GetSlice(
-                foldersSection,
-                "<Grid Grid.Row=\"3\"",
-                "<TextBlock Grid.Row=\"4\"");
-            string remotePathRow = GetSlice(
-                foldersSection,
-                "<TextBlock Grid.Row=\"4\"",
-                "<Button Grid.Column=\"1\"");
+            System.Xml.Linq.XDocument document = System.Xml.Linq.XDocument.Load(GetDesktopFilePath("MainWindow.axaml"));
+            var local = document.Descendants().Single(element =>
+                element.Attribute("Text")?.Value == "{Binding LocalPath}" && element.Parent?.Name.LocalName == "Grid");
+            string modeAndLocalPathRow = local.Parent!.ToString();
+            string remotePathRow = local.Parent.Parent!.Elements().Single(element =>
+                element.Attribute("Text")?.Value == "{Binding RemotePathLabel}").ToString();
 
             Assert.Multiple(() =>
             {

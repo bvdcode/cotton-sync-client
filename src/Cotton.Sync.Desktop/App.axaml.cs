@@ -81,7 +81,10 @@ namespace Cotton.Sync.Desktop
                     _trayController = new DesktopTrayController(this, window, desktop);
                 }
 
-                StartTrayHostMonitor(desktop, window);
+                if (StartupOptions.VisualSmokeScenario is null)
+                {
+                    StartTrayHostMonitor(desktop, window);
+                }
 
                 _singleInstanceActivationServer = DesktopSingleInstanceActivation.StartServer(
                     paths.SingleInstanceLockPath,

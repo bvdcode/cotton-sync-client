@@ -142,15 +142,9 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 Assert.That(mainWindowXaml, Does.Contain("Text=\"{Binding ServerUrl}\""));
                 Assert.That(mainWindowXaml, Does.Contain("ToolTip.Tip=\"{Binding ServerUrl}\""));
                 Assert.That(mainWindowXaml, Does.Contain("Text=\"{Binding DashboardStatusDetails}\""));
-                Assert.That(mainWindowXaml, Does.Contain("ToolTip.Tip=\"{Binding DashboardStatusDetails}\""));
-                Assert.That(mainWindowXaml, Does.Contain("Text=\"{Binding DashboardWorkDetails}\""));
-                Assert.That(mainWindowXaml, Does.Contain("ToolTip.Tip=\"{Binding DashboardWorkDetails}\""));
-                Assert.That(mainWindowXaml, Does.Contain("Text=\"{Binding DashboardHeaderDetails}\""));
-                Assert.That(mainWindowXaml, Does.Contain("ToolTip.Tip=\"{Binding DashboardHeaderDetails}\""));
+                Assert.That(mainWindowXaml, Does.Not.Contain("ToolTip.Tip=\"{Binding DashboardStatusDetails}\""));
                 Assert.That(mainWindowXaml, Does.Contain("Text=\"{Binding Message}\""));
                 Assert.That(mainWindowXaml, Does.Contain("ToolTip.Tip=\"{Binding Message}\""));
-                Assert.That(mainWindowXaml, Does.Contain("Text=\"{Binding CurrentOperation}\""));
-                Assert.That(mainWindowXaml, Does.Contain("ToolTip.Tip=\"{Binding CurrentOperation}\""));
                 Assert.That(mainWindowXaml, Does.Contain("Text=\"{Binding RemoteBrowserPath}\""));
                 Assert.That(mainWindowXaml, Does.Contain("ToolTip.Tip=\"{Binding RemoteBrowserPath}\""));
                 Assert.That(mainWindowXaml, Does.Contain("Text=\"{Binding Details}\""));
@@ -293,7 +287,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 "<Grid Grid.Row=\"2\"");
             string actionRequiredRow = GetSlice(
                 mainWindowXaml,
-                "<TextBlock Text=\"{Binding DashboardStatusTitle}\"",
+                "<Grid Name=\"DashboardStatusGrid\"",
                 "<Border MaxHeight=\"94\"");
             string conflictsHeader = GetSlice(
                 mainWindowXaml,
@@ -314,7 +308,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 Assert.That(dashboardHeader, Does.Not.Contain("<TextBlock Text=\"Cotton Sync\""));
                 Assert.That(dashboardHeader, Does.Contain("ToolTip.Tip=\"Sync now\""));
                 Assert.That(dashboardHeader, Does.Contain("Kind=\"Refresh\""));
-                Assert.That(dashboardHeader, Does.Contain("IsVisible=\"{Binding CanSyncNow}\""));
+                Assert.That(dashboardHeader, Does.Contain("IsEnabled=\"{Binding CanSyncNow}\""));
                 Assert.That(dashboardHeader, Does.Contain("Header=\"Open in web\""));
                 Assert.That(dashboardHeader, Does.Contain("<Separator />"));
                 Assert.That(dashboardHeader, Does.Contain("Header=\"Sign out\""));
@@ -324,14 +318,14 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 Assert.That(dashboardHeader, Does.Not.Contain("Header=\"Open Cotton Cloud\""));
                 Assert.That(dashboardHeader, Does.Not.Contain("Content=\"Sync\""));
                 Assert.That(actionRequiredRow, Does.Contain("Kind=\"Refresh\""));
-                Assert.That(actionRequiredRow, Does.Contain("Kind=\"CheckCircleOutline\""));
+                Assert.That(actionRequiredRow, Does.Not.Contain("SelfTestCommand"));
                 Assert.That(actionRequiredRow, Does.Contain("Grid.Row=\"1\""));
                 Assert.That(actionRequiredRow, Does.Contain("HorizontalAlignment=\"Right\""));
-                Assert.That(actionRequiredRow, Does.Contain("MaxLines=\"2\""));
+                Assert.That(actionRequiredRow, Does.Contain("<SelectableTextBlock"));
                 Assert.That(actionRequiredRow, Does.Contain("TextWrapping=\"Wrap\""));
-                Assert.That(actionRequiredRow, Does.Contain("ToolTip.Tip=\"{Binding DashboardStatusDetails}\""));
+                Assert.That(actionRequiredRow, Does.Not.Contain("ToolTip.Tip=\"{Binding DashboardStatusDetails}\""));
                 Assert.That(actionRequiredRow, Does.Contain("Text=\"Retry\""));
-                Assert.That(actionRequiredRow, Does.Contain("Text=\"Diagnostics\""));
+                Assert.That(actionRequiredRow, Does.Not.Contain("Text=\"Diagnostics\""));
                 Assert.That(actionRequiredRow, Does.Not.Contain("Content=\"Retry\""));
                 Assert.That(actionRequiredRow, Does.Not.Contain("Content=\"Check\""));
                 Assert.That(conflictsHeader, Does.Contain("Kind=\"Refresh\""));

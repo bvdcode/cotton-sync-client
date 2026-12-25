@@ -11,6 +11,7 @@ namespace Cotton.Sync.Desktop.Startup
         AddFolderManyRemoteFolders,
         EmptyDashboard,
         Dashboard,
+        TrayPanel,
         FolderControls,
         Progress,
         LongProgress,

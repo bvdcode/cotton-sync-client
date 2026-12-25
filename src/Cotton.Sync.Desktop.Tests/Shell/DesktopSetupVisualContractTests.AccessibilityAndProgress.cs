@@ -58,33 +58,29 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             Assert.Multiple(() =>
             {
                 Assert.That(statusCard, Does.Contain("IsVisible=\"{Binding ShowDashboardStatus}\""));
-                Assert.That(statusCard, Does.Contain("RowDefinitions=\"20,32,32,4,32\""));
-                Assert.That(statusCard, Does.Contain("Classes.actionRequired=\"{Binding HasStatusAttention}\""));
+                Assert.That(statusCard, Does.Contain("RowDefinitions=\"Auto,Auto\""));
                 Assert.That(statusCard, Does.Contain("Text=\"{Binding DashboardStatusDetails}\""));
-                Assert.That(statusCard, Does.Contain("Text=\"{Binding DashboardWorkDetails}\""));
-                Assert.That(statusCard, Does.Contain("Value=\"{Binding CurrentWorkProgressValue}\""));
-                Assert.That(statusCard, Does.Contain("IsVisible=\"{Binding ShowDashboardProgress}\""));
-                Assert.That(statusCard, Does.Not.Contain("IsVisible=\"{Binding HasCurrentWorkProgress}\""));
+                Assert.That(statusCard, Does.Not.Contain("<ProgressBar"));
+                Assert.That(statusCard, Does.Not.Contain("SelfTestCommand"));
                 Assert.That(statusCard, Does.Contain("Command=\"{Binding ApproveRemoteMassDeleteCommand}\""));
                 Assert.That(statusCard, Does.Not.Contain("IsVisible=\"{Binding IsStatusCardVisible}\""));
             });
         }
 
         [Test]
-        public void RecentActivity_ExposesOperationAndProgressToScreenReaders()
+        public void TrayAndDashboard_UseOneAggregateProgressBarPerSurfaceAndShareActivityRows()
         {
             System.Xml.Linq.XDocument document = System.Xml.Linq.XDocument.Load(GetDesktopFilePath("MainWindow.axaml"));
-            System.Xml.Linq.XElement recent = document.Descendants().Single(element =>
-                element.Attribute("IsVisible")?.Value == "{Binding IsRecentVisible}");
-            System.Xml.Linq.XElement progress = recent.Descendants().Single(element => element.Name.LocalName == "ProgressBar");
-            System.Xml.Linq.XElement details = recent.Descendants().Single(element =>
-                element.Attribute("Text")?.Value == "{Binding DashboardWorkDetails}");
-            Assert.That(recent.Descendants().Any(element =>
-                element.Attribute("Text")?.Value == "{Binding RecentOperation}"), Is.True);
-            Assert.That(progress.Attribute("AutomationProperties.Name")?.Value, Is.EqualTo("{Binding RecentProgressName}"));
-            Assert.That(details.Parent?.Name.LocalName, Is.EqualTo("Label"));
-            Assert.That(details.Parent?.Attribute("Target")?.Value, Is.EqualTo("{Binding #RecentFileProgress}"));
-            Assert.That(details.Parent?.Attribute("AutomationProperties.Name")?.Value, Is.EqualTo("{Binding RecentProgressDetails}"));
+            var bars = document.Descendants().Where(element =>
+                element.Attribute("Value")?.Value == "{Binding DashboardTransferValue}").ToList();
+            Assert.That(bars, Has.Count.EqualTo(2));
+            Assert.That(bars.All(bar => bar.Attribute("AutomationProperties.Name")?.Value
+                == "{Binding CurrentWorkProgressAutomationName}"), Is.True);
+            Assert.That(bars.All(bar => bar.Attribute("IsIndeterminate") is null), Is.True);
+            Assert.That(document.Descendants().Count(element =>
+                element.Attribute("ContentTemplate")?.Value == "{StaticResource RecentRows}"), Is.EqualTo(2));
+            Assert.That(document.Descendants().Count(element =>
+                element.Attribute("Click")?.Value == "OnIssueClick"), Is.EqualTo(1));
         }
 
         [Test]

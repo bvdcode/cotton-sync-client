@@ -186,7 +186,7 @@ namespace Cotton.Sync.Desktop.ViewModels
             InvalidatePendingSessionEvents();
             RecentChanges.Clear();
             Activities.Clear();
-            SetFoldersVisible(false);
+            SetFoldersVisible(true);
             CancelStoredSessionRetry();
             HasStoredSession = false;
             StoredSessionRestoreMessage = string.Empty;
