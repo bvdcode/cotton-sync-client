@@ -147,6 +147,33 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         }
 
         [Test]
+        public async Task HandleFetchDataAsync_RetriesTransientMissingPathWhenMarkingInSync()
+        {
+            byte[] content = Encoding.UTF8.GetBytes("0123456789abcdef");
+            FakeContentProvider provider = new FakeContentProvider(content);
+            FakeCloudFilesNativeApi nativeApi = new FakeCloudFilesNativeApi
+            {
+                SetInSyncFailuresBeforeSuccess = 1,
+            };
+            WindowsCloudFilesDiagnostics diagnostics = new WindowsCloudFilesDiagnostics();
+            WindowsCloudFilesHydrationCoordinator coordinator = new WindowsCloudFilesHydrationCoordinator(
+                provider,
+                nativeApi,
+                _tempDirectory,
+                diagnostics);
+            WindowsCloudFilesFetchDataRequest request = CreateFetchRequest(content, offset: 0, length: content.Length);
+
+            await coordinator.HandleFetchDataAsync(request);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(nativeApi.InSyncPaths, Is.EqualTo(new[] { request.NormalizedPath }));
+                Assert.That(diagnostics.Snapshot().Any(static item => item.Status == "failed"), Is.False);
+                Assert.That(diagnostics.Snapshot().Any(static item => item.Status == "retrying"), Is.True);
+            });
+        }
+
+        [Test]
         public async Task HandleFetchDataAsync_RecordsFailureWhenFullHydrationDoesNotReportInSync()
         {
             byte[] content = Encoding.UTF8.GetBytes("0123456789abcdef");

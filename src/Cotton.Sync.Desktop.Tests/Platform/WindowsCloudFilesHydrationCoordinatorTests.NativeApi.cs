@@ -63,6 +63,8 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             public WindowsCloudFilesPlaceholderState InSyncStateAfterSet { get; set; } =
                 WindowsCloudFilesPlaceholderState.Placeholder | WindowsCloudFilesPlaceholderState.InSync;
 
+            public int SetInSyncFailuresBeforeSuccess { get; set; }
+
             public void RegisterSyncRoot(WindowsCloudFilesNativeSyncRootRegistration registration)
             {
             }
@@ -86,6 +88,12 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 
             public void SetInSyncState(string filePath, bool inSync = true)
             {
+                if (inSync && SetInSyncFailuresBeforeSuccess > 0)
+                {
+                    SetInSyncFailuresBeforeSuccess--;
+                    throw new WindowsCloudFilesNativeException("CreateFile", unchecked((int)0x80070003));
+                }
+
                 if (inSync)
                 {
                     InSyncPaths.Add(filePath);

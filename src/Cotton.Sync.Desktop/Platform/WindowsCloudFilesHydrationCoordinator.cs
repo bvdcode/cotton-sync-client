@@ -14,6 +14,7 @@ namespace Cotton.Sync.Desktop.Platform
         private readonly IWindowsCloudFilesRemoteContentProvider _contentProvider;
         private readonly IWindowsCloudFilesNativeApi _nativeApi;
         private readonly IWindowsCloudFilesDiagnostics _diagnostics;
+        private readonly WindowsCloudFilesNativeOperationExecutor _operationExecutor;
         private readonly Func<Guid, IProgress<SyncTransferProgress>?> _transferProgressFactory;
         private readonly string _tempDirectory;
         private readonly SyncPairRunnerRetryOptions _downloadRetryOptions;
@@ -29,6 +30,7 @@ namespace Cotton.Sync.Desktop.Platform
             _contentProvider = contentProvider ?? throw new ArgumentNullException(nameof(contentProvider));
             _nativeApi = nativeApi ?? throw new ArgumentNullException(nameof(nativeApi));
             _diagnostics = diagnostics ?? WindowsCloudFilesDiagnostics.Shared;
+            _operationExecutor = new WindowsCloudFilesNativeOperationExecutor(_diagnostics, Thread.Sleep);
             _transferProgressFactory = transferProgressFactory ?? (_ => null);
             _downloadRetryOptions = (downloadRetryOptions ?? SyncPairRunnerRetryOptions.Default).Normalize();
             _tempDirectory = string.IsNullOrWhiteSpace(tempDirectory)
@@ -320,15 +322,23 @@ namespace Cotton.Sync.Desktop.Platform
 
             try
             {
-                _nativeApi.SetInSyncState(request.NormalizedPath);
-                WindowsCloudFilesPlaceholderState state = _nativeApi.GetPlaceholderState(request.NormalizedPath);
-                if (!state.HasFlag(WindowsCloudFilesPlaceholderState.InSync))
-                {
-                    throw new InvalidOperationException(
-                        "Windows Cloud Files placeholder did not report in-sync state after hydration. State: "
-                        + state
-                        + ".");
-                }
+                _operationExecutor.ExecuteWithTransientPathRetry(
+                    () =>
+                    {
+                        _nativeApi.SetInSyncState(request.NormalizedPath);
+                        WindowsCloudFilesPlaceholderState state = _nativeApi.GetPlaceholderState(request.NormalizedPath);
+                        if (!state.HasFlag(WindowsCloudFilesPlaceholderState.InSync))
+                        {
+                            throw new InvalidOperationException(
+                                "Windows Cloud Files placeholder did not report in-sync state after hydration. State: "
+                                + state
+                                + ".");
+                        }
+                    },
+                    "hydrate-in-sync",
+                    identity.SyncPairId.ToString(),
+                    null,
+                    identity.RelativePath);
             }
             catch (Exception exception)
             {
