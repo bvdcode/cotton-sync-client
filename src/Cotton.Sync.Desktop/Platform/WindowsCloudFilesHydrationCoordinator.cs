@@ -325,20 +325,7 @@ namespace Cotton.Sync.Desktop.Platform
                 _operationExecutor.ExecuteWithTransientPathRetry(
                     () =>
                     {
-                        WindowsCloudFilesPlaceholderState state = _nativeApi.GetPlaceholderState(request.NormalizedPath);
-                        if (!state.HasFlag(WindowsCloudFilesPlaceholderState.InSync))
-                        {
-                            _nativeApi.SetInSyncState(request.NormalizedPath);
-                            state = _nativeApi.GetPlaceholderState(request.NormalizedPath);
-                        }
-
-                        if (!state.HasFlag(WindowsCloudFilesPlaceholderState.InSync))
-                        {
-                            throw new InvalidOperationException(
-                                "Windows Cloud Files placeholder did not report in-sync state after hydration. State: "
-                                + state
-                                + ".");
-                        }
+                        _nativeApi.SetInSyncState(request.NormalizedPath);
                     },
                     "hydrate-in-sync",
                     identity.SyncPairId.ToString(),
