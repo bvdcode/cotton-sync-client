@@ -77,7 +77,7 @@ namespace Cotton.Sync.Desktop.Platform
                 {
                     StructSize = (uint)Marshal.SizeOf<CfSyncPolicies>(),
                     Hydration = new CfHydrationPolicy(
-                        CfHydrationPolicyPrimary.Progressive,
+                        CfHydrationPolicyPrimary.Full,
                         (ushort)CfHydrationPolicyModifier.AutoDehydrationAllowed),
                     Population = new CfPopulationPolicy(CfPopulationPolicyPrimary.AlwaysFull, modifier: 0),
                     InSync = CfInSyncPolicy.TrackAll,
@@ -124,6 +124,7 @@ namespace Cotton.Sync.Desktop.Platform
 
         internal enum CfHydrationPolicyPrimary : ushort
         {
+            Full = 2,
             Progressive = 3,
         }
 
