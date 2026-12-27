@@ -43,6 +43,21 @@ namespace Cotton.Sync.Desktop.Tests.Shell
         }
 
         [Test]
+        public void Application_DefinesAllTextBrushesUsedByFolderCards()
+        {
+            string appXaml = File.ReadAllText(GetDesktopFilePath("App.axaml"));
+            string mainWindowXaml = File.ReadAllText(GetDesktopFilePath("MainWindow.axaml"));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(mainWindowXaml, Does.Contain("DynamicResource CottonTextMutedBrush"));
+                Assert.That(CountOccurrences(appXaml, "x:Key=\"CottonTextMutedBrush\""), Is.EqualTo(2));
+                Assert.That(appXaml, Does.Contain("x:Key=\"CottonTextMutedBrush\" Color=\"#7A7A7A\""));
+                Assert.That(appXaml, Does.Contain("x:Key=\"CottonTextMutedBrush\" Color=\"#8B949E\""));
+            });
+        }
+
+        [Test]
         public void RefreshActions_UseUncircledIcon()
         {
             string mainWindowXaml = File.ReadAllText(GetDesktopFilePath("MainWindow.axaml"));
@@ -244,7 +259,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
 
         private static string GetDesktopFilePath(string fileName)
         {
-            string directory = TestContext.CurrentContext.TestDirectory;
+            string directory = AppContext.BaseDirectory;
             while (!string.IsNullOrWhiteSpace(directory))
             {
                 string candidate = Path.Combine(directory, "src", "Cotton.Sync.Desktop", fileName);

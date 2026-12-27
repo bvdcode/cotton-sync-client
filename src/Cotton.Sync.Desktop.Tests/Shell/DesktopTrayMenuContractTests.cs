@@ -136,7 +136,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
 
         private static string GetDesktopShellFilePath(string fileName)
         {
-            string directory = TestContext.CurrentContext.TestDirectory;
+            string directory = AppContext.BaseDirectory;
             while (!string.IsNullOrWhiteSpace(directory))
             {
                 string candidate = Path.Combine(directory, "src", "Cotton.Sync.Desktop", "Shell", fileName);

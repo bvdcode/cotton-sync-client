@@ -55,7 +55,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
 
         private static string GetDesktopFilePath(string relativePath)
         {
-            string directory = TestContext.CurrentContext.TestDirectory;
+            string directory = AppContext.BaseDirectory;
             while (!string.IsNullOrEmpty(directory))
             {
                 string candidate = Path.Combine(directory, "src", "Cotton.Sync.Desktop", relativePath);
