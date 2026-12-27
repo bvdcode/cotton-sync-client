@@ -23,13 +23,16 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             WindowsCloudFilesHydrationCoordinator coordinator = CreateRetryCoordinator(provider, nativeApi, diagnostics);
             long offset = partial ? 4 : 0;
             long length = partial ? 6 : content.Length;
+            WindowsCloudFilesFetchDataRequest request = CreateFetchRequest(content, offset, length);
+            (long expectedOffset, long expectedLength) =
+                WindowsCloudFilesTransferRangeResolver.Resolve(request, content.Length);
 
-            await coordinator.HandleFetchDataAsync(CreateFetchRequest(content, offset, length));
+            await coordinator.HandleFetchDataAsync(request);
 
             Assert.Multiple(() =>
             {
                 Assert.That(provider.Requests, Has.Count.EqualTo(failures + 1));
-                Assert.That(provider.Requests, Is.All.EqualTo((offset, length)));
+                Assert.That(provider.Requests, Is.All.EqualTo((expectedOffset, expectedLength)));
                 Assert.That(provider.InitialStreamStates, Is.All.EqualTo((0L, 0L)));
                 Assert.That(nativeApi.Transfers, Has.Count.EqualTo(1));
                 Assert.That(nativeApi.Transfers[0].CompletionStatus, Is.EqualTo(WindowsCloudFilesTransferData.StatusSuccess));
