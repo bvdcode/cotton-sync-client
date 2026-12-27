@@ -154,7 +154,7 @@ namespace Cotton.Sync.Local
 
         public static void EnsurePathUnderRoot(string fullRoot, string fullPath)
         {
-            string rootWithSeparator = fullRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            string rootWithSeparator = Path.TrimEndingDirectorySeparator(fullRoot)
                 + Path.DirectorySeparatorChar;
             if (!fullPath.Equals(fullRoot, StringComparison.OrdinalIgnoreCase)
                 && !fullPath.StartsWith(rootWithSeparator, StringComparison.OrdinalIgnoreCase))
@@ -370,8 +370,8 @@ namespace Cotton.Sync.Local
         private static bool PathsEqual(string left, string right)
         {
             return string.Equals(
-                Path.GetFullPath(left).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
-                Path.GetFullPath(right).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                Path.TrimEndingDirectorySeparator(Path.GetFullPath(left)),
+                Path.TrimEndingDirectorySeparator(Path.GetFullPath(right)),
                 StringComparison.OrdinalIgnoreCase);
         }
     }

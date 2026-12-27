@@ -285,14 +285,15 @@ namespace Cotton.Sync.Desktop.Platform
             return relativePath.Count(static character => character is '/' or '\\');
         }
 
-        private static string ResolveFullPath(string localRootPath, string normalizedRelativePath)
+        internal static string ResolveFullPath(string localRootPath, string normalizedRelativePath)
         {
-            string root = Path.GetFullPath(localRootPath)
-                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(localRootPath));
             string fullPath = Path.GetFullPath(Path.Combine(
                 root,
                 normalizedRelativePath.Replace('/', Path.DirectorySeparatorChar)));
-            string rootWithSeparator = root + Path.DirectorySeparatorChar;
+            string rootWithSeparator = Path.EndsInDirectorySeparator(root)
+                ? root
+                : root + Path.DirectorySeparatorChar;
             if (!fullPath.StartsWith(rootWithSeparator, StringComparison.OrdinalIgnoreCase))
             {
                 throw new ArgumentException("Virtual file path escaped the sync root.", nameof(normalizedRelativePath));

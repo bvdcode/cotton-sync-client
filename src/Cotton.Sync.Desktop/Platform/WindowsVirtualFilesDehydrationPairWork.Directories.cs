@@ -19,8 +19,7 @@ namespace Cotton.Sync.Desktop.Platform
             WindowsVirtualFilesAvailabilityRun availability,
             CancellationToken cancellationToken)
         {
-            string fullPath = Path.GetFullPath(syncPair.LocalRootPath)
-                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(syncPair.LocalRootPath));
             WindowsVirtualFileDiskState? diskState = TryReadDiskState(fullPath);
             if (diskState is null || !IsManualAlwaysKeepDirectoryCandidate(diskState.Attributes))
             {
