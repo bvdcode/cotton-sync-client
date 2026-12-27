@@ -26,11 +26,11 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         }
 
         [Test]
-        public void SyncRootUsesProgressiveHydrationForVirtualFiles()
+        public void SyncRootUsesFullHydrationForVirtualFiles()
         {
             Assert.That(
                 WindowsCloudFilesNativeApi.GetDefaultHydrationPolicyPrimary(),
-                Is.EqualTo(WindowsCloudFilesNativeApi.CfHydrationPolicyPrimary.Progressive));
+                Is.EqualTo(WindowsCloudFilesNativeApi.CfHydrationPolicyPrimary.Full));
         }
 
         [Test]
