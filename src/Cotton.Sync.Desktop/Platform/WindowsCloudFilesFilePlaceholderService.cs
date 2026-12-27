@@ -125,7 +125,7 @@ namespace Cotton.Sync.Desktop.Platform
             PreparedFilePlaceholder item,
             WindowsCloudFilesPinState? existingPinState)
         {
-            bool hydrationRestored = TryHydratePlaceholderOrDefer(item);
+            bool hydrationRestored = TryHydratePlaceholderOrDefer(item, retryTransientFailure: true);
             if (existingPinState == WindowsCloudFilesPinState.Pinned)
             {
                 SetFilePlaceholderPinState(item, WindowsCloudFilesPinState.Pinned);
@@ -282,16 +282,30 @@ namespace Cotton.Sync.Desktop.Platform
                 hydratedFile?.LastWriteTimeUtc);
         }
 
-        private bool TryHydratePlaceholderOrDefer(PreparedFilePlaceholder item)
+        private bool TryHydratePlaceholderOrDefer(
+            PreparedFilePlaceholder item,
+            bool retryTransientFailure = false)
         {
             try
             {
-                operationExecutor.ExecuteWithTransientPathRetry(
-                    () => nativeApi.HydratePlaceholder(item.FullPlaceholderPath),
-                    "hydrate-placeholder",
-                    item.SyncPairId,
-                    item.LocalRootPath,
-                    item.NormalizedRelativePath);
+                if (retryTransientFailure)
+                {
+                    operationExecutor.ExecuteWithTransientHydrationRetry(
+                        () => nativeApi.HydratePlaceholder(item.FullPlaceholderPath),
+                        "hydrate-placeholder",
+                        item.SyncPairId,
+                        item.LocalRootPath,
+                        item.NormalizedRelativePath);
+                }
+                else
+                {
+                    operationExecutor.ExecuteWithTransientPathRetry(
+                        () => nativeApi.HydratePlaceholder(item.FullPlaceholderPath),
+                        "hydrate-placeholder",
+                        item.SyncPairId,
+                        item.LocalRootPath,
+                        item.NormalizedRelativePath);
+                }
                 return true;
             }
             catch (WindowsCloudFilesNativeException exception)

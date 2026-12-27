@@ -10,11 +10,19 @@ namespace Cotton.Sync.Desktop.Platform
         private const int HResultSharingViolation = unchecked((int)0x80070020);
         private const int HResultLockViolation = unchecked((int)0x80070021);
         private const int HResultFileSystemLimitation = unchecked((int)0x80070299);
+        private const int HResultCloudFileUnsuccessful = unchecked((int)0x80070185);
         private static readonly TimeSpan[] TransientPathRetryDelays =
         [
             TimeSpan.FromMilliseconds(25),
             TimeSpan.FromMilliseconds(75),
             TimeSpan.FromMilliseconds(150),
+        ];
+        private static readonly TimeSpan[] TransientHydrationRetryDelays =
+        [
+            TimeSpan.FromMilliseconds(50),
+            TimeSpan.FromMilliseconds(150),
+            TimeSpan.FromMilliseconds(300),
+            TimeSpan.FromMilliseconds(600),
         ];
 
         public void ExecuteWithTransientPathRetry(
@@ -43,6 +51,38 @@ namespace Cotton.Sync.Desktop.Platform
                         exception.Message,
                         exception.HResult);
                     transientRetryDelay(TransientPathRetryDelays[attempt]);
+                }
+            }
+        }
+
+        public void ExecuteWithTransientHydrationRetry(
+            Action operation,
+            string operationName,
+            string? syncPairId,
+            string? localRootPath,
+            string? relativePath)
+        {
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    operation();
+                    return;
+                }
+                catch (WindowsCloudFilesNativeException exception)
+                    when (exception.Operation == "CfHydratePlaceholder"
+                        && exception.HResult == HResultCloudFileUnsuccessful
+                        && attempt < TransientHydrationRetryDelays.Length)
+                {
+                    diagnostics.Record(
+                        operationName,
+                        "retrying",
+                        syncPairId,
+                        localRootPath,
+                        relativePath,
+                        exception.Message,
+                        exception.HResult);
+                    transientRetryDelay(TransientHydrationRetryDelays[attempt]);
                 }
             }
         }
