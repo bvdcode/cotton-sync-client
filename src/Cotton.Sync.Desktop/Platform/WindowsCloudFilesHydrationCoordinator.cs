@@ -325,8 +325,13 @@ namespace Cotton.Sync.Desktop.Platform
                 _operationExecutor.ExecuteWithTransientPathRetry(
                     () =>
                     {
-                        _nativeApi.SetInSyncState(request.NormalizedPath);
                         WindowsCloudFilesPlaceholderState state = _nativeApi.GetPlaceholderState(request.NormalizedPath);
+                        if (!state.HasFlag(WindowsCloudFilesPlaceholderState.InSync))
+                        {
+                            _nativeApi.SetInSyncState(request.NormalizedPath);
+                            state = _nativeApi.GetPlaceholderState(request.NormalizedPath);
+                        }
+
                         if (!state.HasFlag(WindowsCloudFilesPlaceholderState.InSync))
                         {
                             throw new InvalidOperationException(
