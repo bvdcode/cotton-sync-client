@@ -239,7 +239,8 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                     StringComparison.OrdinalIgnoreCase),
                 readFileAttributes: _ => FileAttributes.Archive
                     | FileAttributes.ReparsePoint
-                    | (FileAttributes)0x00080000);
+                    | (FileAttributes)0x00080000,
+                transientRetryDelay: _ => { });
 
             RemoteFilePlaceholderResult result = adapter.CreateFilePlaceholder(request);
 
@@ -261,6 +262,10 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                     {
                         "native-set-pin-state",
                         "native-update",
+                        "native-hydrate",
+                        "native-hydrate",
+                        "native-hydrate",
+                        "native-hydrate",
                         "native-hydrate",
                         "native-set-pin-state",
                     }));
