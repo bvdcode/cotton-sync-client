@@ -154,8 +154,9 @@ namespace Cotton.Sync.Local
 
         public static void EnsurePathUnderRoot(string fullRoot, string fullPath)
         {
-            string rootWithSeparator = Path.TrimEndingDirectorySeparator(fullRoot)
-                + Path.DirectorySeparatorChar;
+            string rootWithSeparator = Path.EndsInDirectorySeparator(fullRoot)
+                ? fullRoot
+                : fullRoot + Path.DirectorySeparatorChar;
             if (!fullPath.Equals(fullRoot, StringComparison.OrdinalIgnoreCase)
                 && !fullPath.StartsWith(rootWithSeparator, StringComparison.OrdinalIgnoreCase))
             {
