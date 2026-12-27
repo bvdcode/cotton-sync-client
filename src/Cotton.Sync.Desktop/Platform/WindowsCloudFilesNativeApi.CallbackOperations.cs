@@ -42,7 +42,7 @@ namespace Cotton.Sync.Desktop.Platform
                 request.LocalRootPath,
                 callbackState.CallbackTable,
                 callbackState.Context,
-                CfConnectFlags.RequireProcessInfo | CfConnectFlags.BlockSelfImplicitHydration,
+                GetConnectFlags(),
                 out long connectionKey);
             if (result < Succeeded)
             {
@@ -55,6 +55,18 @@ namespace Cotton.Sync.Desktop.Platform
                 new WindowsCloudFilesConnectionKey(connectionKey),
                 DisconnectSyncRoot,
                 callbackState);
+        }
+
+        internal static CfConnectFlags GetConnectFlags()
+        {
+            return CfConnectFlags.RequireProcessInfo
+                | CfConnectFlags.RequireFullFilePath
+                | CfConnectFlags.BlockSelfImplicitHydration;
+        }
+
+        internal static CfHydrationPolicyPrimary GetDefaultHydrationPolicyPrimary()
+        {
+            return CfSyncPolicies.CreateDefault().Hydration.Primary;
         }
 
         public void DisconnectSyncRoot(WindowsCloudFilesConnectionKey connectionKey)
@@ -188,29 +200,41 @@ namespace Cotton.Sync.Desktop.Platform
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
             ArgumentException.ThrowIfNullOrWhiteSpace(expectedContentHash);
-            await using FileStream stream = new(
-                filePath,
-                FileMode.Open,
-                FileAccess.ReadWrite,
-                FileShare.None,
-                IntegrityHashBufferSize,
-                FileOptions.SequentialScan);
-            byte[] hash = await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
-            string contentHash = Convert.ToHexStringLower(hash);
-            if (!string.Equals(contentHash, expectedContentHash, StringComparison.OrdinalIgnoreCase))
+            int openResult = CfOpenFileWithOplock(
+                WindowsNativePath.ToWin32FilePath(filePath),
+                CfOpenFileFlags.Exclusive,
+                out IntPtr protectedHandle);
+            ThrowIfFailed(openResult, nameof(CfOpenFileWithOplock));
+            try
             {
-                return false;
-            }
+                await using FileStream stream = new(
+                    filePath,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.Read | FileShare.Delete,
+                    IntegrityHashBufferSize,
+                    FileOptions.SequentialScan);
+                byte[] hash = await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
+                string contentHash = Convert.ToHexStringLower(hash);
+                if (!string.Equals(contentHash, expectedContentHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
 
-            contentValidated?.Invoke();
-            int dehydrateResult = CfDehydratePlaceholder(
-                stream.SafeFileHandle.DangerousGetHandle(),
-                0,
-                -1,
-                CfDehydrateFlags.None,
-                IntPtr.Zero);
-            ThrowIfFailed(dehydrateResult, nameof(CfDehydratePlaceholder));
-            return true;
+                contentValidated?.Invoke();
+                int dehydrateResult = CfDehydratePlaceholder(
+                    protectedHandle,
+                    0,
+                    -1,
+                    CfDehydrateFlags.None,
+                    IntPtr.Zero);
+                ThrowIfFailed(dehydrateResult, nameof(CfDehydratePlaceholder));
+                return true;
+            }
+            finally
+            {
+                CfCloseHandle(protectedHandle);
+            }
         }
     }
 }

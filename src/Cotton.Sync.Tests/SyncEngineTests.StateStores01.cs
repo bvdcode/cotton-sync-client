@@ -87,6 +87,15 @@ namespace Cotton.Sync.Tests
                 return _inner.UpsertAsync(entry, cancellationToken);
             }
 
+            public virtual Task ReplacePathsAsync(
+                string syncPairId,
+                IReadOnlyCollection<string> sourcePaths,
+                IReadOnlyCollection<SyncStateEntry> replacements,
+                CancellationToken cancellationToken = default)
+            {
+                return _inner.ReplacePathsAsync(syncPairId, sourcePaths, replacements, cancellationToken);
+            }
+
             public virtual Task SaveChangeCursorAsync(SyncChangeCursor cursor, CancellationToken cancellationToken = default)
             {
                 return _inner.SaveChangeCursorAsync(cursor, cancellationToken);
@@ -141,6 +150,31 @@ namespace Cotton.Sync.Tests
             public override Task DeleteByPathPrefixAsync(string syncPairId, string relativePathPrefix, CancellationToken cancellationToken = default)
             {
                 throw new InvalidOperationException("State subtree delete failed.");
+            }
+        }
+
+        private class FailingReplacePairStateStore : DelegatingStateStore
+        {
+            public FailingReplacePairStateStore(ISyncStateStore inner)
+                : base(inner)
+            {
+            }
+
+            public override Task ReplacePairAsync(
+                string syncPairId,
+                IReadOnlyCollection<SyncStateEntry> entries,
+                CancellationToken cancellationToken = default)
+            {
+                throw new InvalidOperationException("State pair replacement failed.");
+            }
+
+            public override Task ReplacePathsAsync(
+                string syncPairId,
+                IReadOnlyCollection<string> sourcePaths,
+                IReadOnlyCollection<SyncStateEntry> replacements,
+                CancellationToken cancellationToken = default)
+            {
+                throw new InvalidOperationException("State pair replacement failed.");
             }
         }
 

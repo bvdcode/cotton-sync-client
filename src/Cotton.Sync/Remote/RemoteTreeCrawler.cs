@@ -156,7 +156,13 @@ namespace Cotton.Sync.Remote
                 }
             }
 
-            await EnqueueFrameAsync(new RemoteCrawlFrame(root, rootRelativePath, Page: 1, Loaded: 0)).ConfigureAwait(false);
+            await EnqueueFrameAsync(new RemoteCrawlFrame(
+                root,
+                rootRelativePath,
+                Page: 1,
+                Loaded: 0,
+                ExpectedTotalCount: null,
+                ObservedChildPaths: new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase))).ConfigureAwait(false);
 
             Task[] workers = Enumerable
                 .Range(0, _streamingConcurrency)
@@ -233,6 +239,10 @@ namespace Cotton.Sync.Remote
                     cancellationToken.ThrowIfCancellationRequested();
                     RemoteTreePageReadResult pageRead = await _pages.ReadAsync(frame, cancellationToken).ConfigureAwait(false);
                     NodeContentDto children = pageRead.Children;
+                    RemoteTreePathCollisionGuard.RegisterChildPaths(
+                        frame.ObservedChildPaths,
+                        frame.ParentPath,
+                        children);
                     int pagesScanned = addPagesScanned(1);
                     long lastPageReadLatencyTicks = setLastPageReadLatencyTicks(pageRead.Elapsed.Ticks);
                     long pageReadLatencyTotalTicks = addPageReadLatencyTicks(pageRead.Elapsed.Ticks);
@@ -281,7 +291,13 @@ namespace Cotton.Sync.Remote
                             pageMetrics,
                             relativePath,
                             entriesExpected);
-                        childDirectories.Add(new RemoteCrawlFrame(childNode, relativePath, Page: 1, Loaded: 0));
+                        childDirectories.Add(new RemoteCrawlFrame(
+                            childNode,
+                            relativePath,
+                            Page: 1,
+                            Loaded: 0,
+                            ExpectedTotalCount: null,
+                            ObservedChildPaths: new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)));
                     }
 
                     foreach (NodeFileManifestDto file in children.Files)

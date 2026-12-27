@@ -20,9 +20,12 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 
             public Exception? Failure { get; init; }
 
+            public Action<SyncRunRequest>? OnRun { get; init; }
+
             public Task RunOnceAsync(SyncPairSettings syncPair, CancellationToken cancellationToken = default)
             {
                 Requests.Add(SyncRunRequest.Full);
+                OnRun?.Invoke(SyncRunRequest.Full);
                 return Task.CompletedTask;
             }
 
@@ -32,6 +35,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 CancellationToken cancellationToken = default)
             {
                 Requests.Add(request);
+                OnRun?.Invoke(request);
                 if (Failure is not null)
                 {
                     return Task.FromException(Failure);
@@ -352,6 +356,27 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             public Task UpsertAsync(SyncStateEntry entry, CancellationToken cancellationToken = default)
             {
                 UpsertEntry(entry);
+                return Task.CompletedTask;
+            }
+
+            public Task ReplacePathsAsync(
+                string syncPairId,
+                IReadOnlyCollection<string> sourcePaths,
+                IReadOnlyCollection<SyncStateEntry> replacements,
+                CancellationToken cancellationToken = default)
+            {
+                foreach (string sourcePath in sourcePaths)
+                {
+                    _entries.Remove(CreateKey(syncPairId, sourcePath));
+                }
+
+                foreach (SyncStateEntry replacement in replacements)
+                {
+                    replacement.SyncPairId = syncPairId;
+                    _entries.Remove(CreateKey(syncPairId, replacement.RelativePath));
+                    UpsertEntry(replacement);
+                }
+
                 return Task.CompletedTask;
             }
 

@@ -150,6 +150,42 @@ namespace Cotton.Sync.Tests
         }
 
         [Test]
+        public async Task RunOnceAsync_RestoresLocalVersionWhenStaleUploadLosesToRemoteDeletion()
+        {
+            string relativePath = "stale-upload-already-gone.txt";
+            WriteFile(relativePath, "local-new");
+            LocalFileSnapshot local = LocalFile(relativePath, "local-new");
+            Guid remoteId = Guid.NewGuid();
+            NodeFileManifestDto baselineRemote = RemoteFile(relativePath, HashText("old"), remoteId);
+            NodeFileManifestDto initialRemote = RemoteFile(relativePath, HashText("old"), remoteId);
+            FakeRemoteFileSynchronizer remoteFiles = new FakeRemoteFileSynchronizer();
+            remoteFiles.PreconditionFailedUploadIds.Add(remoteId);
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(local),
+                remoteFiles,
+                out SqliteSyncStateStore stateStore,
+                RemoteTree(initialRemote),
+                EmptyRemoteTree());
+            await InsertBaselineAsync(stateStore, relativePath, baselineRemote.ContentHash, baselineRemote);
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            SyncStateEntry? entry = await stateStore.GetAsync("pair-a", relativePath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(File.ReadAllText(Path.Combine(_root, relativePath)), Is.EqualTo("local-new"));
+                Assert.That(remoteFiles.Uploads, Has.Count.EqualTo(1));
+                Assert.That(remoteFiles.Uploads[0].ExistingRemoteFile, Is.Null);
+                Assert.That(remoteFiles.Uploads[0].LocalFile.ContentHash, Is.EqualTo(local.ContentHash));
+                Assert.That(Directory.GetFiles(_root, "*Cotton conflict*", SearchOption.AllDirectories), Is.Empty);
+                Assert.That(result.Activities.Select(x => x.Kind), Is.EqualTo(new[] { SyncActivityKind.Conflict }));
+                Assert.That(entry, Is.Not.Null);
+                Assert.That(entry!.LocalContentHash, Is.EqualTo(local.ContentHash));
+                Assert.That(entry.RemoteContentHash, Is.EqualTo(local.ContentHash));
+            });
+        }
+
+        [Test]
         public async Task RunOnceAsync_FailsBeforeRaceConflictDownloadWhenRemoteVersionExceedsFreeSpace()
         {
             string relativePath = "stale-huge-upload.txt";
@@ -213,6 +249,36 @@ namespace Cotton.Sync.Tests
                 Assert.That(entry, Is.Not.Null);
                 Assert.That(entry!.LocalContentHash, Is.EqualTo(latestRemote.ContentHash));
                 Assert.That(entry.RemoteContentHash, Is.EqualTo(latestRemote.ContentHash));
+            });
+        }
+
+        [Test]
+        public async Task RunOnceAsync_DoesNotRestoreRemoteVersionWhenStaleDeleteLosesToRemoteDeletion()
+        {
+            string relativePath = "stale-delete-already-gone.txt";
+            Guid remoteId = Guid.NewGuid();
+            NodeFileManifestDto baselineRemote = RemoteFile(relativePath, HashText("old"), remoteId);
+            NodeFileManifestDto initialRemote = RemoteFile(relativePath, HashText("old"), remoteId);
+            FakeRemoteFileSynchronizer remoteFiles = new FakeRemoteFileSynchronizer();
+            remoteFiles.PreconditionFailedDeleteIds.Add(remoteId);
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(),
+                remoteFiles,
+                out SqliteSyncStateStore stateStore,
+                RemoteTree(initialRemote),
+                EmptyRemoteTree());
+            await InsertBaselineAsync(stateStore, relativePath, baselineRemote.ContentHash, baselineRemote);
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            SyncStateEntry? entry = await stateStore.GetAsync("pair-a", relativePath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(remoteFiles.Deletes, Is.EqualTo(new[] { (remoteId, false, initialRemote.ETag) }));
+                Assert.That(File.Exists(Path.Combine(_root, relativePath)), Is.False);
+                Assert.That(Directory.GetFiles(_root, "*Cotton conflict*", SearchOption.AllDirectories), Is.Empty);
+                Assert.That(result.Activities.Select(x => x.Kind), Is.EqualTo(new[] { SyncActivityKind.DeletedRemote }));
+                Assert.That(entry, Is.Null);
             });
         }
 

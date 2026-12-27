@@ -185,10 +185,14 @@ namespace Cotton.Sync.Desktop.Platform
             }
 
             string relativePath = Path.GetRelativePath(rootPath, fullPath);
+            string[] relativeSegments = relativePath.Split(
+                Path.DirectorySeparatorChar,
+                Path.AltDirectorySeparatorChar,
+                StringSplitOptions.RemoveEmptyEntries);
             if (string.IsNullOrWhiteSpace(relativePath)
                 || string.Equals(relativePath, ".", StringComparison.Ordinal)
                 || Path.IsPathRooted(relativePath)
-                || relativePath.StartsWith("..", StringComparison.Ordinal))
+                || (relativeSegments.Length > 0 && relativeSegments[0] == ".."))
             {
                 return false;
             }

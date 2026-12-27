@@ -65,8 +65,7 @@ namespace Cotton.Sync.Desktop.Platform
                     "Virtual-files placeholder paths cannot contain '.' or '..' segments.");
             }
 
-            string root = Path.GetFullPath(syncRootPath)
-                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(syncRootPath));
             string relativeFileName = segments[^1];
             string baseDirectoryPath = root;
             foreach (string segment in segments[..^1])
@@ -159,13 +158,14 @@ namespace Cotton.Sync.Desktop.Platform
 
         private static bool IsSamePathOrChild(string candidatePath, string rootPath)
         {
-            string normalizedRoot = Path.GetFullPath(rootPath)
-                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-                + Path.DirectorySeparatorChar;
-            string normalizedCandidate = Path.GetFullPath(candidatePath)
-                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-                + Path.DirectorySeparatorChar;
+            string normalizedRoot = EnsureTrailingSeparator(Path.GetFullPath(rootPath));
+            string normalizedCandidate = EnsureTrailingSeparator(Path.GetFullPath(candidatePath));
             return normalizedCandidate.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string EnsureTrailingSeparator(string path)
+        {
+            return Path.EndsInDirectorySeparator(path) ? path : path + Path.DirectorySeparatorChar;
         }
     }
 }

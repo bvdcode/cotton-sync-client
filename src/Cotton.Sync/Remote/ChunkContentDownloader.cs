@@ -4,6 +4,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using Cotton.Sdk;
 using Cotton.Sdk.Files;
 
@@ -50,79 +51,141 @@ namespace Cotton.Sync.Remote
                 });
             }
 
-            int chunkCount = 0;
-            DownloadChunkProgress firstProgress = CreateChunkProgress();
-            string firstPath = await GetChunkWithRetryAsync(
-                cache,
-                0,
-                async (stream, token) =>
-                {
-                    CottonContentChunkDownloadResult result = await _files.DownloadContentChunkAsync(
-                        file.NodeFileId, 0, stream, file.ETag, firstProgress, token).ConfigureAwait(false);
-                    chunkCount = result.ChunkCount;
-                },
-                refresh: true,
-                cancellationToken).ConfigureAwait(false);
-            if (chunkCount <= 0 || (file.SizeBytes.HasValue && chunkCount > file.SizeBytes.Value))
+            for (int validationAttempt = 0; ; validationAttempt++)
             {
-                throw new InvalidDataException("Server returned an invalid content chunk count.");
-            }
-
-            string[] paths = new string[chunkCount];
-            paths[0] = firstPath;
-            long completed = new FileInfo(firstPath).Length;
-            firstProgress.Report(completed);
-            await Parallel.ForEachAsync(
-                Enumerable.Range(1, chunkCount - 1),
-                new ParallelOptions
+                bool refreshAllChunks = validationAttempt > 0;
+                try
                 {
-                    MaxDegreeOfParallelism = _options.MaxConcurrentChunkDownloads,
-                    CancellationToken = cancellationToken,
-                },
-                async (chunkNumber, token) =>
-                {
-                    DownloadChunkProgress chunkProgress = CreateChunkProgress();
-                    string path = await GetChunkWithRetryAsync(
+                    int chunkCount = 0;
+                    DownloadChunkProgress firstProgress = CreateChunkProgress();
+                    string firstPath = await GetChunkWithRetryAsync(
                         cache,
-                        chunkNumber,
-                        async (stream, downloadToken) =>
+                        0,
+                        async (stream, token) =>
                         {
                             CottonContentChunkDownloadResult result = await _files.DownloadContentChunkAsync(
-                                file.NodeFileId,
-                                chunkNumber,
-                                stream,
-                                file.ETag,
-                                chunkProgress,
-                                cancellationToken: downloadToken).ConfigureAwait(false);
-                            if (result.ChunkCount != chunkCount)
-                            {
-                                throw new InvalidDataException("Content chunk count changed during download.");
-                            }
+                                file.NodeFileId, 0, stream, file.ETag, firstProgress, token).ConfigureAwait(false);
+                            chunkCount = result.ChunkCount;
                         },
-                        refresh: false,
-                        token).ConfigureAwait(false);
-                    paths[chunkNumber] = path;
-                    long length = new FileInfo(path).Length;
-                    Interlocked.Add(ref completed, length);
-                    chunkProgress.Report(length);
-                }).ConfigureAwait(false);
+                        refresh: true,
+                        cancellationToken).ConfigureAwait(false);
+                    if (chunkCount <= 0 || (file.SizeBytes.HasValue && chunkCount > file.SizeBytes.Value))
+                    {
+                        throw new InvalidDataException("Server returned an invalid content chunk count.");
+                    }
 
-            if (file.SizeBytes.HasValue && completed != file.SizeBytes.Value)
-            {
-                cache.Complete();
-                throw new InvalidDataException(
-                    $"Downloaded content chunks total {completed} bytes; expected {file.SizeBytes.Value} bytes.");
+                    string[] paths = new string[chunkCount];
+                    paths[0] = firstPath;
+                    long completed = new FileInfo(firstPath).Length;
+                    firstProgress.Report(completed);
+                    await Parallel.ForEachAsync(
+                        Enumerable.Range(1, chunkCount - 1),
+                        new ParallelOptions
+                        {
+                            MaxDegreeOfParallelism = _options.MaxConcurrentChunkDownloads,
+                            CancellationToken = cancellationToken,
+                        },
+                        async (chunkNumber, token) =>
+                        {
+                            DownloadChunkProgress chunkProgress = CreateChunkProgress();
+                            string path = await GetChunkWithRetryAsync(
+                                cache,
+                                chunkNumber,
+                                async (stream, downloadToken) =>
+                                {
+                                    CottonContentChunkDownloadResult result = await _files.DownloadContentChunkAsync(
+                                        file.NodeFileId,
+                                        chunkNumber,
+                                        stream,
+                                        file.ETag,
+                                        chunkProgress,
+                                        cancellationToken: downloadToken).ConfigureAwait(false);
+                                    if (result.ChunkCount != chunkCount)
+                                    {
+                                        throw new InvalidDataException("Content chunk count changed during download.");
+                                    }
+                                },
+                                refresh: refreshAllChunks,
+                                token).ConfigureAwait(false);
+                            paths[chunkNumber] = path;
+                            long length = new FileInfo(path).Length;
+                            Interlocked.Add(ref completed, length);
+                            chunkProgress.Report(length);
+                        }).ConfigureAwait(false);
+
+                    if (file.SizeBytes.HasValue && completed != file.SizeBytes.Value)
+                    {
+                        throw new InvalidDataException(
+                            $"Downloaded content chunks total {completed} bytes; expected {file.SizeBytes.Value} bytes.");
+                    }
+
+                    await VerifyCachedContentAsync(paths, file.ETag, file.SizeBytes, cancellationToken)
+                        .ConfigureAwait(false);
+
+                    foreach (string path in paths)
+                    {
+                        await using FileStream source = new(
+                            path, FileMode.Open, FileAccess.Read, FileShare.Read,
+                            CopyBufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
+                        await source.CopyToAsync(destination, CopyBufferSize, cancellationToken).ConfigureAwait(false);
+                    }
+
+                    cache.Complete();
+                    return;
+                }
+                catch (InvalidDataException exception) when (validationAttempt == 0)
+                {
+                    Trace.TraceWarning(
+                        "Cached content validation failed; refreshing all chunks before retrying: {0}",
+                        exception.Message);
+                    lock (progressGate)
+                    {
+                        transferred = 0;
+                    }
+                    cache.Complete();
+                }
+                catch (InvalidDataException)
+                {
+                    cache.Complete();
+                    throw;
+                }
             }
+        }
 
+        private static async Task VerifyCachedContentAsync(
+            IReadOnlyList<string> paths,
+            string expectedETag,
+            long? expectedSizeBytes,
+            CancellationToken cancellationToken)
+        {
+            using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            byte[] buffer = new byte[CopyBufferSize];
+            long totalBytes = 0;
             foreach (string path in paths)
             {
                 await using FileStream source = new(
                     path, FileMode.Open, FileAccess.Read, FileShare.Read,
                     CopyBufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
-                await source.CopyToAsync(destination, CopyBufferSize, cancellationToken).ConfigureAwait(false);
+                int read;
+                while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+                {
+                    hash.AppendData(buffer, 0, read);
+                    totalBytes += read;
+                }
             }
 
-            cache.Complete();
+            if (expectedSizeBytes.HasValue && totalBytes != expectedSizeBytes.Value)
+            {
+                throw new InvalidDataException(
+                    $"Downloaded content chunks total {totalBytes} bytes; expected {expectedSizeBytes.Value} bytes.");
+            }
+
+            string expectedHash = expectedETag[7..];
+            string actualHash = Convert.ToHexString(hash.GetHashAndReset());
+            if (!string.Equals(actualHash, expectedHash, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException("Downloaded content chunks do not match the remote content ETag.");
+            }
         }
 
         private async Task<string> GetChunkWithRetryAsync(

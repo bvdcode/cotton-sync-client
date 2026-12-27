@@ -22,7 +22,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 
             await coordinator.HandleFetchDataAsync(request);
 
-            long expectedTotal = partialRange ? 6 : content.Length;
+            long expectedTotal = content.Length;
             Assert.Multiple(() =>
             {
                 Assert.That(nativeApi.ProviderProgress, Is.EqualTo(new[]

@@ -114,5 +114,116 @@ namespace Cotton.Sync.Tests.Remote
                 Assert.That(client.GetChildrenCalls, Has.Count.EqualTo(2));
             });
         }
+
+        [Test]
+        public void CrawlPathLookupsAsync_RejectsCaseInsensitiveSiblingCollision()
+        {
+            Guid rootId = Guid.NewGuid();
+            FakeNodeClient client = new();
+            client.Nodes[rootId] = Node(rootId, null, "root");
+            client.Children[(rootId, 1)] = new FakeNodePage
+            {
+                TotalCount = 2,
+                Files = [File(rootId, "Case.txt"), File(rootId, "case.txt")],
+            };
+            RemoteTreeCrawler crawler = new(client);
+
+            SyncPathCollisionException? exception = Assert.ThrowsAsync<SyncPathCollisionException>(
+                () => crawler.CrawlPathLookupsAsync(rootId, ["Case.txt"], progress: null));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(exception, Is.Not.Null);
+                Assert.That(exception!.FirstPath, Is.EqualTo("Case.txt"));
+                Assert.That(exception.SecondPath, Is.EqualTo("case.txt"));
+            });
+        }
+
+        [Test]
+        public void CrawlPathLookupsAsync_RejectsCaseInsensitiveDirectoryFileCollision()
+        {
+            Guid rootId = Guid.NewGuid();
+            Guid directoryId = Guid.NewGuid();
+            FakeNodeClient client = new();
+            client.Nodes[rootId] = Node(rootId, null, "root");
+            client.Nodes[directoryId] = Node(directoryId, rootId, "Report");
+            client.Children[(rootId, 1)] = new FakeNodePage
+            {
+                TotalCount = 2,
+                Nodes = [client.Nodes[directoryId]],
+                Files = [File(rootId, "report")],
+            };
+            RemoteTreeCrawler crawler = new(client);
+
+            SyncPathCollisionException? exception = Assert.ThrowsAsync<SyncPathCollisionException>(
+                () => crawler.CrawlPathLookupsAsync(rootId, ["report"], progress: null));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(exception, Is.Not.Null);
+                Assert.That(exception!.FirstPath, Is.EqualTo("Report"));
+                Assert.That(exception.SecondPath, Is.EqualTo("report"));
+            });
+        }
+
+        [Test]
+        public void CrawlAsync_RejectsCaseInsensitiveSiblingCollisionAcrossPages()
+        {
+            Guid rootId = Guid.NewGuid();
+            FakeNodeClient client = new();
+            client.Nodes[rootId] = Node(rootId, null, "root");
+            client.Children[(rootId, 1)] = new FakeNodePage
+            {
+                TotalCount = 2,
+                Files = [File(rootId, "Case.txt")],
+            };
+            client.Children[(rootId, 2)] = new FakeNodePage
+            {
+                TotalCount = 2,
+                Files = [File(rootId, "case.txt")],
+            };
+            RemoteTreeCrawler crawler = new(client, pageSize: 1);
+
+            SyncPathCollisionException? exception = Assert.ThrowsAsync<SyncPathCollisionException>(
+                () => crawler.CrawlAsync(rootId));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(exception, Is.Not.Null);
+                Assert.That(exception!.FirstPath, Is.EqualTo("Case.txt"));
+                Assert.That(exception.SecondPath, Is.EqualTo("case.txt"));
+            });
+        }
+
+        [Test]
+        public void CrawlStreamingAsync_RejectsCaseInsensitiveDirectoryFileCollision()
+        {
+            Guid rootId = Guid.NewGuid();
+            Guid directoryId = Guid.NewGuid();
+            FakeNodeClient client = new();
+            client.Nodes[rootId] = Node(rootId, null, "root");
+            client.Nodes[directoryId] = Node(directoryId, rootId, "Report");
+            client.Children[(rootId, 1)] = new FakeNodePage
+            {
+                TotalCount = 2,
+                Nodes = [client.Nodes[directoryId]],
+                Files = [File(rootId, "report")],
+            };
+            RemoteTreeCrawler crawler = new(client, pageSize: 2);
+            RecordingStreamSink sink = new();
+
+            SyncPathCollisionException? exception = Assert.ThrowsAsync<SyncPathCollisionException>(
+                () => crawler.CrawlStreamingAsync(rootId, sink, progress: null));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(exception, Is.Not.Null);
+                Assert.That(exception!.FirstPath, Is.EqualTo("Report"));
+                Assert.That(exception.SecondPath, Is.EqualTo("report"));
+                Assert.That(sink.Files, Is.Empty);
+                Assert.That(sink.Directories, Is.Empty);
+            });
+        }
+
     }
 }

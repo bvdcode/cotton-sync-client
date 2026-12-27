@@ -124,9 +124,15 @@ namespace Cotton.Sync
             {
                 if (!knownTargets.TryGetValue(source.Key, out string? targetKey)
                     || !localByPath.TryGetValue(targetKey, out LocalFileSnapshot? local)
-                    || local.IsCloudFilesOnlineOnlyPlaceholder
-                    || stateByPath.ContainsKey(targetKey)
-                    || remoteByPath.ContainsKey(targetKey))
+                    || local.IsCloudFilesOnlineOnlyPlaceholder)
+                {
+                    continue;
+                }
+
+                bool isCaseOnlyRename = string.Equals(source.Key, targetKey, StringComparison.Ordinal)
+                    && !string.Equals(source.Value.RelativePath, local.RelativePath, StringComparison.Ordinal);
+                if (!isCaseOnlyRename
+                    && (stateByPath.ContainsKey(targetKey) || remoteByPath.ContainsKey(targetKey)))
                 {
                     continue;
                 }
@@ -155,10 +161,12 @@ namespace Cotton.Sync
             List<KeyValuePair<string, SyncStateEntry>> result = new List<KeyValuePair<string, SyncStateEntry>>();
             foreach (KeyValuePair<string, SyncStateEntry> state in stateByPath)
             {
+                bool localPathMatchesState = localByPath.TryGetValue(state.Key, out LocalFileSnapshot? local)
+                    && string.Equals(local.RelativePath, state.Value.RelativePath, StringComparison.Ordinal);
                 if (state.Value.Kind != SyncEntryKind.File
                     || string.IsNullOrWhiteSpace(state.Value.LocalContentHash)
                     || !state.Value.LocalSizeBytes.HasValue
-                    || localByPath.ContainsKey(state.Key)
+                    || localPathMatchesState
                     || !remoteByPath.TryGetValue(state.Key, out RemoteFileSnapshot? remote)
                     || !RemoteMatchesBaseline(remote.File, state.Value))
                 {
@@ -294,6 +302,19 @@ namespace Cotton.Sync
             }
 
             string targetKey = SyncPath.ToKey(targetPath);
+            bool contentUnchanged = ContentMatches(local.ContentHash, sourceState.LocalContentHash);
+            SyncStateEntry targetState = BuildBaseline(syncPair, targetPath,
+                sourceState.LocalContentHash,
+                contentUnchanged ? local.LastWriteUtc : sourceState.LocalLastWriteUtc,
+                contentUnchanged ? local.SizeBytes : sourceState.LocalSizeBytes,
+                moved);
+            await SyncStateStorePathOperations.ReplaceEntryAsync(
+                    stateStore,
+                    syncPair.SyncPairId,
+                    sourcePath,
+                    targetState,
+                    cancellationToken)
+                .ConfigureAwait(false);
             remoteByPath.Remove(sourceKey);
             remoteByPath[targetKey] = new RemoteFileSnapshot
             {
@@ -301,15 +322,7 @@ namespace Cotton.Sync
                 File = moved,
             };
             stateByPath.Remove(sourceKey);
-            bool contentUnchanged = ContentMatches(local.ContentHash, sourceState.LocalContentHash);
-            SyncStateEntry targetState = BuildBaseline(syncPair, targetPath,
-                sourceState.LocalContentHash,
-                contentUnchanged ? local.LastWriteUtc : sourceState.LocalLastWriteUtc,
-                contentUnchanged ? local.SizeBytes : sourceState.LocalSizeBytes,
-                moved);
             stateByPath[targetKey] = targetState;
-            await stateStore.DeleteAsync(syncPair.SyncPairId, sourcePath, cancellationToken).ConfigureAwait(false);
-            await stateStore.UpsertAsync(targetState, cancellationToken).ConfigureAwait(false);
             SyncActivityReporter.ReportActivity(result, options, SyncActivityKind.Moved, targetPath, "Moved from " + sourcePath + ".");
         }
     }

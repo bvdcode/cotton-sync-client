@@ -27,7 +27,7 @@ namespace Cotton.Sync.WindowsShell
             {
                 if (args.Length == 0)
                 {
-                    Console.Error.WriteLine("Usage: Cotton.Sync.WindowsShell register <account> <root> <version> <icon-resource> | unregister <account> [root] | unregister-all | is-supported | is-registered <account>");
+                    Console.Error.WriteLine("Usage: Cotton.Sync.WindowsShell register <account> <root> <version> <icon-resource> | unregister <account> [root] | unregister-all | is-supported | is-registered <account> | get-root <account>");
                     return 2;
                 }
 
@@ -38,6 +38,7 @@ namespace Cotton.Sync.WindowsShell
                     "unregister-all" when args.Length == 1 => UnregisterAll(),
                     "is-supported" => StorageProviderSyncRootManager.IsSupported() ? 0 : 1,
                     "is-registered" when args.Length == 2 => IsRegistered(args[1]),
+                    "get-root" when args.Length == 2 => GetRegisteredRoot(args[1]),
                     _ => 2,
                 };
             }
@@ -174,6 +175,28 @@ namespace Cotton.Sync.WindowsShell
                     .Any(root => string.Equals(root.Id, syncRootId, StringComparison.Ordinal));
             Console.WriteLine((isRegistered ? "registered " : "not registered ") + syncRootId);
             return isRegistered ? 0 : 3;
+        }
+
+        private static int GetRegisteredRoot(string account)
+        {
+            string syncRootId = CreateSyncRootId(account);
+            if (!StorageProviderSyncRootManager.IsSupported())
+            {
+                Console.Error.WriteLine("StorageProvider sync root registration is not supported on this Windows build.");
+                return 1;
+            }
+
+            StorageProviderSyncRootInfo? syncRoot = StorageProviderSyncRootManager
+                .GetCurrentSyncRoots()
+                .FirstOrDefault(root => string.Equals(root.Id, syncRootId, StringComparison.Ordinal));
+            if (syncRoot is null)
+            {
+                Console.Error.WriteLine("not registered " + syncRootId);
+                return 3;
+            }
+
+            Console.WriteLine(syncRoot.Path.Path);
+            return 0;
         }
 
         private static int RemoveOrphanedShellNamespaceRoots(string syncRootIdPrefix)

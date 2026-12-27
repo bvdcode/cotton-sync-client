@@ -21,16 +21,17 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         [TestCase(false, false, false, false, true, false)]
         [TestCase(false, false, true, false, true, false)]
         [TestCase(false, false, false, false, true, true)]
+        [TestCase(false, false, false, false, true, false, true)]
         [Explicit("Registers a temporary Windows Cloud Files sync root.")]
         public async Task RefreshPlaceholder_AfterRemoteFileReplacementPreservesAvailabilityAndLocalEdits(
             bool hydrated, bool pinned, bool sameContent, bool locallyEdited,
-            bool clearInSync = false, bool changeTimestamp = false)
+            bool clearInSync = false, bool changeTimestamp = false, bool originalEmpty = false)
         {
             string root = Path.Combine(Path.GetTempPath(), "cotton-cloud-files-reuploaded-" + Guid.NewGuid().ToString("N"));
             Guid pairId = Guid.NewGuid();
             Guid rootId = Guid.NewGuid();
             string path = Path.Combine(root, "report.zip");
-            byte[] original = Encoding.UTF8.GetBytes("Original remote contents");
+            byte[] original = originalEmpty ? [] : Encoding.UTF8.GetBytes("Original remote contents");
             byte[] replacement = sameContent ? original : Encoding.UTF8.GetBytes("Reuploaded contents with a new file identifier");
             string originalHash = Convert.ToHexStringLower(SHA256.HashData(original));
             string replacementHash = Convert.ToHexStringLower(SHA256.HashData(replacement));

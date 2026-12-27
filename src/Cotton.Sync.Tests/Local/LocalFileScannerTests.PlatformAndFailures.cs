@@ -11,6 +11,73 @@ namespace Cotton.Sync.Tests.Local
 {
     public partial class LocalFileScannerTests
     {
+        [Test]
+        public void ScanPathMetadataLookupsAsync_RejectsCaseInsensitiveFileCollision()
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.Ignore("Windows cannot create case-sensitive sibling files.");
+                return;
+            }
+
+            WriteFile(Path.Combine("Tree", "Case.txt"), "first");
+            WriteFile(Path.Combine("Tree", "case.txt"), "second");
+            IgnoreIfCaseInsensitiveFileSystem("Tree");
+            LocalFileScanner scanner = new();
+
+            SyncPathCollisionException? exception = Assert.ThrowsAsync<SyncPathCollisionException>(() =>
+                scanner.ScanPathMetadataLookupsAsync(
+                    _root,
+                    ["Tree"],
+                    progress: null,
+                    includeDirectoryDescendants: true));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(exception, Is.Not.Null);
+                Assert.That(new[] { exception!.FirstPath, exception.SecondPath },
+                    Is.EquivalentTo(new[] { "Tree/Case.txt", "Tree/case.txt" }));
+            });
+        }
+
+        [Test]
+        public void ScanPathMetadataLookupsAsync_RejectsCaseInsensitiveDirectoryCollision()
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.Ignore("Windows cannot create case-sensitive sibling directories.");
+                return;
+            }
+
+            Directory.CreateDirectory(FullPath(Path.Combine("Tree", "Case")));
+            Directory.CreateDirectory(FullPath(Path.Combine("Tree", "case")));
+            IgnoreIfCaseInsensitiveFileSystem("Tree");
+            LocalFileScanner scanner = new();
+
+            SyncPathCollisionException? exception = Assert.ThrowsAsync<SyncPathCollisionException>(() =>
+                scanner.ScanPathMetadataLookupsAsync(
+                    _root,
+                    ["Tree"],
+                    progress: null,
+                    includeDirectoryDescendants: true));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(exception, Is.Not.Null);
+                Assert.That(new[] { exception!.FirstPath, exception.SecondPath },
+                    Is.EquivalentTo(new[] { "Tree/Case", "Tree/case" }));
+            });
+        }
+
+        private void IgnoreIfCaseInsensitiveFileSystem(string relativeDirectory)
+        {
+            string directory = FullPath(relativeDirectory);
+            if (Directory.EnumerateFileSystemEntries(directory).Take(2).Count() < 2)
+            {
+                Assert.Ignore("The test filesystem is case-insensitive.");
+            }
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void ScanPathMetadataLookupsAsync_RejectsInvalidPathBeforeReportingProgress(bool includeDirectoryDescendants)

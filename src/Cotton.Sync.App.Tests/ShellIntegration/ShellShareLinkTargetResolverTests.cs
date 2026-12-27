@@ -291,6 +291,15 @@ namespace Cotton.Sync.App.Tests.ShellIntegration
                 throw new NotSupportedException();
             }
 
+            public Task ReplacePathsAsync(
+                string syncPairId,
+                IReadOnlyCollection<string> sourcePaths,
+                IReadOnlyCollection<SyncStateEntry> replacements,
+                CancellationToken cancellationToken = default)
+            {
+                throw new NotSupportedException();
+            }
+
             public Task SaveChangeCursorAsync(SyncChangeCursor cursor, CancellationToken cancellationToken = default)
             {
                 throw new NotSupportedException();

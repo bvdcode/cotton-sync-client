@@ -64,8 +64,11 @@ namespace Cotton.Sync.Desktop.Tests.Network
                 Assert.That(bandwidth.ActiveDownloads, Is.Zero);
                 Assert.That(fullSink.Transfers.Single().Buffer.AsSpan(0, length).SequenceEqual(content), Is.True);
                 WindowsCloudFilesTransferData part = rangeSink.Transfers.Single();
-                Assert.That(part.Offset, Is.EqualTo(length / 2));
-                Assert.That(part.Buffer.AsSpan(0, length / 2).SequenceEqual(content.AsSpan(length / 2)), Is.True);
+                long expectedOffset = length / 2 - length / 2 % WindowsCloudFilesTransferRangeResolver.Alignment;
+                Assert.That(part.Offset, Is.EqualTo(expectedOffset));
+                Assert.That(part.Length, Is.EqualTo(length - expectedOffset));
+                Assert.That(part.Buffer.AsSpan(0, checked((int)part.Length)).SequenceEqual(content.AsSpan(
+                    checked((int)part.Offset), checked((int)part.Length))), Is.True);
             }
             finally
             {
@@ -79,10 +82,14 @@ namespace Cotton.Sync.Desktop.Tests.Network
             response.Headers.ETag = new EntityTagHeaderValue($"\"{etag}\"");
             if (request.Headers.Range is not null)
             {
-                int offset = content.Length / 2;
+                RangeItemHeaderValue range = request.Headers.Range.Ranges.Single();
+                int offset = checked((int)(range.From ?? 0));
+                int length = range.To is null
+                    ? content.Length - offset
+                    : checked((int)(range.To.Value - offset + 1));
                 response.StatusCode = HttpStatusCode.PartialContent;
-                response.Content = new ByteArrayContent(content, offset, content.Length - offset);
-                response.Content.Headers.ContentRange = new ContentRangeHeaderValue(offset, content.Length - 1, content.Length);
+                response.Content = new ByteArrayContent(content, offset, length);
+                response.Content.Headers.ContentRange = new ContentRangeHeaderValue(offset, offset + length - 1, content.Length);
             }
             else
             {

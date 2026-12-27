@@ -18,6 +18,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             WindowsCloudFilesNativeException nativeFailure = new("CfOpenFileWithOplock", hResult);
             FakeCloudFilesAdapter adapter = new() { Exception = nativeFailure };
             DesktopCloudFilesPlaceholderWriter writer = new(
+                rootSafety: CreateTestRootSafetyPolicy(),
                 cloudFilesAdapter: adapter,
                 getCapabilities: () => new(true, "Cloud Files available."));
             RemoteFilePlaceholderRequest request = CreateRequest(_tempDirectory);

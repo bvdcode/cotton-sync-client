@@ -75,12 +75,19 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
                 return _registeredSyncPairIds.Contains(syncPairId);
             }
 
+            public string? GetRegisteredLocalRootPath(Guid syncPairId)
+            {
+                return _registeredSyncPairIds.Contains(syncPairId)
+                    ? @"S:\CottonSyncVfsQa\Registered"
+                    : null;
+            }
+
             public void Register(WindowsStorageProviderSyncRootRegistration registration)
             {
                 throw new NotSupportedException();
             }
 
-            public void Unregister(Guid syncPairId, string localRootPath)
+            public void Unregister(Guid syncPairId, string? localRootPath)
             {
                 throw new NotSupportedException();
             }

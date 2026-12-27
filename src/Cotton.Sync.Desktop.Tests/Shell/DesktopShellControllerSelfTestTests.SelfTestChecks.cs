@@ -296,7 +296,14 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 CreatedAtUtc = DateTime.UtcNow,
                 UpdatedAtUtc = DateTime.UtcNow,
             });
-            using DesktopShellController controller = CreateController(paths, syncPairStore);
+            DesktopTokenStorageCapabilitySnapshot tokenStorage = new DesktopTokenStorageCapabilitySnapshot(
+                "test-secure-storage",
+                IsReleaseSecure: true,
+                "Test secure storage");
+            using DesktopShellController controller = CreateController(
+                paths,
+                syncPairStore,
+                tokenStorageCapabilities: () => tokenStorage);
 
             DesktopSelfTestSnapshot result = await controller.RunSelfTestAsync();
 

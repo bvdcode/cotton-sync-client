@@ -17,6 +17,17 @@ namespace Cotton.Sync.Desktop.Tests.Auth
             try
             {
                 string path = Path.Combine(directory, "tokens.json");
+                if (useLinuxSecretService)
+                {
+                    DesktopTokenStorageCapabilitySnapshot capability =
+                        await new DesktopTokenStorage(path).VerifyAsync(CancellationToken.None);
+                    if (!capability.IsUsable)
+                    {
+                        Assert.Ignore("Linux secure token storage is unavailable in this test session.");
+                        return;
+                    }
+                }
+
                 FileCottonTokenStore store = useLinuxSecretService ? new FileCottonTokenStore(path) : CreateStore(path);
                 await store.SaveAsync(new TokenPairDto { AccessToken = "expired-access", RefreshToken = "original-refresh" });
                 using CancellationTokenSource cancellation = new();

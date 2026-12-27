@@ -62,6 +62,8 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 
             public Exception? UnregisterException { get; set; }
 
+            public Exception? ConnectException { get; set; }
+
             public Exception? ConvertException { get; set; }
 
             public Exception? SetInSyncException { get; set; }
@@ -250,6 +252,11 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             public WindowsCloudFilesConnection ConnectSyncRoot(WindowsCloudFilesConnectionRequest request)
             {
                 ConnectionRequests.Add(request);
+                if (ConnectException is not null)
+                {
+                    throw ConnectException;
+                }
+
                 return new WindowsCloudFilesConnection(
                     request.LocalRootPath,
                     new WindowsCloudFilesConnectionKey(42),

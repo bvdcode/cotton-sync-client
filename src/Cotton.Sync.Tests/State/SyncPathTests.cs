@@ -48,6 +48,10 @@ namespace Cotton.Sync.Tests.State
         [TestCase("Docs/NUL.txt")]
         [TestCase("COM1.log")]
         [TestCase("LPT9")]
+        [TestCase("Docs/CON .txt")]
+        [TestCase("Docs/LPT1 .log")]
+        [TestCase("Docs/COM¹.txt")]
+        [TestCase("Docs/LPT³.log")]
         public void Normalize_RejectsWindowsReservedDeviceNames(string relativePath)
         {
             SyncPathValidationException? exception = Assert.Throws<SyncPathValidationException>(() => SyncPath.Normalize(relativePath));

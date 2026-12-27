@@ -238,7 +238,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             }
         }
 
-        private class FakeSyncStateStore : ISyncStateStore
+        private partial class FakeSyncStateStore : ISyncStateStore
         {
             private readonly Dictionary<string, SyncStateEntry> _entries = new(StringComparer.OrdinalIgnoreCase);
 

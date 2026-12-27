@@ -33,8 +33,9 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 Assert.That(provider.InitialStreamStates, Is.All.EqualTo((0L, 0L)));
                 Assert.That(nativeApi.Transfers, Has.Count.EqualTo(1));
                 Assert.That(nativeApi.Transfers[0].CompletionStatus, Is.EqualTo(WindowsCloudFilesTransferData.StatusSuccess));
-                Assert.That(nativeApi.Transfers[0].Offset, Is.EqualTo(offset));
-                Assert.That(nativeApi.Transfers[0].Buffer, Is.EqualTo(content.AsSpan((int)offset, (int)length).ToArray()));
+                Assert.That(nativeApi.Transfers[0].Offset, Is.EqualTo(0));
+                Assert.That(nativeApi.Transfers[0].Length, Is.EqualTo(content.Length));
+                Assert.That(nativeApi.Transfers[0].Buffer, Is.EqualTo(content));
                 Assert.That(diagnostics.Snapshot().Count(item => item.Status == "retrying"), Is.EqualTo(failures));
                 Assert.That(diagnostics.Snapshot().Any(item => item.Status == "failed"), Is.False);
                 Assert.That(Directory.GetFiles(_tempDirectory), Is.Empty);

@@ -110,6 +110,15 @@ namespace Cotton.Sync.App.Tests.SyncApplication
                 return Task.CompletedTask;
             }
 
+            public Task ReplacePathsAsync(
+                string syncPairId,
+                IReadOnlyCollection<string> sourcePaths,
+                IReadOnlyCollection<SyncStateEntry> replacements,
+                CancellationToken cancellationToken = default)
+            {
+                return Task.CompletedTask;
+            }
+
             public Task SaveChangeCursorAsync(SyncChangeCursor cursor, CancellationToken cancellationToken = default)
             {
                 return Task.CompletedTask;

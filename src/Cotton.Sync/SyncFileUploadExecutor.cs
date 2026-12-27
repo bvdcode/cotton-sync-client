@@ -80,14 +80,28 @@ namespace Cotton.Sync
             catch (HttpRequestException exception) when (existingRemoteFile is not null && IsPreconditionFailed(exception))
             {
                 NodeFileManifestDto? latestRemoteFile = await fileTransfer.FindLatestRemoteFileAsync(syncPair, relativePath, cancellationToken).ConfigureAwait(false);
+                if (latestRemoteFile is null)
+                {
+                    await conflictResolver.PreserveAsync(
+                        syncPair,
+                        options,
+                        result,
+                        relativePath,
+                        local,
+                        remoteFile: null,
+                        cancellationToken)
+                        .ConfigureAwait(false);
+                    return null;
+                }
+
                 await conflictResolver.PreserveAsync(
                     syncPair,
                     options,
                     result,
                     relativePath,
                     local,
-                        latestRemoteFile ?? existingRemoteFile,
-                        cancellationToken).ConfigureAwait(false);
+                    latestRemoteFile,
+                    cancellationToken).ConfigureAwait(false);
                 return null;
             }
             catch (HttpRequestException exception) when (existingRemoteFile is null && IsConflict(exception))

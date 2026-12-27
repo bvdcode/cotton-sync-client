@@ -39,19 +39,31 @@ namespace Cotton.Sync.Desktop.Platform
 
         public bool IsRegistered(Guid syncPairId)
         {
-            WindowsStorageProviderSyncRootCommandResult result = Run("is-registered", ToAccount(syncPairId));
+            return GetRegisteredLocalRootPath(syncPairId) is not null;
+        }
+
+        public string? GetRegisteredLocalRootPath(Guid syncPairId)
+        {
+            WindowsStorageProviderSyncRootCommandResult result = Run("get-root", ToAccount(syncPairId));
             if (result.ExitCode == 0)
             {
-                return true;
+                string localRootPath = result.Output.Trim();
+                if (string.IsNullOrWhiteSpace(localRootPath))
+                {
+                    throw new InvalidOperationException(
+                        "Windows StorageProvider get-root returned an empty local root path.");
+                }
+
+                return localRootPath;
             }
 
             if (result.ExitCode == 3)
             {
-                return false;
+                return null;
             }
 
-            ThrowIfFailed(result, "is-registered");
-            return false;
+            ThrowIfFailed(result, "get-root");
+            return null;
         }
 
         public void Register(WindowsStorageProviderSyncRootRegistration registration)
@@ -66,13 +78,11 @@ namespace Cotton.Sync.Desktop.Platform
             ThrowIfFailed(result, "register");
         }
 
-        public void Unregister(Guid syncPairId, string localRootPath)
+        public void Unregister(Guid syncPairId, string? localRootPath)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(localRootPath);
-            WindowsStorageProviderSyncRootCommandResult result = Run(
-                "unregister",
-                ToAccount(syncPairId),
-                localRootPath);
+            WindowsStorageProviderSyncRootCommandResult result = string.IsNullOrWhiteSpace(localRootPath)
+                ? Run("unregister", ToAccount(syncPairId))
+                : Run("unregister", ToAccount(syncPairId), localRootPath);
             ThrowIfFailed(result, "unregister");
         }
 

@@ -69,14 +69,18 @@ namespace Cotton.Sync
             IReadOnlyList<OnlineOnlyPlaceholderMoveSource> sources,
             IReadOnlyList<OnlineOnlyPlaceholderMoveTarget> targets)
         {
-            var (destinations, unknownSizes) = IndexMoveTargets(context, reader, targets);
+            Dictionary<Guid, OnlineOnlyPlaceholderMoveTarget?> destinations = IndexMoveTargets(context, reader, targets);
             List<OnlineOnlyPlaceholderMoveMatch> matches = [];
             foreach (var group in sources.GroupBy(source => source.Remote.File.Id))
             {
                 OnlineOnlyPlaceholderMoveSource source = group.First();
-                if (!destinations.TryGetValue(group.Key, out OnlineOnlyPlaceholderMoveTarget? candidate)
-                    && !unknownSizes.Contains(source.Remote.File.SizeBytes))
+                if (!destinations.TryGetValue(group.Key, out OnlineOnlyPlaceholderMoveTarget? candidate))
                 {
+                    foreach (OnlineOnlyPlaceholderMoveSource unresolved in group)
+                    {
+                        context.Result.RecordDeferredLocalPath(unresolved.State.RelativePath);
+                    }
+
                     continue;
                 }
 
@@ -99,27 +103,23 @@ namespace Cotton.Sync
             return matches;
         }
 
-        private static (Dictionary<Guid, OnlineOnlyPlaceholderMoveTarget?> Destinations, HashSet<long> UnknownSizes)
-            IndexMoveTargets(OnlineOnlyPlaceholderMoveContext context, ILocalPlaceholderFileIdReader reader,
-                IReadOnlyList<OnlineOnlyPlaceholderMoveTarget> targets)
+        private static Dictionary<Guid, OnlineOnlyPlaceholderMoveTarget?> IndexMoveTargets(
+            OnlineOnlyPlaceholderMoveContext context,
+            ILocalPlaceholderFileIdReader reader,
+            IReadOnlyList<OnlineOnlyPlaceholderMoveTarget> targets)
         {
             Dictionary<Guid, OnlineOnlyPlaceholderMoveTarget?> destinations = [];
-            HashSet<long> unknownSizes = [];
             foreach (OnlineOnlyPlaceholderMoveTarget target in targets)
             {
                 context.CancellationToken.ThrowIfCancellationRequested();
                 Guid? id = reader.ReadFileId(context.SyncPair, target.Local.RelativePath);
-                if (!id.HasValue)
-                {
-                    unknownSizes.Add(target.Local.SizeBytes);
-                }
-                else if (!destinations.TryAdd(id.Value, target))
+                if (id.HasValue && !destinations.TryAdd(id.Value, target))
                 {
                     destinations[id.Value] = null;
                 }
             }
 
-            return (destinations, unknownSizes);
+            return destinations;
         }
 
         private static IReadOnlyList<OnlineOnlyPlaceholderMoveSource> FindOnlineOnlyPlaceholderMoveSources(
@@ -129,10 +129,12 @@ namespace Cotton.Sync
             List<OnlineOnlyPlaceholderMoveSource> sources = [];
             foreach (KeyValuePair<string, SyncStateEntry> state in context.StateByPath)
             {
+                bool isCaseOnlyRename = context.LocalByPath.TryGetValue(state.Key, out LocalFileSnapshot? local)
+                    && !string.Equals(local.RelativePath, state.Value.RelativePath, StringComparison.Ordinal);
                 if (!IsOnlineOnlyPlaceholderState(state.Value)
                     || state.Value.PlaceholderIdentity is not { Length: > 0 }
                     || excludedKeys?.Contains(state.Key) == true
-                    || context.LocalByPath.ContainsKey(state.Key)
+                    || (!isCaseOnlyRename && context.LocalByPath.ContainsKey(state.Key))
                     || !context.RemoteByPath.TryGetValue(state.Key, out RemoteFileSnapshot? remote)
                     || !RemoteMatchesBaseline(remote.File, state.Value))
                 {
@@ -151,9 +153,12 @@ namespace Cotton.Sync
             List<OnlineOnlyPlaceholderMoveTarget> targets = [];
             foreach (KeyValuePair<string, LocalFileSnapshot> local in context.LocalByPath)
             {
+                bool isCaseOnlyRename = context.StateByPath.TryGetValue(local.Key, out SyncStateEntry? state)
+                    && state.Kind == SyncEntryKind.File
+                    && !string.Equals(state.RelativePath, local.Value.RelativePath, StringComparison.Ordinal);
                 if (local.Value.IsCloudFilesOnlineOnlyPlaceholder
-                    && !context.StateByPath.ContainsKey(local.Key)
-                    && !context.RemoteByPath.ContainsKey(local.Key))
+                    && (isCaseOnlyRename || !context.StateByPath.ContainsKey(local.Key))
+                    && (isCaseOnlyRename || !context.RemoteByPath.ContainsKey(local.Key)))
                 {
                     targets.Add(new OnlineOnlyPlaceholderMoveTarget(local.Key, local.Value));
                 }
@@ -243,6 +248,13 @@ namespace Cotton.Sync
                 throw new InvalidOperationException("Cloud Files placeholder refresh returned no state for " + targetPath + ".");
             }
 
+            await SyncStateStorePathOperations.ReplaceEntryAsync(
+                    stateStore,
+                    context.SyncPair.SyncPairId,
+                    sourcePath,
+                    targetState,
+                    context.CancellationToken)
+                .ConfigureAwait(false);
             context.RemoteByPath.Remove(match.SourceKey);
             context.RemoteByPath[match.TargetKey] = new RemoteFileSnapshot
             {
@@ -251,9 +263,6 @@ namespace Cotton.Sync
             };
             context.StateByPath.Remove(match.SourceKey);
             context.StateByPath[match.TargetKey] = targetState;
-            await stateStore.DeleteAsync(context.SyncPair.SyncPairId, sourcePath, context.CancellationToken)
-                .ConfigureAwait(false);
-            await stateStore.UpsertAsync(targetState, context.CancellationToken).ConfigureAwait(false);
             SyncActivityReporter.ReportActivity(context.Result, context.Options, SyncActivityKind.Moved, targetPath, "Moved from " + sourcePath + ".");
         }
 

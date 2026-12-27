@@ -10,5 +10,6 @@ namespace Cotton.Sync.Remote
         string ParentPath,
         int Page,
         int Loaded,
-        int? ExpectedTotalCount = null);
+        int? ExpectedTotalCount,
+        Dictionary<string, string> ObservedChildPaths);
 }

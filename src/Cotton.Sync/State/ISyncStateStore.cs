@@ -259,6 +259,15 @@ namespace Cotton.Sync.State
         }
 
         /// <summary>
+        /// Replaces the entries at the specified paths without loading unrelated pair state.
+        /// </summary>
+        Task ReplacePathsAsync(
+            string syncPairId,
+            IReadOnlyCollection<string> sourcePaths,
+            IReadOnlyCollection<SyncStateEntry> replacements,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Inserts or updates the remote change-feed checkpoint for a sync pair.
         /// </summary>
         Task SaveChangeCursorAsync(SyncChangeCursor cursor, CancellationToken cancellationToken = default);

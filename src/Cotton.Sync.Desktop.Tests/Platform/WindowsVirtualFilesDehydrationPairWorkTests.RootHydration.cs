@@ -76,6 +76,72 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             });
         }
 
+        [TestCase((uint)WindowsCloudFilesPlaceholderState.Partial)]
+        [TestCase((uint)WindowsCloudFilesPlaceholderState.PartiallyOnDisk)]
+        public async Task RunOnceAsync_PinningPartiallyPopulatedRootRefreshesRemoteDescendantsBeforeHydration(
+            uint partialStateValue)
+        {
+            WindowsCloudFilesPlaceholderState partialState = (WindowsCloudFilesPlaceholderState)partialStateValue;
+            SyncPairSettings syncPair = CreateVirtualFilesPair();
+            FakeSyncStateStore stateStore = new();
+            FakeCloudFilesAdapter cloudFiles = new()
+            {
+                PlaceholderState = WindowsCloudFilesPlaceholderState.Placeholder
+                    | WindowsCloudFilesPlaceholderState.InSync
+                    | partialState,
+            };
+            List<string> events = [];
+            RecordingSyncPairWork inner = new()
+            {
+                OnRun = _ =>
+                {
+                    events.Add("population");
+                    stateStore.UpsertEntry(CreatePlaceholderState(syncPair, "Books/new-book.epub"));
+                },
+            };
+            Dictionary<string, int> fileReads = new(StringComparer.OrdinalIgnoreCase);
+            string rootPath = Path.GetFullPath(syncPair.LocalRootPath)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            WindowsVirtualFilesDehydrationPairWork work = CreateWork(
+                inner,
+                stateStore,
+                cloudFiles,
+                new FakeContentHasher("remote-hash"),
+                readDiskState: path =>
+                {
+                    string normalizedPath = Path.GetFullPath(path)
+                        .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                    if (string.Equals(normalizedPath, rootPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return CreatePinnedDirectoryDiskState();
+                    }
+
+                    events.Add("child-read");
+                    fileReads.TryGetValue(path, out int readCount);
+                    fileReads[path] = readCount + 1;
+                    return readCount == 0
+                        ? CreatePinnedRemoteOnlyDiskState()
+                        : CreatePinnedHydratedDiskState();
+                });
+
+            await work.RunOnceAsync(
+                syncPair,
+                SyncRunRequest.ForLocalChangedPaths(["."]));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(inner.Requests, Has.Count.EqualTo(1));
+                Assert.That(inner.Requests[0].IsFull, Is.True);
+                Assert.That(events.IndexOf("population"), Is.GreaterThanOrEqualTo(0));
+                Assert.That(events.IndexOf("child-read"), Is.GreaterThanOrEqualTo(0));
+                Assert.That(events.IndexOf("population"), Is.LessThan(events.IndexOf("child-read")));
+                Assert.That(cloudFiles.HydratedPaths, Is.EqualTo(new[] { "Books/new-book.epub" }));
+                Assert.That(
+                    stateStore.GetRequired(syncPair.Id, "Books/new-book.epub").PlaceholderHydrationState,
+                    Is.EqualTo(SyncPlaceholderHydrationState.Hydrated));
+            });
+        }
+
         [Test]
         public async Task RunOnceAsync_PinnedRootHydrationForwardsAlreadyHydratedChildChange()
         {
@@ -116,6 +182,69 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 Assert.That(inner.Requests, Has.Count.EqualTo(1));
                 Assert.That(inner.Requests[0].LocalChangedPaths, Is.EqualTo(new[] { "Music/track.mp3" }));
                 Assert.That(cloudFiles.HydratedPaths, Is.Empty);
+            });
+        }
+
+        [TestCase((uint)WindowsCloudFilesPlaceholderState.Partial)]
+        [TestCase((uint)WindowsCloudFilesPlaceholderState.PartiallyOnDisk)]
+        public async Task RunOnceAsync_PinningPartiallyPopulatedDirectoryRefreshesRemoteDescendantsBeforeHydration(
+            uint partialStateValue)
+        {
+            WindowsCloudFilesPlaceholderState partialState = (WindowsCloudFilesPlaceholderState)partialStateValue;
+            SyncPairSettings syncPair = CreateVirtualFilesPair();
+            FakeSyncStateStore stateStore = new();
+            stateStore.UpsertEntry(CreateDirectoryState(syncPair, "Books"));
+            FakeCloudFilesAdapter cloudFiles = new()
+            {
+                PlaceholderState = WindowsCloudFilesPlaceholderState.Placeholder
+                    | WindowsCloudFilesPlaceholderState.InSync
+                    | partialState,
+            };
+            List<string> events = [];
+            RecordingSyncPairWork inner = new()
+            {
+                OnRun = _ =>
+                {
+                    events.Add("population");
+                    stateStore.UpsertEntry(CreatePlaceholderState(syncPair, "Books/new-book.epub"));
+                },
+            };
+            Dictionary<string, int> fileReads = new(StringComparer.OrdinalIgnoreCase);
+            WindowsVirtualFilesDehydrationPairWork work = CreateWork(
+                inner,
+                stateStore,
+                cloudFiles,
+                new FakeContentHasher("remote-hash"),
+                readDiskState: path =>
+                {
+                    if (path.EndsWith(Path.DirectorySeparatorChar + "Books", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return CreatePinnedDirectoryDiskState();
+                    }
+
+                    events.Add("child-read");
+                    fileReads.TryGetValue(path, out int readCount);
+                    fileReads[path] = readCount + 1;
+                    return readCount == 0
+                        ? CreatePinnedRemoteOnlyDiskState()
+                        : CreatePinnedHydratedDiskState();
+                });
+
+            await work.RunOnceAsync(
+                syncPair,
+                SyncRunRequest.ForLocalChangedPaths(["Books"]));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(inner.Requests, Has.Count.EqualTo(1));
+                Assert.That(inner.Requests[0].LocalChangedPaths, Is.EqualTo(new[] { "Books" }));
+                Assert.That(events.IndexOf("population"), Is.GreaterThanOrEqualTo(0));
+                Assert.That(events.IndexOf("child-read"), Is.GreaterThanOrEqualTo(0));
+                Assert.That(events.IndexOf("population"), Is.LessThan(events.IndexOf("child-read")));
+                Assert.That(cloudFiles.HydratedPaths, Is.EqualTo(new[] { "Books/new-book.epub" }));
+                Assert.That(
+                    stateStore.GetRequired(syncPair.Id, "Books/new-book.epub").PlaceholderHydrationState,
+                    Is.EqualTo(SyncPlaceholderHydrationState.Hydrated));
             });
         }
 

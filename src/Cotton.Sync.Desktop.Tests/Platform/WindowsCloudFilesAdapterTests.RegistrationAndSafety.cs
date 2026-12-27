@@ -169,6 +169,25 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         }
 
         [Test]
+        public void CreateFilePlaceholder_AllowsPathSegmentStartingWithTwoDots()
+        {
+            FakeCloudFilesNativeApi nativeApi = new FakeCloudFilesNativeApi();
+            string root = Path.Combine(_tempDirectory, "root");
+            string directory = Path.GetFullPath(Path.Combine(root, "..foo"));
+            Directory.CreateDirectory(directory);
+            WindowsCloudFilesAdapter adapter = new WindowsCloudFilesAdapter(
+                CreatePolicy(),
+                nativeApi,
+                isReparsePoint: _ => false,
+                isCloudFilesReparsePoint: _ => false);
+            RemoteFilePlaceholderRequest request = CreateRequest(root, "..foo/remote-only.txt");
+
+            adapter.CreateFilePlaceholder(request);
+
+            Assert.That(nativeApi.Placeholders, Has.Count.EqualTo(1));
+        }
+
+        [Test]
         public void CreateFilePlaceholder_RejectsOversizedIdentityBeforeNativeCalls()
         {
             FakeCloudFilesNativeApi nativeApi = new FakeCloudFilesNativeApi();

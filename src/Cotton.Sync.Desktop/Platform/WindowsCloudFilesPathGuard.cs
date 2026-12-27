@@ -11,17 +11,20 @@ namespace Cotton.Sync.Desktop.Platform
             string syncRootPath,
             string targetDirectoryPath)
         {
-            string root = Path.GetFullPath(syncRootPath)
-                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            string target = Path.GetFullPath(targetDirectoryPath)
-                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(syncRootPath));
+            string target = Path.TrimEndingDirectorySeparator(Path.GetFullPath(targetDirectoryPath));
             if (string.Equals(root, target, StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }
 
             string relative = Path.GetRelativePath(root, target);
-            if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative))
+            string[] relativeSegments = relative.Split(
+                Path.DirectorySeparatorChar,
+                Path.AltDirectorySeparatorChar,
+                StringSplitOptions.RemoveEmptyEntries);
+            if ((relativeSegments.Length > 0 && relativeSegments[0] == "..")
+                || Path.IsPathRooted(relative))
             {
                 throw new InvalidOperationException("Virtual-files placeholder path escaped the sync root.");
             }

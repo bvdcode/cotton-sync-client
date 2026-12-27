@@ -36,7 +36,10 @@ namespace Cotton.Sync.Remote
         {
             lock (_gate)
             {
-                _lastTransferredBytes = Math.Max(_lastTransferredBytes, transferredBytes);
+                long boundedTransferredBytes = _totalBytes.HasValue
+                    ? Math.Min(transferredBytes, _totalBytes.Value)
+                    : transferredBytes;
+                _lastTransferredBytes = Math.Max(_lastTransferredBytes, boundedTransferredBytes);
                 _progress.Report(new SyncTransferProgress(
                     SyncTransferDirection.Download,
                     _relativePath,

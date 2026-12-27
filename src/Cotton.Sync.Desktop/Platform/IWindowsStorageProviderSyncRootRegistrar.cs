@@ -9,9 +9,11 @@ namespace Cotton.Sync.Desktop.Platform
 
         bool IsRegistered(Guid syncPairId);
 
+        string? GetRegisteredLocalRootPath(Guid syncPairId);
+
         void Register(WindowsStorageProviderSyncRootRegistration registration);
 
-        void Unregister(Guid syncPairId, string localRootPath);
+        void Unregister(Guid syncPairId, string? localRootPath);
 
         void UnregisterAllForCurrentUser();
     }

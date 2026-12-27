@@ -62,7 +62,7 @@ namespace Cotton.Sync.Desktop.Platform
         private static bool MatchesRemoteOnlyBaseline(
             SafeFileHandle handle, byte[] expectedIdentity, WindowsCloudFilesPlaceholderIdentity previous, CfInSyncState expectedState)
         {
-            if (previous.SizeBytes <= 0 || !File.GetAttributes(handle).HasFlag(FileAttributes.Offline)
+            if (previous.SizeBytes < 0 || !File.GetAttributes(handle).HasFlag(FileAttributes.Offline)
                 || RandomAccess.GetLength(handle) != previous.SizeBytes
                 || File.GetLastWriteTimeUtc(handle) != previous.UpdatedAt.ToUniversalTime())
             {

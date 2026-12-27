@@ -349,6 +349,24 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 return Task.CompletedTask;
             }
 
+            public async Task ReplacePathsAsync(
+                string syncPairId,
+                IReadOnlyCollection<string> sourcePaths,
+                IReadOnlyCollection<SyncStateEntry> replacements,
+                CancellationToken cancellationToken = default)
+            {
+                foreach (string sourcePath in sourcePaths)
+                {
+                    await DeleteAsync(syncPairId, sourcePath, cancellationToken).ConfigureAwait(false);
+                }
+
+                foreach (SyncStateEntry replacement in replacements)
+                {
+                    replacement.SyncPairId = syncPairId;
+                    await UpsertAsync(replacement, cancellationToken).ConfigureAwait(false);
+                }
+            }
+
             public Task SaveChangeCursorAsync(
                 SyncChangeCursor cursor,
                 CancellationToken cancellationToken = default)

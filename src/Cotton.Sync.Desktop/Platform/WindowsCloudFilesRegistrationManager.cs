@@ -37,22 +37,24 @@ namespace Cotton.Sync.Desktop.Platform
                 safety.FullPath);
         }
 
-        public void EnsureRegistered(string syncPairId, string localRootPath, byte[] syncRootIdentity)
+        public bool EnsureRegistered(string syncPairId, string localRootPath, byte[] syncRootIdentity)
         {
             lock (_registrationGate)
             {
                 if (_registeredRootPaths.Contains(localRootPath))
                 {
-                    return;
+                    return false;
                 }
 
+                bool storageProviderRegistered = false;
+                string? existingStorageProviderRootPath = null;
+                Guid parsedSyncPairId = Guid.Empty;
                 try
                 {
-                    storageProviderRegistrar?.Register(new WindowsStorageProviderSyncRootRegistration(
-                        Guid.Parse(syncPairId),
-                        localRootPath,
-                        WindowsCloudFilesProviderMetadata.ResolveVersion(),
-                        WindowsStorageProviderSyncRootRegistrar.ResolveDefaultIconResource()));
+                    parsedSyncPairId = Guid.Parse(syncPairId);
+                    existingStorageProviderRootPath = storageProviderRegistrar?.GetRegisteredLocalRootPath(parsedSyncPairId);
+                    storageProviderRegistered = storageProviderRegistrar is not null;
+                    storageProviderRegistrar?.Register(CreateStorageProviderRegistration(parsedSyncPairId, localRootPath));
                     nativeApi.RegisterSyncRoot(new WindowsCloudFilesNativeSyncRootRegistration(
                         localRootPath,
                         WindowsCloudFilesProviderMetadata.ProviderName,
@@ -60,16 +62,83 @@ namespace Cotton.Sync.Desktop.Platform
                         WindowsCloudFilesProviderMetadata.ProviderGuid,
                         syncRootIdentity));
                     _registeredRootPaths.Add(localRootPath);
+                    return true;
                 }
                 catch (Exception exception)
                 {
+                    if (storageProviderRegistered && existingStorageProviderRootPath is null)
+                    {
+                        TryRollbackStorageProviderRegistration(parsedSyncPairId, localRootPath);
+                    }
+                    else if (storageProviderRegistered
+                        && existingStorageProviderRootPath is not null
+                        && !AreSameLocalRootPath(existingStorageProviderRootPath, localRootPath))
+                    {
+                        TryRestoreStorageProviderRegistration(parsedSyncPairId, existingStorageProviderRootPath);
+                    }
+
                     RecordFailure("register-sync-root", syncPairId, localRootPath, exception);
                     throw;
                 }
             }
         }
 
-        public void Unregister(SyncPairSettings syncPair)
+        private static WindowsStorageProviderSyncRootRegistration CreateStorageProviderRegistration(
+            Guid syncPairId,
+            string localRootPath)
+        {
+            return new WindowsStorageProviderSyncRootRegistration(
+                syncPairId,
+                localRootPath,
+                WindowsCloudFilesProviderMetadata.ResolveVersion(),
+                WindowsStorageProviderSyncRootRegistrar.ResolveDefaultIconResource());
+        }
+
+        private void TryRollbackStorageProviderRegistration(Guid syncPairId, string localRootPath)
+        {
+            try
+            {
+                storageProviderRegistrar!.Unregister(syncPairId, localRootPath);
+            }
+            catch (Exception exception)
+            {
+                diagnostics.Record(
+                    "rollback-storage-provider-sync-root",
+                    "failed",
+                    syncPairId.ToString(),
+                    localRootPath,
+                    null,
+                    exception.Message,
+                    exception is WindowsCloudFilesNativeException nativeException ? nativeException.HResult : null);
+            }
+        }
+
+        private void TryRestoreStorageProviderRegistration(Guid syncPairId, string localRootPath)
+        {
+            try
+            {
+                storageProviderRegistrar!.Unregister(syncPairId, localRootPath: null);
+                RegisterStorageProviderRoot(syncPairId, localRootPath);
+            }
+            catch (Exception exception)
+            {
+                diagnostics.Record(
+                    "restore-storage-provider-sync-root",
+                    "failed",
+                    syncPairId.ToString(),
+                    localRootPath,
+                    null,
+                    exception.Message,
+                    exception is WindowsCloudFilesNativeException nativeException ? nativeException.HResult : null);
+            }
+        }
+
+        private void RegisterStorageProviderRoot(Guid syncPairId, string localRootPath)
+        {
+            storageProviderRegistrar!.Register(CreateStorageProviderRegistration(syncPairId, localRootPath));
+        }
+
+        public void Unregister(SyncPairSettings syncPair, bool unregisterStorageProvider = true)
         {
             ArgumentNullException.ThrowIfNull(syncPair);
             WindowsCloudFilesSyncRootRegistration registration = CreateRegistration(syncPair);
@@ -95,30 +164,33 @@ namespace Cotton.Sync.Desktop.Platform
                 RecordFailure("unregister-sync-root", syncPair.Id.ToString(), registration.LocalRootPath, exception);
             }
 
-            try
+            if (unregisterStorageProvider)
             {
-                storageProviderRegistrar?.Unregister(syncPair.Id, registration.LocalRootPath);
-                if (CanConfirmRecoveredUnregisterFailure(failure, syncPair.Id))
+                try
                 {
-                    diagnostics.Record(
-                        "unregister-sync-root",
-                        "recovered",
+                    storageProviderRegistrar?.Unregister(syncPair.Id, registration.LocalRootPath);
+                    if (CanConfirmRecoveredUnregisterFailure(failure, syncPair.Id))
+                    {
+                        diagnostics.Record(
+                            "unregister-sync-root",
+                            "recovered",
+                            syncPair.Id.ToString(),
+                            registration.LocalRootPath,
+                            null,
+                            "Windows StorageProvider unregister confirmed that the sync root is absent after the native unregister returned an invalid-operation state.",
+                            HResultCloudFileInvalidOperation);
+                        failure = null;
+                    }
+                }
+                catch (Exception exception)
+                {
+                    failure ??= exception;
+                    RecordFailure(
+                        "unregister-storage-provider-sync-root",
                         syncPair.Id.ToString(),
                         registration.LocalRootPath,
-                        null,
-                        "Windows StorageProvider unregister confirmed that the sync root is absent after the native unregister returned an invalid-operation state.",
-                        HResultCloudFileInvalidOperation);
-                    failure = null;
+                        exception);
                 }
-            }
-            catch (Exception exception)
-            {
-                failure ??= exception;
-                RecordFailure(
-                    "unregister-storage-provider-sync-root",
-                    syncPair.Id.ToString(),
-                    registration.LocalRootPath,
-                    exception);
             }
 
             if (failure is not null)
@@ -159,21 +231,93 @@ namespace Cotton.Sync.Desktop.Platform
             try
             {
                 WindowsCloudFilesSyncRootRegistration registration = CreateRegistration(syncPair);
-                EnsureRegistered(
+                string? existingStorageProviderRootPath = storageProviderRegistrar?.GetRegisteredLocalRootPath(syncPair.Id);
+                bool registeredForConnection = EnsureRegistered(
                     syncPair.Id.ToString(),
                     registration.LocalRootPath,
                     WindowsCloudFilesPlaceholderFactory.CreateSyncRootIdentity(
                         syncPair.Id,
                         syncPair.RemoteRootNodeId));
-                return nativeApi.ConnectSyncRoot(new WindowsCloudFilesConnectionRequest(
-                    registration.LocalRootPath,
-                    callbackHandler));
+                try
+                {
+                    return nativeApi.ConnectSyncRoot(new WindowsCloudFilesConnectionRequest(
+                        registration.LocalRootPath,
+                        callbackHandler));
+                }
+                catch
+                {
+                    if (registeredForConnection)
+                    {
+                        TryRollbackRegistration(syncPair, existingStorageProviderRootPath);
+                    }
+
+                    throw;
+                }
             }
             catch (Exception exception)
             {
                 RecordFailure("connect-sync-root", syncPair.Id.ToString(), syncPair.LocalRootPath, exception);
                 throw;
             }
+        }
+
+        private void TryRollbackRegistration(
+            SyncPairSettings syncPair,
+            string? existingStorageProviderRootPath)
+        {
+            bool preserveExistingStorageProvider = existingStorageProviderRootPath is not null
+                && AreSameLocalRootPath(existingStorageProviderRootPath, syncPair.LocalRootPath);
+            bool unregisterSucceeded = false;
+            try
+            {
+                Unregister(syncPair, unregisterStorageProvider: !preserveExistingStorageProvider);
+                unregisterSucceeded = true;
+            }
+            catch (Exception exception)
+            {
+                diagnostics.Record(
+                    "rollback-sync-root-registration",
+                    "failed",
+                    syncPair.Id.ToString(),
+                    syncPair.LocalRootPath,
+                    null,
+                    exception.Message,
+                    exception is WindowsCloudFilesNativeException nativeException ? nativeException.HResult : null);
+            }
+
+            if (existingStorageProviderRootPath is not null && !preserveExistingStorageProvider)
+            {
+                if (unregisterSucceeded)
+                {
+                    try
+                    {
+                        RegisterStorageProviderRoot(syncPair.Id, existingStorageProviderRootPath);
+                    }
+                    catch (Exception exception)
+                    {
+                        diagnostics.Record(
+                            "restore-storage-provider-sync-root",
+                            "failed",
+                            syncPair.Id.ToString(),
+                            existingStorageProviderRootPath,
+                            null,
+                            exception.Message,
+                            exception is WindowsCloudFilesNativeException nativeException ? nativeException.HResult : null);
+                    }
+                }
+                else
+                {
+                    TryRestoreStorageProviderRegistration(syncPair.Id, existingStorageProviderRootPath);
+                }
+            }
+        }
+
+        private static bool AreSameLocalRootPath(string leftPath, string rightPath)
+        {
+            return string.Equals(
+                Path.GetFullPath(leftPath),
+                Path.GetFullPath(rightPath),
+                StringComparison.OrdinalIgnoreCase);
         }
 
         private void RecordFailure(

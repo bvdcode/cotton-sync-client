@@ -194,12 +194,17 @@ namespace Cotton.Sync.Desktop.Tests.Startup
                 throw new NotSupportedException();
             }
 
+            public string? GetRegisteredLocalRootPath(Guid syncPairId)
+            {
+                throw new NotSupportedException();
+            }
+
             public void Register(WindowsStorageProviderSyncRootRegistration registration)
             {
                 throw new NotSupportedException();
             }
 
-            public void Unregister(Guid syncPairId, string localRootPath)
+            public void Unregister(Guid syncPairId, string? localRootPath)
             {
                 throw new NotSupportedException();
             }

@@ -72,6 +72,129 @@ namespace Cotton.Sync.Tests
             });
         }
 
+        [Test]
+        public async Task RunOnceAsync_OnlineOnlyMoveDoesNotGuessWhenTargetIdentityIsForeignOrUnavailable()
+        {
+            const string oldPath = "Archive/lesson.pdf";
+            const string newPath = "Books/lesson.pdf";
+            NodeFileManifestDto remote = RemoteFile(oldPath, HashText("remote-content"), sizeBytes: 1024);
+            LocalFileSnapshot target = CloudFilesPlaceholderLocal(newPath, remote.SizeBytes);
+            target.LastWriteUtc = remote.UpdatedAt;
+            FakeRemoteFileSynchronizer files = new();
+            SqliteSyncStateStore store = new(_databasePath);
+            await InsertPlaceholderBaselineAsync(store, oldPath, remote);
+            SyncEngine engine = new(
+                new FakeLocalFileScanner(target),
+                new DescendantPathRemoteTreeCrawler(RemoteTree(remote)),
+                files,
+                store,
+                remoteFilePlaceholderWriter: new IdentifiedPlaceholderWriter(new Dictionary<string, Guid>()));
+
+            SyncRunResult result = await engine.RunOnceAsync(
+                Pair(SyncPairMaterializationMode.WindowsVirtualFiles),
+                new SyncRunOptions
+                {
+                    Scope = SyncRunScope.ForLocalChangedPaths([oldPath, newPath], [oldPath]),
+                });
+
+            SyncStateEntry? source = await store.GetAsync("pair-a", oldPath);
+            SyncStateEntry? targetState = await store.GetAsync("pair-a", newPath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(files.Moves, Is.Empty);
+                Assert.That(files.Uploads, Is.Empty);
+                Assert.That(source, Is.Not.Null);
+                Assert.That(targetState, Is.Null);
+                Assert.That(result.HasDeferredLocalPaths, Is.True);
+                Assert.That(result.DeferredLocalPaths, Does.Contain(oldPath));
+            });
+        }
+
+        [Test]
+        public async Task RunOnceAsync_OnlineOnlyMoveDoesNotAdoptForeignPlaceholderIdentity()
+        {
+            const string oldPath = "Archive/lesson.pdf";
+            const string newPath = "Books/lesson.pdf";
+            NodeFileManifestDto remote = RemoteFile(oldPath, HashText("remote-content"), sizeBytes: 1024);
+            LocalFileSnapshot target = CloudFilesPlaceholderLocal(newPath, remote.SizeBytes);
+            target.LastWriteUtc = remote.UpdatedAt;
+            FakeRemoteFileSynchronizer files = new();
+            SqliteSyncStateStore store = new(_databasePath);
+            await InsertPlaceholderBaselineAsync(store, oldPath, remote);
+            SyncEngine engine = new(
+                new FakeLocalFileScanner(target),
+                new DescendantPathRemoteTreeCrawler(RemoteTree(remote)),
+                files,
+                store,
+                remoteFilePlaceholderWriter: new IdentifiedPlaceholderWriter(new Dictionary<string, Guid>
+                {
+                    [newPath] = Guid.NewGuid(),
+                }));
+
+            SyncRunResult result = await engine.RunOnceAsync(
+                Pair(SyncPairMaterializationMode.WindowsVirtualFiles),
+                new SyncRunOptions
+                {
+                    Scope = SyncRunScope.ForLocalChangedPaths([oldPath, newPath], [oldPath]),
+                });
+
+            SyncStateEntry? source = await store.GetAsync("pair-a", oldPath);
+            SyncStateEntry? targetState = await store.GetAsync("pair-a", newPath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(files.Moves, Is.Empty);
+                Assert.That(files.Uploads, Is.Empty);
+                Assert.That(source, Is.Not.Null);
+                Assert.That(targetState, Is.Null);
+                Assert.That(result.HasDeferredLocalPaths, Is.True);
+                Assert.That(result.DeferredLocalPaths, Does.Contain(oldPath));
+            });
+        }
+
+        [Test]
+        public async Task RunOnceAsync_OnlineOnlyCaseOnlyRenamePreservesRemoteIdentity()
+        {
+            const string oldPath = "Books/readme.md";
+            const string newPath = "Books/README.md";
+            NodeFileManifestDto remote = RemoteFile(oldPath, HashText("remote-content"));
+            LocalFileSnapshot target = CloudFilesPlaceholderLocal(newPath, remote.SizeBytes);
+            target.LastWriteUtc = remote.UpdatedAt;
+            FakeRemoteFileSynchronizer files = new();
+            SqliteSyncStateStore store = new(_databasePath);
+            await InsertPlaceholderBaselineAsync(store, oldPath, remote);
+            SyncEngine engine = new(
+                new FakeLocalFileScanner(target),
+                new DescendantPathRemoteTreeCrawler(RemoteTree(remote)),
+                files,
+                store,
+                remoteFilePlaceholderWriter: new IdentifiedPlaceholderWriter(new Dictionary<string, Guid>
+                {
+                    [newPath] = remote.Id,
+                }));
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair(SyncPairMaterializationMode.WindowsVirtualFiles));
+
+            SyncStateEntry? oldState = await store.GetAsync("pair-a", oldPath);
+            SyncStateEntry? newState = await store.GetAsync("pair-a", newPath);
+            IReadOnlyList<SyncStateEntry> entries = await store.LoadPairAsync("pair-a");
+            Assert.Multiple(() =>
+            {
+                Assert.That(files.Moves.Select(move => move.RelativePath), Is.EqualTo(new[] { newPath }));
+                Assert.That(files.Moves[0].ExistingRemoteFile.Id, Is.EqualTo(remote.Id));
+                Assert.That(files.Uploads, Is.Empty);
+                Assert.That(files.DownloadCalls, Is.Empty);
+                Assert.That(files.Deletes, Is.Empty);
+                Assert.That(result.RequiresUserAction, Is.False);
+                Assert.That(entries, Has.Count.EqualTo(1));
+                Assert.That(entries[0].RelativePath, Is.EqualTo(newPath));
+                Assert.That(newState, Is.Not.Null);
+                Assert.That(newState!.RemoteFileId, Is.EqualTo(remote.Id));
+                Assert.That(newState.RelativePath, Is.EqualTo(newPath));
+                Assert.That(oldState, Is.Not.Null);
+                Assert.That(oldState!.RelativePath, Is.EqualTo(newPath));
+            });
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public async Task RunOnceAsync_AmbiguousPlaceholderMoveProtectsExplicitlyRemovedSourceTree(bool duplicate)

@@ -62,10 +62,13 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                     Assert.That(Directory.GetFiles(_directory), Has.Length.EqualTo(1));
                 });
                 await coordinator.HandleFetchDataAsync(request);
+                WindowsCloudFilesTransferData transfer = native.Transfers.Single();
                 Assert.Multiple(() =>
                 {
                     Assert.That(provider.DownloadedIdentities, Has.Count.EqualTo(1));
-                    Assert.That(native.Transfers.Single().Buffer, Is.EqualTo(content.AsSpan(offset, length).ToArray()));
+                    Assert.That(transfer.Offset, Is.EqualTo(0));
+                    Assert.That(transfer.Length, Is.EqualTo(content.Length));
+                    Assert.That(transfer.Buffer, Is.EqualTo(content));
                 });
             }
             Assert.That(Directory.GetFiles(_directory), Is.Empty);

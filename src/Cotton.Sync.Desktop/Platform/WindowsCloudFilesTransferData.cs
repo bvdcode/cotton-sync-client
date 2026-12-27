@@ -12,8 +12,8 @@ namespace Cotton.Sync.Desktop.Platform
         long Length,
         int CompletionStatus)
     {
-        public const int StatusSuccess = 0;
-        public const int StatusUnsuccessful = unchecked((int)0xC0000001);
+        public const int StatusSuccess = WindowsCloudFilesStatus.Success;
+        public const int StatusUnsuccessful = WindowsCloudFilesStatus.CloudFileUnsuccessful;
 
         public static WindowsCloudFilesTransferData Success(
             WindowsCloudFilesFetchDataRequest request,
@@ -33,13 +33,13 @@ namespace Cotton.Sync.Desktop.Platform
 
         public static WindowsCloudFilesTransferData Failure(WindowsCloudFilesFetchDataRequest request)
         {
-            long length = request.RequiredLength < 0 ? 0 : request.RequiredLength;
+            (long offset, long length) = WindowsCloudFilesTransferRangeResolver.ResolveFailure(request);
             return new WindowsCloudFilesTransferData(
                 request.ConnectionKey,
                 request.TransferKey,
                 request.RequestKey,
                 [],
-                request.RequiredOffset,
+                offset,
                 length,
                 StatusUnsuccessful);
         }

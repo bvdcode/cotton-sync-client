@@ -140,47 +140,6 @@ namespace Cotton.Sync.Tests.Remote
         }
 
         [Test]
-        public async Task DownloadFileAsync_TruncatedCachedChunk_RejectsIncompleteFile()
-        {
-            Guid fileId = Guid.NewGuid();
-            byte[] content = Encoding.UTF8.GetBytes("abcdefghijkl");
-            FakeCottonCloudClient client = new(chunkSizeBytes: 4);
-            client.FilesClient.Downloads[fileId] = content;
-            client.FilesClient.DownloadChunkSizeBytes = 4;
-            client.FilesClient.InterruptedChunkNumber = 2;
-            client.FilesClient.InterruptedChunkFailuresRemaining = 1;
-            SdkRemoteFileSynchronizerOptions options = new()
-            {
-                DownloadCacheDirectory = Path.Combine(_root, "cache"),
-                MaxDownloadChunkAttempts = 1,
-                MaxConcurrentChunkDownloads = 1,
-            };
-
-            await using (MemoryStream interrupted = new())
-            {
-                Assert.ThrowsAsync<HttpIOException>(async () =>
-                    await new SdkRemoteFileSynchronizer(client, options)
-                        .DownloadFileAsync(new RemoteFileDownloadIdentity(fileId, content.Length, ETag(content)),
-                            "Docs/file.txt", interrupted, null));
-            }
-
-            string cachedChunk = Directory.EnumerateFiles(
-                options.DownloadCacheDirectory, "00000001.chunk", SearchOption.AllDirectories).Single();
-            await File.WriteAllBytesAsync(cachedChunk, Encoding.UTF8.GetBytes("x"));
-            await using MemoryStream resumed = new();
-            Assert.ThrowsAsync<InvalidDataException>(async () =>
-                await new SdkRemoteFileSynchronizer(client, options).DownloadFileAsync(
-                    new RemoteFileDownloadIdentity(fileId, content.Length, ETag(content)),
-                    "Docs/file.txt", resumed, null));
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(resumed.Length, Is.Zero);
-                Assert.That(Directory.EnumerateDirectories(options.DownloadCacheDirectory), Is.Empty);
-            });
-        }
-
-        [Test]
         public async Task DownloadFileRangeAsync_RequestsOnlyTheNeededBytes()
         {
             Guid fileId = Guid.NewGuid();

@@ -37,17 +37,29 @@ namespace Cotton.Sync
                 context.CancellationToken.ThrowIfCancellationRequested();
                 string sourceKey = PathAfterParentMove(relocated, originalKey) ?? originalKey;
                 if (!context.DirectoryStateByPath.TryGetValue(sourceKey, out SyncStateEntry? source)
-                    || context.LocalDirectoriesByPath.ContainsKey(sourceKey)
                     || !context.LocalDirectoriesByPath.TryGetValue(targetKey, out LocalDirectorySnapshot? target)
-                    || context.DirectoryStateByPath.ContainsKey(targetKey)
-                    || context.RemoteDirectoriesByPath.ContainsKey(targetKey)
                     || !context.RemoteDirectoriesByPath.TryGetValue(sourceKey, out RemoteDirectorySnapshot? remote)
                     || source.RemoteNodeId != remote.Node.Id)
                 {
                     continue;
                 }
 
-                if (await HasStoredEntriesAsync(context, target.RelativePath).ConfigureAwait(false))
+                bool isCaseOnlyRename = string.Equals(sourceKey, targetKey, StringComparison.Ordinal)
+                    && !string.Equals(source.RelativePath, target.RelativePath, StringComparison.Ordinal);
+                bool localSourcePathMatchesState = context.LocalDirectoriesByPath.TryGetValue(
+                        sourceKey,
+                        out LocalDirectorySnapshot? localSource)
+                    && string.Equals(localSource.RelativePath, source.RelativePath, StringComparison.Ordinal);
+                if (localSourcePathMatchesState
+                    || (!isCaseOnlyRename
+                        && (context.DirectoryStateByPath.ContainsKey(targetKey)
+                            || context.RemoteDirectoriesByPath.ContainsKey(targetKey))))
+                {
+                    continue;
+                }
+
+                if (!isCaseOnlyRename
+                    && await HasStoredEntriesAsync(context, target.RelativePath).ConfigureAwait(false))
                 {
                     if (context.SyncPair.MaterializationMode == SyncPairMaterializationMode.WindowsVirtualFiles)
                     {
@@ -171,32 +183,46 @@ namespace Cotton.Sync
 
         private async Task MoveStoredSubtreeAsync(SyncRunContext context, string sourcePath, string targetPath)
         {
-            List<SyncStateEntry> moved = [];
+            List<(string SourcePath, SyncStateEntry Replacement)> replacements = [];
             await foreach (SyncStateEntry entry in stateStore.LoadEntriesByPathPrefixAsync(
                                context.SyncPair.SyncPairId, sourcePath, context.CancellationToken).ConfigureAwait(false))
             {
-                string sourceKey = SyncPath.ToKey(entry.RelativePath);
-                entry.RelativePath = ReplacePathPrefix(entry.RelativePath, sourcePath, targetPath);
-                string targetKey = SyncPath.ToKey(entry.RelativePath);
-                switch (entry.Kind)
+                string sourceEntryPath = entry.RelativePath;
+                entry.RelativePath = ReplacePathPrefix(sourceEntryPath, sourcePath, targetPath);
+                replacements.Add((sourceEntryPath, entry));
+            }
+
+            if (replacements.Count == 0)
+            {
+                return;
+            }
+
+            await SyncStateStorePathOperations.ReplaceEntriesAsync(
+                    stateStore,
+                    context.SyncPair.SyncPairId,
+                    replacements.Select(static replacement => replacement.SourcePath).ToArray(),
+                    replacements.Select(static replacement => replacement.Replacement).ToArray(),
+                    context.CancellationToken)
+                .ConfigureAwait(false);
+
+            foreach ((string sourceEntryPath, SyncStateEntry movedEntry) in replacements)
+            {
+                string sourceKey = SyncPath.ToKey(sourceEntryPath);
+                string targetKey = SyncPath.ToKey(movedEntry.RelativePath);
+                switch (movedEntry.Kind)
                 {
                     case SyncEntryKind.Directory:
                         context.DirectoryStateByPath.Remove(sourceKey);
-                        context.DirectoryStateByPath[targetKey] = entry;
+                        context.DirectoryStateByPath[targetKey] = movedEntry;
                         break;
                     case SyncEntryKind.File:
                         context.FileStateByPath.Remove(sourceKey);
-                        context.FileStateByPath[targetKey] = entry;
+                        context.FileStateByPath[targetKey] = movedEntry;
                         break;
                     default:
-                        throw new ArgumentOutOfRangeException(nameof(entry), entry.Kind, "Unknown sync state entry kind.");
+                        throw new ArgumentOutOfRangeException(nameof(movedEntry), movedEntry.Kind, "Unknown sync state entry kind.");
                 }
-                moved.Add(entry);
             }
-
-            await stateStore.UpsertManyAsync(moved, context.CancellationToken).ConfigureAwait(false);
-            await stateStore.DeleteByPathPrefixAsync(context.SyncPair.SyncPairId, sourcePath, context.CancellationToken)
-                .ConfigureAwait(false);
         }
 
         private static void MoveRemoteSubtree<T>(Dictionary<string, T> entries, string sourceKey,

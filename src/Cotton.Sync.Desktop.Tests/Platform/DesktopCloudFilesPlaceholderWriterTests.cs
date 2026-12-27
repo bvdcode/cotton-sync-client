@@ -32,6 +32,12 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             }
         }
 
+        private WindowsVirtualFilesRootSafetyPolicy CreateTestRootSafetyPolicy()
+        {
+            string searchRoot = Path.GetPathRoot(_tempDirectory) ?? _tempDirectory;
+            return new WindowsVirtualFilesRootSafetyPolicy(getCurrentDirectory: () => searchRoot);
+        }
+
         [Test]
         public void CreatePlaceholderAsync_RejectsUnsupportedCloudFilesHost()
         {
@@ -74,6 +80,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         {
             FakeCloudFilesAdapter adapter = new FakeCloudFilesAdapter();
             DesktopCloudFilesPlaceholderWriter writer = new DesktopCloudFilesPlaceholderWriter(
+                rootSafety: CreateTestRootSafetyPolicy(),
                 cloudFilesAdapter: adapter,
                 getCapabilities: () => new SyncPairModeCapabilitySnapshot(true, "Cloud Files available."));
 
@@ -97,6 +104,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 OnCreate = _ => Assert.That(suppression.SuppressedWrites, Has.Count.EqualTo(1)),
             };
             DesktopCloudFilesPlaceholderWriter writer = new DesktopCloudFilesPlaceholderWriter(
+                rootSafety: CreateTestRootSafetyPolicy(),
                 cloudFilesAdapter: adapter,
                 localChangeSuppression: suppression,
                 getCapabilities: () => new SyncPairModeCapabilitySnapshot(true, "Cloud Files available."));
@@ -121,6 +129,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 OnCreateBatch = _ => Assert.That(suppression.SuppressedWrites, Has.Count.EqualTo(2)),
             };
             DesktopCloudFilesPlaceholderWriter writer = new DesktopCloudFilesPlaceholderWriter(
+                rootSafety: CreateTestRootSafetyPolicy(),
                 cloudFilesAdapter: adapter,
                 localChangeSuppression: suppression,
                 getCapabilities: () => new SyncPairModeCapabilitySnapshot(true, "Cloud Files available."));
@@ -156,6 +165,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         {
             FakeCloudFilesAdapter adapter = new FakeCloudFilesAdapter();
             DesktopCloudFilesPlaceholderWriter writer = new DesktopCloudFilesPlaceholderWriter(
+                rootSafety: CreateTestRootSafetyPolicy(),
                 cloudFilesAdapter: adapter,
                 getCapabilities: () => new SyncPairModeCapabilitySnapshot(true, "Cloud Files available."));
             using CancellationTokenSource cancellation = new CancellationTokenSource();
@@ -175,6 +185,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 Exception = new WindowsCloudFilesNativeException("CfCreatePlaceholders", unchecked((int)0x8007017C)),
             };
             DesktopCloudFilesPlaceholderWriter writer = new DesktopCloudFilesPlaceholderWriter(
+                rootSafety: CreateTestRootSafetyPolicy(),
                 cloudFilesAdapter: adapter,
                 getCapabilities: () => new SyncPairModeCapabilitySnapshot(true, "Cloud Files available."));
 

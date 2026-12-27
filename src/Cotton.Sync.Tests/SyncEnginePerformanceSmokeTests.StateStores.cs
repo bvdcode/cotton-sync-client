@@ -86,6 +86,27 @@ namespace Cotton.Sync.Tests
                 return Task.CompletedTask;
             }
 
+            public Task ReplacePathsAsync(
+                string syncPairId,
+                IReadOnlyCollection<string> sourcePaths,
+                IReadOnlyCollection<SyncStateEntry> replacements,
+                CancellationToken cancellationToken = default)
+            {
+                foreach (string sourcePath in sourcePaths)
+                {
+                    _entries.Remove(SyncPath.ToKey(sourcePath));
+                }
+
+                foreach (SyncStateEntry replacement in replacements)
+                {
+                    replacement.SyncPairId = syncPairId;
+                    _entries[SyncPath.ToKey(replacement.RelativePath)] = replacement;
+                    UpsertCalls++;
+                }
+
+                return Task.CompletedTask;
+            }
+
             public Task SaveChangeCursorAsync(SyncChangeCursor cursor, CancellationToken cancellationToken = default)
             {
                 return Task.CompletedTask;
@@ -228,6 +249,26 @@ namespace Cotton.Sync.Tests
             {
                 Interlocked.Increment(ref _singleUpsertCalls);
                 UpsertEntry(entry);
+                return Task.CompletedTask;
+            }
+
+            public Task ReplacePathsAsync(
+                string syncPairId,
+                IReadOnlyCollection<string> sourcePaths,
+                IReadOnlyCollection<SyncStateEntry> replacements,
+                CancellationToken cancellationToken = default)
+            {
+                foreach (string sourcePath in sourcePaths)
+                {
+                    _entries.Remove(SyncPath.ToKey(sourcePath));
+                }
+
+                foreach (SyncStateEntry replacement in replacements)
+                {
+                    replacement.SyncPairId = syncPairId;
+                    UpsertEntry(replacement);
+                }
+
                 return Task.CompletedTask;
             }
 

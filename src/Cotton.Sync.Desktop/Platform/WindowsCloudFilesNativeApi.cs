@@ -7,6 +7,11 @@ namespace Cotton.Sync.Desktop.Platform
 {
     internal partial class WindowsCloudFilesNativeApi : IWindowsCloudFilesNativeApi
     {
+        static WindowsCloudFilesNativeApi()
+        {
+            ValidateNativeAbiLayout();
+        }
+
         private const int Succeeded = 0;
         private const int IntegrityHashBufferSize = 128 * 1024;
         private static readonly int PlaceholderBasicInfoIdentityOffset =
@@ -72,7 +77,7 @@ namespace Cotton.Sync.Desktop.Platform
                 {
                     StructSize = (uint)Marshal.SizeOf<CfSyncPolicies>(),
                     Hydration = new CfHydrationPolicy(
-                        CfHydrationPolicyPrimary.Full,
+                        CfHydrationPolicyPrimary.Progressive,
                         (ushort)CfHydrationPolicyModifier.AutoDehydrationAllowed),
                     Population = new CfPopulationPolicy(CfPopulationPolicyPrimary.AlwaysFull, modifier: 0),
                     InSync = CfInSyncPolicy.TrackAll,
@@ -117,9 +122,9 @@ namespace Cotton.Sync.Desktop.Platform
             MarkInSyncOnRoot = 0x00000004,
         }
 
-        private enum CfHydrationPolicyPrimary : ushort
+        internal enum CfHydrationPolicyPrimary : ushort
         {
-            Full = 2,
+            Progressive = 3,
         }
 
         [Flags]
@@ -170,10 +175,11 @@ namespace Cotton.Sync.Desktop.Platform
         }
 
         [Flags]
-        private enum CfConnectFlags : uint
+        internal enum CfConnectFlags : uint
         {
             None = 0x00000000,
             RequireProcessInfo = 0x00000002,
+            RequireFullFilePath = 0x00000004,
             BlockSelfImplicitHydration = 0x00000008,
         }
 
@@ -192,7 +198,7 @@ namespace Cotton.Sync.Desktop.Platform
         }
 
         [Flags]
-        private enum FileDesiredAccess : uint
+        internal enum FileDesiredAccess : uint
         {
             ReadData = 0x00000001,
             WriteData = 0x00000002,

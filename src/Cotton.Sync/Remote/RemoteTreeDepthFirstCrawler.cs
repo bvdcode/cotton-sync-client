@@ -31,7 +31,13 @@ namespace Cotton.Sync.Remote
             ArgumentNullException.ThrowIfNull(addFile);
             NodeDto root = await _nodes.GetAsync(rootNodeId, cancellationToken).ConfigureAwait(false);
             Stack<RemoteCrawlFrame> pending = new Stack<RemoteCrawlFrame>();
-            pending.Push(new RemoteCrawlFrame(root, rootRelativePath, Page: 1, Loaded: 0));
+            pending.Push(new RemoteCrawlFrame(
+                root,
+                rootRelativePath,
+                Page: 1,
+                Loaded: 0,
+                ExpectedTotalCount: null,
+                ObservedChildPaths: new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)));
             int directoriesScanned = 0;
             int filesScanned = 0;
             int pagesScanned = 0;
@@ -56,6 +62,7 @@ namespace Cotton.Sync.Remote
                 RemoteTreePageReadResult pageRead = await _pages.ReadAsync(frame, cancellationToken)
                     .ConfigureAwait(false);
                 NodeContentDto children = pageRead.Children;
+                RemoteTreePathCollisionGuard.RegisterChildPaths(frame.ObservedChildPaths, frame.ParentPath, children);
                 pagesScanned++;
                 lastPageReadLatency = pageRead.Elapsed;
                 pageReadLatencyTotal += pageRead.Elapsed;
@@ -103,7 +110,13 @@ namespace Cotton.Sync.Remote
                         pageMetrics,
                         relativePath,
                         entriesExpected);
-                    childDirectories.Add(new RemoteCrawlFrame(childNode, relativePath, Page: 1, Loaded: 0));
+                    childDirectories.Add(new RemoteCrawlFrame(
+                        childNode,
+                        relativePath,
+                        Page: 1,
+                        Loaded: 0,
+                        ExpectedTotalCount: null,
+                        ObservedChildPaths: new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)));
                 }
 
                 foreach (NodeFileManifestDto file in children.Files)
@@ -158,5 +171,6 @@ namespace Cotton.Sync.Remote
                 entriesExpected: filesScanned + directoriesScanned));
             return root;
         }
+
     }
 }

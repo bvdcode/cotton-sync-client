@@ -11,7 +11,7 @@ namespace Cotton.Sync.State
     /// <summary>
     /// Persists sync baselines in a SQLite database through Entity Framework Core.
     /// </summary>
-    public class SqliteSyncStateStore : ISyncStateStore, IVirtualFilesResumeStateStore
+    public partial class SqliteSyncStateStore : ISyncStateStore, IVirtualFilesResumeStateStore
     {
         private static readonly ConcurrentDictionary<string, SemaphoreSlim> WriteGates = new(StringComparer.OrdinalIgnoreCase);
         private const int DefaultSqliteTimeoutSeconds = 30;

@@ -88,7 +88,7 @@ namespace Cotton.Sync.Desktop.Tests.Packaging
 
         private static string? TryGetRepositoryFilePath(string relativePath)
         {
-            string directory = TestContext.CurrentContext.TestDirectory;
+            string directory = AppContext.BaseDirectory;
             while (!string.IsNullOrWhiteSpace(directory))
             {
                 string candidate = Path.Combine(directory, relativePath);

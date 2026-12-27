@@ -194,7 +194,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 
         private static string GetDesktopPlatformFilePath(string fileName)
         {
-            string directory = TestContext.CurrentContext.TestDirectory;
+            string directory = AppContext.BaseDirectory;
             while (!string.IsNullOrWhiteSpace(directory))
             {
                 string candidate = Path.Combine(directory, "src", "Cotton.Sync.Desktop", "Platform", fileName);

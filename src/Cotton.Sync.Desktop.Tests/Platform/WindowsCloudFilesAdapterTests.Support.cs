@@ -60,17 +60,25 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 return Registrations.Any(registration => registration.SyncPairId == syncPairId);
             }
 
+            public string? GetRegisteredLocalRootPath(Guid syncPairId)
+            {
+                return Registrations.FirstOrDefault(registration => registration.SyncPairId == syncPairId)?.LocalRootPath;
+            }
+
             public void Register(WindowsStorageProviderSyncRootRegistration registration)
             {
                 _operationLog.Add("storage-provider-register");
                 Registrations.Add(registration);
             }
 
-            public void Unregister(Guid syncPairId, string localRootPath)
+            public void Unregister(Guid syncPairId, string? localRootPath)
             {
                 _operationLog.Add("storage-provider-unregister");
                 UnregisteredSyncPairIds.Add(syncPairId);
-                UnregisteredLocalRootPaths.Add(localRootPath);
+                if (localRootPath is not null)
+                {
+                    UnregisteredLocalRootPaths.Add(localRootPath);
+                }
                 if (!KeepRegistrationAfterUnregister)
                 {
                     Registrations.RemoveAll(registration => registration.SyncPairId == syncPairId);

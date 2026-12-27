@@ -131,12 +131,14 @@ namespace Cotton.Sync
                 return true;
             }
 
-            await stateStore.DeleteByPathPrefixAsync(context.SyncPair.SyncPairId, sourcePath, context.CancellationToken)
-                .ConfigureAwait(false);
-
             List<SyncStateEntry> targetStates = BuildTargetStates(context, sourcePath, targetPath, states, localTarget, remoteTarget);
-
-            await stateStore.UpsertManyAsync(targetStates, context.CancellationToken).ConfigureAwait(false);
+            await SyncStateStorePathOperations.ReplaceEntriesAsync(
+                    stateStore,
+                    context.SyncPair.SyncPairId,
+                    states.Select(static state => state.RelativePath).ToArray(),
+                    targetStates,
+                    context.CancellationToken)
+                .ConfigureAwait(false);
             ApplyCoalescedTree(context, sourceKey, localTarget, remoteTarget, targetStates);
 
             SyncActivityReporter.Record(
@@ -370,8 +372,7 @@ namespace Cotton.Sync
                 string directoryPath = localSource.DirectoriesByPath[directoryKey].FullPath;
                 HashSet<string> expectedNames = states
                     .Where(entry => PathComparer.Equals(
-                        SyncPath.ToKey(Path.GetDirectoryName(entry.RelativePath.Replace('/', Path.DirectorySeparatorChar))
-                            ?.Replace(Path.DirectorySeparatorChar, '/') ?? string.Empty),
+                        GetParentPathKey(entry.RelativePath),
                         directoryKey))
                     .Select(entry => Path.GetFileName(entry.RelativePath.Replace('/', Path.DirectorySeparatorChar)))
                     .ToHashSet(PathComparer);
@@ -386,6 +387,13 @@ namespace Cotton.Sync
             }
 
             return Directory.Exists(GetFullPath(localRootPath, sourcePath));
+        }
+
+        private static string GetParentPathKey(string relativePath)
+        {
+            string? parentPath = Path.GetDirectoryName(relativePath.Replace('/', Path.DirectorySeparatorChar))
+                ?.Replace(Path.DirectorySeparatorChar, '/');
+            return string.IsNullOrEmpty(parentPath) ? string.Empty : SyncPath.ToKey(parentPath);
         }
 
         private static string GetFullPath(string rootPath, string relativePath)

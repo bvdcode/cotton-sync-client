@@ -50,13 +50,26 @@ namespace Cotton.Sync
                 NodeFileManifestDto? latestRemoteFile = await fileTransfer
                     .FindLatestRemoteFileAsync(syncPair, relativePath, cancellationToken)
                     .ConfigureAwait(false);
+                if (latestRemoteFile is null)
+                {
+                    await stateStore.DeleteAsync(syncPair.SyncPairId, relativePath, cancellationToken)
+                        .ConfigureAwait(false);
+                    SyncActivityReporter.ReportActivity(
+                        result,
+                        options,
+                        SyncActivityKind.DeletedRemote,
+                        relativePath,
+                        "Remote file was already deleted.");
+                    return;
+                }
+
                 await conflictResolver.PreserveAsync(
                     syncPair,
                     options,
                     result,
                     relativePath,
                     local: null,
-                    remoteFile: latestRemoteFile ?? remoteFile,
+                    remoteFile: latestRemoteFile,
                     cancellationToken).ConfigureAwait(false);
                 return;
             }

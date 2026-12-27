@@ -218,14 +218,7 @@ namespace Cotton.Sync.Desktop.Platform
             }
 
             long fileSize = ResolveExpectedFileSize(request, identity);
-            long start = Math.Max(0, request.RequiredOffset);
-            long end = ResolveRequestedEnd(request, fileSize);
-            if (start > fileSize || end < start)
-            {
-                throw new InvalidOperationException("Cloud-file hydration requested an invalid data range.");
-            }
-
-            long length = end - start;
+            (long start, long length) = WindowsCloudFilesTransferRangeResolver.Resolve(request, fileSize);
             if (length == 0 || RequestedRangeCoversFullFile(request, fileSize))
             {
                 return false;
@@ -272,14 +265,7 @@ namespace Cotton.Sync.Desktop.Platform
             FileStream stream,
             CancellationToken cancellationToken)
         {
-            long start = Math.Max(0, request.RequiredOffset);
-            long end = ResolveRequestedEnd(request, stream.Length);
-            if (start > stream.Length || end < start)
-            {
-                throw new InvalidOperationException("Cloud-file hydration requested an invalid data range.");
-            }
-
-            long remaining = end - start;
+            (long start, long remaining) = WindowsCloudFilesTransferRangeResolver.Resolve(request, stream.Length);
             if (remaining == 0)
             {
                 _nativeApi.TransferData(WindowsCloudFilesTransferData.Success(request, [], start, 0));
@@ -358,9 +344,7 @@ namespace Cotton.Sync.Desktop.Platform
 
         private static bool RequestedRangeCoversFullFile(WindowsCloudFilesFetchDataRequest request, long fileSize)
         {
-            long start = Math.Max(0, request.RequiredOffset);
-            long end = ResolveRequestedEnd(request, fileSize);
-            return start == 0 && end >= fileSize;
+            return WindowsCloudFilesTransferRangeResolver.CoversFullFile(request, fileSize);
         }
 
         private static long ResolveExpectedFileSize(
@@ -373,22 +357,6 @@ namespace Cotton.Sync.Desktop.Platform
             }
 
             return request.FileSizeBytes;
-        }
-
-        private static long ResolveRequestedEnd(WindowsCloudFilesFetchDataRequest request, long fileSize)
-        {
-            long start = Math.Max(0, request.RequiredOffset);
-            if (request.RequiredLength < 0)
-            {
-                return fileSize;
-            }
-
-            if (start >= fileSize || request.RequiredLength >= fileSize - start)
-            {
-                return fileSize;
-            }
-
-            return start + request.RequiredLength;
         }
 
         private string CreateTempPath()

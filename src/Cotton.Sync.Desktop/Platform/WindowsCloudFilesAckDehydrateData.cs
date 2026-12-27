@@ -10,8 +10,8 @@ namespace Cotton.Sync.Desktop.Platform
         byte[] FileIdentity,
         int CompletionStatus)
     {
-        public const int StatusSuccess = 0;
-        public const int StatusUnsuccessful = unchecked((int)0xC0000001);
+        public const int StatusSuccess = WindowsCloudFilesStatus.Success;
+        public const int StatusUnsuccessful = WindowsCloudFilesStatus.CloudFileUnsuccessful;
 
         public static WindowsCloudFilesAckDehydrateData Success(WindowsCloudFilesDehydrateRequest request)
         {

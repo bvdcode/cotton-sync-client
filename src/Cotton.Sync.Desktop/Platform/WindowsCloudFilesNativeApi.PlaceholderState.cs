@@ -65,7 +65,7 @@ namespace Cotton.Sync.Desktop.Platform
 
             using SafeFileHandle handle = CreateFile(
                 WindowsNativePath.ToWin32FilePath(filePath),
-                FileDesiredAccess.ReadData,
+                GetPinStateDesiredAccess(),
                 FileShareMode.Read | FileShareMode.Write | FileShareMode.Delete,
                 IntPtr.Zero,
                 FileCreationDisposition.OpenExisting,
@@ -86,12 +86,17 @@ namespace Cotton.Sync.Desktop.Platform
             ThrowIfFailed(result, nameof(CfSetPinState));
         }
 
+        internal static FileDesiredAccess GetPinStateDesiredAccess()
+        {
+            return FileDesiredAccess.ReadData;
+        }
+
         public void SetInSyncState(string filePath, bool inSync = true)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
             using SafeFileHandle handle = CreateFile(
                 WindowsNativePath.ToWin32FilePath(filePath),
-                FileDesiredAccess.WriteAttributes,
+                GetInSyncStateDesiredAccess(),
                 FileShareMode.Read | FileShareMode.Write | FileShareMode.Delete,
                 IntPtr.Zero,
                 FileCreationDisposition.OpenExisting,
@@ -110,6 +115,11 @@ namespace Cotton.Sync.Desktop.Platform
                 CfSetInSyncFlags.None,
                 IntPtr.Zero);
             ThrowIfFailed(result, nameof(CfSetInSyncState));
+        }
+
+        internal static FileDesiredAccess GetInSyncStateDesiredAccess()
+        {
+            return FileDesiredAccess.WriteData;
         }
 
         public WindowsCloudFilesPlaceholderState GetPlaceholderState(string filePath)

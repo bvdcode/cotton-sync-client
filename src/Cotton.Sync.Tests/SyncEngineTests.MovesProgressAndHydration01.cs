@@ -57,6 +57,46 @@ namespace Cotton.Sync.Tests
         }
 
         [Test]
+        public async Task RunOnceAsync_MovesRemoteFileForCaseOnlyLocalRenameOnWindowsPathKeys()
+        {
+            string oldPath = "Project/Report.txt";
+            string newPath = "Project/report.txt";
+            string content = "same-content";
+            WriteFile(newPath, content);
+            LocalFileSnapshot local = LocalFile(newPath, content);
+            NodeFileManifestDto oldRemote = RemoteFile(oldPath, local.ContentHash, sizeBytes: local.SizeBytes);
+            FakeRemoteFileSynchronizer remoteFiles = new FakeRemoteFileSynchronizer();
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(local),
+                RemoteTree(oldRemote),
+                remoteFiles,
+                out SqliteSyncStateStore stateStore);
+            await InsertBaselineAsync(stateStore, oldPath, local.ContentHash, oldRemote, local.SizeBytes);
+
+            SyncRunResult result = await engine.RunOnceAsync(
+                Pair(),
+                new SyncRunOptions
+                {
+                    Scope = SyncRunScope.ForLocalChangedPaths(
+                        [oldPath, newPath],
+                        [],
+                        [new LocalPathRename(oldPath, newPath)]),
+                });
+
+            SyncStateEntry? newEntry = await stateStore.GetAsync("pair-a", newPath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(remoteFiles.Moves.Select(move => move.RelativePath), Is.EqualTo(new[] { newPath }));
+                Assert.That(remoteFiles.Uploads, Is.Empty);
+                Assert.That(remoteFiles.Deletes, Is.Empty);
+                Assert.That(result.RequiresUserAction, Is.False);
+                Assert.That(newEntry, Is.Not.Null);
+                Assert.That(newEntry!.RelativePath, Is.EqualTo(newPath));
+                Assert.That(newEntry.RemoteFileId, Is.EqualTo(oldRemote.Id));
+            });
+        }
+
+        [Test]
         public async Task RunOnceAsync_LocalMovesDoNotTripRemoteMassDeleteGuard()
         {
             LocalFileSnapshot firstLocal = LocalFile("moved-a.txt", "content-a");
@@ -127,6 +167,44 @@ namespace Cotton.Sync.Tests
                 Assert.That(result.Activities.Select(activity => activity.Kind), Is.EquivalentTo(new[] { SyncActivityKind.Conflict, SyncActivityKind.Uploaded }));
                 Assert.That(oldEntry, Is.Not.Null);
                 Assert.That(newEntry, Is.Not.Null);
+            });
+        }
+
+        [Test]
+        public async Task RunOnceAsync_MovePreconditionFailureAfterRemoteDeletionUploadsLocalTarget()
+        {
+            string oldPath = "Project/old-name.txt";
+            string newPath = "Project/new-name.txt";
+            string localContent = "same-content";
+            WriteFile(newPath, localContent);
+            LocalFileSnapshot local = LocalFile(newPath, localContent);
+            Guid remoteId = Guid.NewGuid();
+            NodeFileManifestDto oldRemote = RemoteFile(oldPath, local.ContentHash, remoteId, local.SizeBytes);
+            FakeRemoteFileSynchronizer remoteFiles = new FakeRemoteFileSynchronizer();
+            remoteFiles.PreconditionFailedMoveIds.Add(remoteId);
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(local),
+                remoteFiles,
+                out SqliteSyncStateStore stateStore,
+                RemoteTree(oldRemote),
+                EmptyRemoteTree());
+            await InsertBaselineAsync(stateStore, oldPath, local.ContentHash, oldRemote, local.SizeBytes);
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            SyncStateEntry? oldEntry = await stateStore.GetAsync("pair-a", oldPath);
+            SyncStateEntry? newEntry = await stateStore.GetAsync("pair-a", newPath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(remoteFiles.Moves, Has.Count.EqualTo(0));
+                Assert.That(remoteFiles.Uploads.Select(upload => upload.RelativePath), Is.EqualTo(new[] { newPath }));
+                Assert.That(remoteFiles.Uploads[0].ExistingRemoteFile, Is.Null);
+                Assert.That(remoteFiles.Deletes, Is.Empty);
+                Assert.That(result.RequiresUserAction, Is.False);
+                Assert.That(result.Activities.Select(activity => activity.Kind), Is.EqualTo(new[] { SyncActivityKind.Uploaded }));
+                Assert.That(oldEntry, Is.Null);
+                Assert.That(newEntry, Is.Not.Null);
+                Assert.That(newEntry!.LocalContentHash, Is.EqualTo(local.ContentHash));
             });
         }
 

@@ -20,8 +20,6 @@ namespace Cotton.Sync
         IRemoteFilePlaceholderWriter? placeholderWriter,
         SyncLocalContentHashResolver contentHashResolver)
     {
-        private static readonly StringComparer PathComparer = StringComparer.OrdinalIgnoreCase;
-
         public async Task CoalesceAsync(
             SyncPair syncPair,
             SyncRunOptions options,
@@ -114,14 +112,13 @@ namespace Cotton.Sync
                 movedDirectoryStates,
                 remoteDirectoriesById,
                 cancellationToken).ConfigureAwait(false);
-            await MoveRemoteDirectoryStatesAsync(
-                syncPair,
-                candidate,
-                movedDirectoryStates,
-                directoryStateByPath,
-                remoteDirectoriesById,
-                cancellationToken).ConfigureAwait(false);
-            await MoveRemoteFileStatesAsync(
+            List<(string SourcePath, SyncStateEntry Replacement)> directoryReplacements =
+                BuildRemoteDirectoryMoveStates(
+                    syncPair,
+                    candidate,
+                    movedDirectoryStates,
+                    remoteDirectoriesById);
+            List<(string SourcePath, SyncStateEntry Replacement)> fileReplacements = await BuildRemoteFileMoveStatesAsync(
                 syncPair,
                 options,
                 candidate,
@@ -129,6 +126,23 @@ namespace Cotton.Sync
                 fileStateByPath,
                 remoteFilesById,
                 cancellationToken).ConfigureAwait(false);
+            List<string> sourcePaths = directoryReplacements
+                .Concat(fileReplacements)
+                .Select(static item => item.SourcePath)
+                .ToList();
+            List<SyncStateEntry> replacements = directoryReplacements
+                .Concat(fileReplacements)
+                .Select(static item => item.Replacement)
+                .ToList();
+            await SyncStateStorePathOperations.ReplaceEntriesAsync(
+                    stateStore,
+                    syncPair.SyncPairId,
+                    sourcePaths,
+                    replacements,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            ApplyStateReplacements(directoryStateByPath, directoryReplacements);
+            ApplyStateReplacements(fileStateByPath, fileReplacements);
             SyncActivityReporter.Record(
                 result,
                 options,
@@ -169,14 +183,13 @@ namespace Cotton.Sync
                 .ConfigureAwait(false);
         }
 
-        private async Task MoveRemoteDirectoryStatesAsync(
+        private static List<(string SourcePath, SyncStateEntry Replacement)> BuildRemoteDirectoryMoveStates(
             SyncPair syncPair,
             RemoteDirectoryMoveCandidate candidate,
             IEnumerable<KeyValuePair<string, SyncStateEntry>> movedDirectoryStates,
-            IDictionary<string, SyncStateEntry> directoryStateByPath,
-            IReadOnlyDictionary<Guid, RemoteDirectorySnapshot> remoteDirectoriesById,
-            CancellationToken cancellationToken)
+            IReadOnlyDictionary<Guid, RemoteDirectorySnapshot> remoteDirectoriesById)
         {
+            List<(string SourcePath, SyncStateEntry Replacement)> replacements = [];
             foreach (KeyValuePair<string, SyncStateEntry> entry in movedDirectoryStates)
             {
                 string targetPath = ReplacePathPrefix(
@@ -185,16 +198,13 @@ namespace Cotton.Sync
                     candidate.TargetPath);
                 RemoteDirectorySnapshot remote = remoteDirectoriesById[entry.Value.RemoteNodeId!.Value];
                 SyncStateEntry movedState = BuildDirectoryBaseline(syncPair, targetPath, remote.Node);
-                await MoveStateEntryAsync(
-                    syncPair.SyncPairId,
-                    entry.Value.RelativePath,
-                    movedState,
-                    directoryStateByPath,
-                    cancellationToken).ConfigureAwait(false);
+                replacements.Add((entry.Value.RelativePath, movedState));
             }
+
+            return replacements;
         }
 
-        private async Task MoveRemoteFileStatesAsync(
+        private async Task<List<(string SourcePath, SyncStateEntry Replacement)>> BuildRemoteFileMoveStatesAsync(
             SyncPair syncPair,
             SyncRunOptions options,
             RemoteDirectoryMoveCandidate candidate,
@@ -203,6 +213,7 @@ namespace Cotton.Sync
             IReadOnlyDictionary<Guid, RemoteFileSnapshot> remoteFilesById,
             CancellationToken cancellationToken)
         {
+            List<(string SourcePath, SyncStateEntry Replacement)> replacements = [];
             List<KeyValuePair<string, SyncStateEntry>> movedFileStates = fileStateByPath
                 .Where(entry => IsSameOrDescendantPathKey(entry.Key, candidate.SourceKey))
                 .OrderBy(entry => entry.Value.RelativePath, StringComparer.OrdinalIgnoreCase)
@@ -224,13 +235,10 @@ namespace Cotton.Sync
                     remote.File,
                     entry.Value,
                     cancellationToken).ConfigureAwait(false);
-                await MoveStateEntryAsync(
-                    syncPair.SyncPairId,
-                    entry.Value.RelativePath,
-                    movedState,
-                    fileStateByPath,
-                    cancellationToken).ConfigureAwait(false);
+                replacements.Add((entry.Value.RelativePath, movedState));
             }
+
+            return replacements;
         }
 
         private async Task EnsureRemoteDirectoryMoveLocalHashesAsync(
@@ -326,23 +334,17 @@ namespace Cotton.Sync
             };
         }
 
-        private async Task MoveStateEntryAsync(
-            string syncPairId,
-            string sourcePath,
-            SyncStateEntry movedState,
+        private static void ApplyStateReplacements(
             IDictionary<string, SyncStateEntry> stateByPath,
-            CancellationToken cancellationToken)
+            IEnumerable<(string SourcePath, SyncStateEntry Replacement)> replacements)
         {
-            string sourceKey = SyncPath.ToKey(sourcePath);
-            string targetKey = SyncPath.ToKey(movedState.RelativePath);
-            await stateStore.UpsertAsync(movedState, cancellationToken).ConfigureAwait(false);
-            if (!PathComparer.Equals(sourceKey, targetKey))
+            foreach ((string sourcePath, SyncStateEntry replacement) in replacements)
             {
-                await stateStore.DeleteAsync(syncPairId, sourcePath, cancellationToken).ConfigureAwait(false);
+                string sourceKey = SyncPath.ToKey(sourcePath);
+                string targetKey = SyncPath.ToKey(replacement.RelativePath);
                 stateByPath.Remove(sourceKey);
+                stateByPath[targetKey] = replacement;
             }
-
-            stateByPath[targetKey] = movedState;
         }
     }
 }

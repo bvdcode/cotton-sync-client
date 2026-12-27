@@ -36,7 +36,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         }
 
         [Test]
-        public async Task HandleFetchDataAsync_DownloadsAndTransfersRequestedRange()
+        public async Task HandleFetchDataAsync_DownloadsAndTransfersAlignedRangeContainingRequest()
         {
             byte[] content = Encoding.UTF8.GetBytes("0123456789abcdef");
             FakeContentProvider provider = new FakeContentProvider(content);
@@ -52,9 +52,9 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 Assert.That(provider.DownloadedIdentities[0].NodeFileId, Is.EqualTo(Guid.Parse("33333333-3333-3333-3333-333333333333")));
                 Assert.That(nativeApi.Transfers, Has.Count.EqualTo(1));
                 Assert.That(nativeApi.Transfers[0].CompletionStatus, Is.EqualTo(WindowsCloudFilesTransferData.StatusSuccess));
-                Assert.That(nativeApi.Transfers[0].Offset, Is.EqualTo(4));
-                Assert.That(nativeApi.Transfers[0].Length, Is.EqualTo(6));
-                Assert.That(Encoding.UTF8.GetString(nativeApi.Transfers[0].Buffer), Is.EqualTo("456789"));
+                Assert.That(nativeApi.Transfers[0].Offset, Is.EqualTo(0));
+                Assert.That(nativeApi.Transfers[0].Length, Is.EqualTo(content.Length));
+                Assert.That(Encoding.UTF8.GetString(nativeApi.Transfers[0].Buffer), Is.EqualTo("0123456789abcdef"));
             });
         }
 
@@ -74,13 +74,13 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 Assert.That(provider.DownloadedIdentities, Is.Empty);
                 Assert.That(provider.RangeDownloads, Has.Count.EqualTo(1));
                 Assert.That(provider.RangeDownloads[0].Identity.NodeFileId, Is.EqualTo(Guid.Parse("33333333-3333-3333-3333-333333333333")));
-                Assert.That(provider.RangeDownloads[0].Offset, Is.EqualTo(4));
-                Assert.That(provider.RangeDownloads[0].Length, Is.EqualTo(6));
+                Assert.That(provider.RangeDownloads[0].Offset, Is.EqualTo(0));
+                Assert.That(provider.RangeDownloads[0].Length, Is.EqualTo(content.Length));
                 Assert.That(nativeApi.Transfers, Has.Count.EqualTo(1));
                 Assert.That(nativeApi.Transfers[0].CompletionStatus, Is.EqualTo(WindowsCloudFilesTransferData.StatusSuccess));
-                Assert.That(nativeApi.Transfers[0].Offset, Is.EqualTo(4));
-                Assert.That(nativeApi.Transfers[0].Length, Is.EqualTo(6));
-                Assert.That(Encoding.UTF8.GetString(nativeApi.Transfers[0].Buffer), Is.EqualTo("456789"));
+                Assert.That(nativeApi.Transfers[0].Offset, Is.EqualTo(0));
+                Assert.That(nativeApi.Transfers[0].Length, Is.EqualTo(content.Length));
+                Assert.That(Encoding.UTF8.GetString(nativeApi.Transfers[0].Buffer), Is.EqualTo("0123456789abcdef"));
                 Assert.That(Directory.GetFiles(_tempDirectory), Is.Empty);
             });
         }

@@ -55,5 +55,48 @@ namespace Cotton.Sync.Tests
             });
             Assert.That(await stateStore.GetAsync("pair-a", sourcePath), Is.Null);
         }
+
+        [TestCase(SyncPairMaterializationMode.FullMirror)]
+        [TestCase(SyncPairMaterializationMode.WindowsVirtualFiles)]
+        public async Task RunOnceAsync_ObservedCaseOnlyEmptyDirectoryRename_PreservesRemoteNodeId(
+            SyncPairMaterializationMode mode)
+        {
+            const string sourcePath = "Reports";
+            const string targetPath = "reports";
+            RemoteDirectorySnapshot original = RemoteDirectory(sourcePath);
+            RemoteTreeSnapshot remoteTree = EmptyRemoteTree();
+            remoteTree.Directories.Add(original);
+            FakeLocalFileScanner scanner = new()
+            {
+                Directories = { LocalDirectory(targetPath) },
+            };
+            FakeRemoteDirectorySynchronizer remoteDirectories = new();
+            remoteDirectories.ExistingDirectories.Add(original.Node);
+            SyncEngine engine = CreateEngine(scanner, remoteTree, new FakeRemoteFileSynchronizer(),
+                out SqliteSyncStateStore stateStore, remoteDirectories);
+            await InsertDirectoryBaselineAsync(stateStore, sourcePath, original.Node);
+
+            SyncRunResult result = await engine.RunOnceAsync(
+                Pair(mode),
+                new SyncRunOptions
+                {
+                    Scope = SyncRunScope.ForLocalChangedPaths(
+                        [sourcePath, targetPath],
+                        [],
+                        [new LocalPathRename(sourcePath, targetPath)]),
+                });
+
+            SyncStateEntry? target = await stateStore.GetAsync("pair-a", targetPath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(target?.RemoteNodeId, Is.EqualTo(original.Node.Id));
+                Assert.That(remoteDirectories.Creates, Is.Empty);
+                Assert.That(remoteDirectories.Deletes, Is.Empty);
+                Assert.That(remoteDirectories.Renames, Is.EqualTo(new[] { (original.Node.Id, targetPath) }));
+                Assert.That(result.RequiresUserAction, Is.False);
+            });
+            SyncStateEntry? sourceLookup = await stateStore.GetAsync("pair-a", sourcePath);
+            Assert.That(sourceLookup?.RelativePath, Is.EqualTo(targetPath));
+        }
     }
 }

@@ -34,6 +34,7 @@ namespace Cotton.Sync.Remote
                 int page = 1;
                 int loaded = 0;
                 int? expectedTotalCount = null;
+                Dictionary<string, string> observedChildPaths = new(StringComparer.OrdinalIgnoreCase);
                 while (frame.Scope.IncludesDescendants || remaining.Count > 0)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -45,7 +46,7 @@ namespace Cotton.Sync.Remote
                         metrics.PageReadLatencyTotal + result.Elapsed,
                         result.Elapsed > metrics.PageReadLatencyMax ? result.Elapsed : metrics.PageReadLatencyMax,
                         result.Elapsed);
-                    AddChildren(frame, result.Children, remaining, snapshot, pending);
+                    AddChildren(frame, result.Children, remaining, snapshot, pending, observedChildPaths);
                     ReportProgress(progress, snapshot, metrics, frame.RelativePath);
                     loaded += result.Children.Nodes.Count + result.Children.Files.Count;
                     if (loaded == result.TotalCount)
@@ -72,10 +73,11 @@ namespace Cotton.Sync.Remote
             NodeContentDto children,
             HashSet<string> remaining,
             RemoteTreeLookupSnapshot snapshot,
-            Stack<RemotePathLookupFrame> pending)
+            Stack<RemotePathLookupFrame> pending,
+            Dictionary<string, string> observedChildPaths)
         {
-            AddDirectories(frame, children, remaining, snapshot, pending);
-            AddFiles(frame, children, remaining, snapshot);
+            AddDirectories(frame, children, remaining, snapshot, pending, observedChildPaths);
+            AddFiles(frame, children, remaining, snapshot, observedChildPaths);
         }
 
         private static void AddDirectories(
@@ -83,10 +85,18 @@ namespace Cotton.Sync.Remote
             NodeContentDto children,
             HashSet<string> remaining,
             RemoteTreeLookupSnapshot snapshot,
-            Stack<RemotePathLookupFrame> pending)
+            Stack<RemotePathLookupFrame> pending,
+            Dictionary<string, string> observedChildPaths)
         {
             foreach (NodeDto node in children.Nodes)
             {
+                string path = RemoteTreePath.Combine(frame.RelativePath, node.Name);
+                if (SyncPathIgnoreRules.ShouldIgnore(path))
+                {
+                    continue;
+                }
+
+                RemoteTreePathCollisionGuard.RegisterObservedPath(observedChildPaths, path);
                 RemotePathLookupScope childScope = frame.Scope;
                 if (!frame.Scope.IncludesDescendants)
                 {
@@ -96,12 +106,6 @@ namespace Cotton.Sync.Remote
                     }
 
                     childScope = frame.Scope.Children[node.Name];
-                }
-
-                string path = RemoteTreePath.Combine(frame.RelativePath, node.Name);
-                if (SyncPathIgnoreRules.ShouldIgnore(path))
-                {
-                    continue;
                 }
 
                 if (snapshot.DirectoriesByPath.TryAdd(SyncPath.ToKey(path), new RemoteDirectorySnapshot
@@ -119,20 +123,22 @@ namespace Cotton.Sync.Remote
             RemotePathLookupFrame frame,
             NodeContentDto children,
             HashSet<string> remaining,
-            RemoteTreeLookupSnapshot snapshot)
+            RemoteTreeLookupSnapshot snapshot,
+            Dictionary<string, string> observedChildPaths)
         {
             foreach (NodeFileManifestDto file in children.Files)
             {
-                if (!frame.Scope.IncludesDescendants
-                    && (!remaining.Remove(file.Name)
-                        || !frame.Scope.Children[file.Name].IncludesDescendants))
-                {
-                    continue;
-                }
-
                 string path = RemoteTreePath.Combine(frame.RelativePath, file.Name);
                 if (!SyncPathIgnoreRules.ShouldIgnore(path))
                 {
+                    RemoteTreePathCollisionGuard.RegisterObservedPath(observedChildPaths, path);
+                    if (!frame.Scope.IncludesDescendants
+                        && (!remaining.Remove(file.Name)
+                            || !frame.Scope.Children[file.Name].IncludesDescendants))
+                    {
+                        continue;
+                    }
+
                     snapshot.FilesByPath.TryAdd(SyncPath.ToKey(path), new RemoteFileSnapshot
                     {
                         RelativePath = path,

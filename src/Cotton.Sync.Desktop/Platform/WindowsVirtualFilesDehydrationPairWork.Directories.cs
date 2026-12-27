@@ -29,6 +29,11 @@ namespace Cotton.Sync.Desktop.Platform
 
             using IDisposable? providerWriteBurst = _localChangeSuppression?
                 .SuppressProviderWriteBurst(syncPair.Id, syncPair.LocalRootPath);
+            await EnsureManualRootPopulationAsync(
+                    syncPair,
+                    availability.Request,
+                    cancellationToken)
+                .ConfigureAwait(false);
             List<SyncStateEntry> subtreeEntries = new();
             await foreach (SyncStateEntry entry in _stateStore
                                .LoadPairEntriesAsync(syncPair.Id.ToString("D"), cancellationToken)
@@ -88,6 +93,12 @@ namespace Cotton.Sync.Desktop.Platform
             string normalizedPath = context.Value.NormalizedPath;
             using IDisposable? providerWriteBurst = _localChangeSuppression?
                 .SuppressProviderWriteBurst(syncPair.Id, syncPair.LocalRootPath);
+            await EnsureManualDirectoryPopulationAsync(
+                    syncPair,
+                    normalizedPath,
+                    availability.Request,
+                    cancellationToken)
+                .ConfigureAwait(false);
             IReadOnlyList<SyncStateEntry> subtreeEntries = await LoadDirectorySubtreeEntriesAsync(
                     syncPair,
                     normalizedPath,

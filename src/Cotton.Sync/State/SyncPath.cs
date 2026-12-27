@@ -28,6 +28,9 @@ namespace Cotton.Sync.State
             "COM7",
             "COM8",
             "COM9",
+            "COM¹",
+            "COM²",
+            "COM³",
             "LPT1",
             "LPT2",
             "LPT3",
@@ -37,6 +40,9 @@ namespace Cotton.Sync.State
             "LPT7",
             "LPT8",
             "LPT9",
+            "LPT¹",
+            "LPT²",
+            "LPT³",
         };
 
         /// <summary>
@@ -116,7 +122,8 @@ namespace Cotton.Sync.State
             }
 
             int extensionSeparatorIndex = segment.IndexOf('.');
-            string deviceName = extensionSeparatorIndex < 0 ? segment : segment[..extensionSeparatorIndex];
+            string deviceName = (extensionSeparatorIndex < 0 ? segment : segment[..extensionSeparatorIndex])
+                .TrimEnd('.', ' ');
             if (ReservedWindowsDeviceNames.Contains(deviceName))
             {
                 throw new SyncPathValidationException(

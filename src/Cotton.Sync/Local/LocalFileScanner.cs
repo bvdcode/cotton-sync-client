@@ -352,14 +352,32 @@ namespace Cotton.Sync.Local
 
         private static void AddDirectory(LocalTreeLookupSnapshot tree, LocalDirectorySnapshot directory)
         {
-            string key = SyncPath.ToKey(directory.RelativePath);
-            tree.DirectoriesByPath.TryAdd(key, directory);
+            AddLookupEntry(tree.DirectoriesByPath, directory, static item => item.RelativePath);
         }
 
         private static void AddFile(LocalTreeLookupSnapshot tree, LocalFileSnapshot file)
         {
-            string key = SyncPath.ToKey(file.RelativePath);
-            tree.FilesByPath.TryAdd(key, file);
+            AddLookupEntry(tree.FilesByPath, file, static item => item.RelativePath);
+        }
+
+        private static void AddLookupEntry<T>(
+            Dictionary<string, T> entriesByPath,
+            T entry,
+            Func<T, string> pathSelector)
+        {
+            string relativePath = pathSelector(entry);
+            string key = SyncPath.ToKey(relativePath);
+            if (entriesByPath.TryGetValue(key, out T? existing))
+            {
+                if (string.Equals(pathSelector(existing), relativePath, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                throw new SyncPathCollisionException(pathSelector(existing), relativePath);
+            }
+
+            entriesByPath.Add(key, entry);
         }
 
         internal static bool ShouldIncludeScopedDirectory(
