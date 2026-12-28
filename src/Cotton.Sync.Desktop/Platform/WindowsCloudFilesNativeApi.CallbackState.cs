@@ -10,6 +10,7 @@ namespace Cotton.Sync.Desktop.Platform
         private class NativeCallbackState : IDisposable
         {
             private readonly WindowsCloudFilesCallbackDispatcher _dispatcher;
+            private readonly WindowsCloudFilesNativeApi _owner;
             private readonly GCHandle _contextHandle;
             private readonly CfCallback _fetchDataCallback;
             private readonly CfCallback _cancelFetchDataCallback;
@@ -22,6 +23,7 @@ namespace Cotton.Sync.Desktop.Platform
                 WindowsCloudFilesNativeApi owner)
             {
                 ArgumentNullException.ThrowIfNull(owner);
+                _owner = owner;
                 _dispatcher = new WindowsCloudFilesCallbackDispatcher(
                     handler,
                     owner.TransferData,
@@ -205,6 +207,7 @@ namespace Cotton.Sync.Desktop.Platform
                         (parameters.Flags & 0x00000001) != 0,
                         (parameters.Flags & 0x00000002) != 0);
 
+                    _owner.NotifyDehydrateCompleted(notification);
                     _dispatcher.NotifyDehydrateCompleted(notification);
                 }
                 catch

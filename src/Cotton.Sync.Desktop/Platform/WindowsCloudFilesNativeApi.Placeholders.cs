@@ -156,6 +156,8 @@ namespace Cotton.Sync.Desktop.Platform
             WindowsCloudFilesPlaceholderState existingState = GetPlaceholderState(filePath);
             bool dehydrateAfterUpdate = existingState.HasFlag(WindowsCloudFilesPlaceholderState.InSync)
                 && !existingState.HasFlag(WindowsCloudFilesPlaceholderState.Partial);
+            TaskCompletionSource<WindowsCloudFilesDehydrateCompletionNotification>? dehydrateCompletion =
+                dehydrateAfterUpdate ? RegisterDehydrateCompletion(placeholder.FileIdentity) : null;
             int result;
             try
             {
@@ -177,11 +179,37 @@ namespace Cotton.Sync.Desktop.Platform
                 result = UpdateUnmodifiedRemoteOnlyFile(filePath, placeholder, placeholder.ExistingFileIdentity);
             }
 
-            ThrowIfFailed(result, nameof(CfUpdatePlaceholder));
-            if (dehydrateAfterUpdate)
+            try
             {
-                WaitForDehydratedPlaceholder(filePath);
+                ThrowIfFailed(result, nameof(CfUpdatePlaceholder));
+                if (dehydrateCompletion is not null)
+                {
+                    WaitForDehydrateCompletion(filePath, placeholder.FileIdentity, dehydrateCompletion);
+                }
             }
+            catch
+            {
+                if (dehydrateCompletion is not null)
+                {
+                    RemoveDehydrateCompletion(placeholder.FileIdentity);
+                }
+
+                throw;
+            }
+        }
+
+        private void WaitForDehydrateCompletion(
+            string filePath,
+            byte[] fileIdentity,
+            TaskCompletionSource<WindowsCloudFilesDehydrateCompletionNotification> completion)
+        {
+            if (!completion.Task.Wait(TimeSpan.FromSeconds(5)))
+            {
+                RemoveDehydrateCompletion(fileIdentity);
+                throw new TimeoutException("Windows Cloud Files did not report dehydration completion for " + filePath + ".");
+            }
+
+            WaitForDehydratedPlaceholder(filePath);
         }
 
         private void WaitForDehydratedPlaceholder(string filePath)
