@@ -322,7 +322,7 @@ namespace Cotton.Sync.Desktop.Platform
 
             try
             {
-                _operationExecutor.ExecuteWithTransientPathRetry(
+                _operationExecutor.ExecuteWithTransientHydrationPathRetry(
                     () =>
                     {
                         _nativeApi.SetInSyncState(request.NormalizedPath);
