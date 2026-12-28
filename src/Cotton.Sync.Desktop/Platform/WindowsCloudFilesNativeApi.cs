@@ -2,7 +2,6 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using System.Runtime.InteropServices;
-using System.Collections.Concurrent;
 
 namespace Cotton.Sync.Desktop.Platform
 {
@@ -19,8 +18,6 @@ namespace Cotton.Sync.Desktop.Platform
             Marshal.OffsetOf<CfPlaceholderBasicInfo>(nameof(CfPlaceholderBasicInfo.FileIdentity)).ToInt32();
         private static readonly int PlaceholderBasicInfoIdentityLengthOffset =
             Marshal.OffsetOf<CfPlaceholderBasicInfo>(nameof(CfPlaceholderBasicInfo.FileIdentityLength)).ToInt32();
-        private readonly ConcurrentDictionary<string, TaskCompletionSource<WindowsCloudFilesDehydrateCompletionNotification>>
-            _dehydrateCompletions = new(StringComparer.Ordinal);
 
         private static void ThrowIfFailed(int hresult, string operation)
         {

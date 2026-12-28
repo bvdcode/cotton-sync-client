@@ -320,6 +320,11 @@ namespace Cotton.Sync.Desktop.Platform
                 return;
             }
 
+            if (request.ProcessInfo is not null)
+            {
+                return;
+            }
+
             try
             {
                 _operationExecutor.ExecuteWithTransientPathRetry(

@@ -8,35 +8,6 @@ namespace Cotton.Sync.Desktop.Platform
 {
     internal partial class WindowsCloudFilesNativeApi
     {
-        internal void NotifyDehydrateCompleted(WindowsCloudFilesDehydrateCompletionNotification notification)
-        {
-            ArgumentNullException.ThrowIfNull(notification);
-            string identityKey = Convert.ToHexString(notification.FileIdentity);
-            if (_dehydrateCompletions.TryRemove(identityKey, out TaskCompletionSource<WindowsCloudFilesDehydrateCompletionNotification>? completion))
-            {
-                completion.TrySetResult(notification);
-            }
-        }
-
-        private TaskCompletionSource<WindowsCloudFilesDehydrateCompletionNotification> RegisterDehydrateCompletion(
-            byte[] fileIdentity)
-        {
-            TaskCompletionSource<WindowsCloudFilesDehydrateCompletionNotification> completion =
-                new(TaskCreationOptions.RunContinuationsAsynchronously);
-            string identityKey = Convert.ToHexString(fileIdentity);
-            if (!_dehydrateCompletions.TryAdd(identityKey, completion))
-            {
-                throw new InvalidOperationException("A Cloud Files dehydration completion is already pending for this identity.");
-            }
-
-            return completion;
-        }
-
-        private void RemoveDehydrateCompletion(byte[] fileIdentity)
-        {
-            _dehydrateCompletions.TryRemove(Convert.ToHexString(fileIdentity), out _);
-        }
-
         public void HydratePlaceholder(string filePath)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
