@@ -153,7 +153,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             FakeContentProvider provider = new FakeContentProvider(content);
             FakeCloudFilesNativeApi nativeApi = new FakeCloudFilesNativeApi
             {
-                SetInSyncFailuresBeforeSuccess = 1,
+                SetInSyncFailuresBeforeSuccess = 4,
             };
             WindowsCloudFilesDiagnostics diagnostics = new WindowsCloudFilesDiagnostics();
             WindowsCloudFilesHydrationCoordinator coordinator = new WindowsCloudFilesHydrationCoordinator(
@@ -192,7 +192,8 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 
             await coordinator.HandleFetchDataAsync(request);
 
-            WindowsCloudFilesDiagnosticEvent diagnostic = diagnostics.Snapshot().Single();
+            WindowsCloudFilesDiagnosticEvent diagnostic = diagnostics.Snapshot()
+                .Single(static item => item.Status == "failed");
             Assert.Multiple(() =>
             {
                 Assert.That(nativeApi.Transfers, Has.Count.EqualTo(1));
