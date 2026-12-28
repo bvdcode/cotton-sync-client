@@ -165,7 +165,7 @@ namespace Cotton.Sync.Desktop.Platform
                     protectedHandle,
                     placeholder.FileIdentity,
                     file,
-                    CreateUpdateFlags(isDirectory: false, dehydrate: !dehydrateAfterUpdate));
+                    CreateUpdateFlags(isDirectory: false));
             }
             finally
             {
@@ -180,7 +180,6 @@ namespace Cotton.Sync.Desktop.Platform
             ThrowIfFailed(result, nameof(CfUpdatePlaceholder));
             if (dehydrateAfterUpdate)
             {
-                DehydratePlaceholder(filePath);
                 WaitForDehydratedPlaceholder(filePath);
             }
         }

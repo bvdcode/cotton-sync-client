@@ -22,12 +22,12 @@ namespace Cotton.Sync.Desktop.Platform
                 : flags;
         }
 
-        public static uint CreateUpdateFlags(bool isDirectory, bool dehydrate = true)
+        public static uint CreateUpdateFlags(bool isDirectory)
         {
             uint flags = UpdateVerifyInSync | UpdateMarkInSync | UpdatePassthroughFsMetadata;
             return isDirectory
                 ? flags | UpdateDisableOnDemandPopulation
-                : flags | (dehydrate ? UpdateDehydrate : 0) | UpdateAllowPartial;
+                : flags | UpdateDehydrate | UpdateAllowPartial;
         }
     }
 }
