@@ -87,7 +87,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 
             await handler.WaitForStartedCountAsync(4);
 
-            foreach (WindowsCloudFilesFetchDataRequest request in requests)
+            foreach (WindowsCloudFilesFetchDataRequest request in requests.Skip(4).Concat(requests.Take(4)))
             {
                 dispatcher.CancelFetchData(
                     new WindowsCloudFilesCancelFetchDataRequest(
