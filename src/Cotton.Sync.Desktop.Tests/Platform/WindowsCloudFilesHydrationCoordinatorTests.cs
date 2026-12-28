@@ -174,13 +174,13 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         }
 
         [Test]
-        public async Task HandleFetchDataAsync_RecordsFailureWhenFullHydrationDoesNotReportInSync()
+        public async Task HandleFetchDataAsync_RecordsFailureWhenMarkingFullHydrationInSyncFails()
         {
             byte[] content = Encoding.UTF8.GetBytes("0123456789abcdef");
             FakeContentProvider provider = new FakeContentProvider(content);
             FakeCloudFilesNativeApi nativeApi = new FakeCloudFilesNativeApi
             {
-                InSyncStateAfterSet = WindowsCloudFilesPlaceholderState.Placeholder,
+                SetInSyncFailuresBeforeSuccess = 1,
             };
             WindowsCloudFilesDiagnostics diagnostics = new WindowsCloudFilesDiagnostics();
             WindowsCloudFilesHydrationCoordinator coordinator = new WindowsCloudFilesHydrationCoordinator(
@@ -197,12 +197,11 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             {
                 Assert.That(nativeApi.Transfers, Has.Count.EqualTo(1));
                 Assert.That(nativeApi.Transfers[0].CompletionStatus, Is.EqualTo(WindowsCloudFilesTransferData.StatusSuccess));
-                Assert.That(nativeApi.InSyncPaths, Is.EqualTo(new[] { request.NormalizedPath }));
+                Assert.That(nativeApi.InSyncPaths, Is.Empty);
                 Assert.That(diagnostic.Operation, Is.EqualTo("hydrate-in-sync"));
                 Assert.That(diagnostic.Status, Is.EqualTo("failed"));
                 Assert.That(diagnostic.RelativePath, Is.EqualTo("remote-only.txt"));
-                Assert.That(diagnostic.Details, Does.Contain("did not report in-sync state"));
-                Assert.That(diagnostic.Details, Does.Contain("Placeholder"));
+                Assert.That(diagnostic.Details, Does.Contain("CreateFile failed"));
             });
         }
 
