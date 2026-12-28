@@ -282,9 +282,9 @@ namespace Cotton.Sync.Desktop.Platform
                 .CreatePlaceholderCreateFlags(isDirectory);
         }
 
-        private static CfUpdateFlags CreateUpdateFlags(bool isDirectory)
+        private static CfUpdateFlags CreateUpdateFlags(bool isDirectory, bool dehydrate = true)
         {
-            return (CfUpdateFlags)WindowsCloudFilesPlaceholderFlags.CreateUpdateFlags(isDirectory);
+            return (CfUpdateFlags)WindowsCloudFilesPlaceholderFlags.CreateUpdateFlags(isDirectory, dehydrate);
         }
 
         [Flags]

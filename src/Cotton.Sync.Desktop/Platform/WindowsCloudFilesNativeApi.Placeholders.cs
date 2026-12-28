@@ -153,12 +153,19 @@ namespace Cotton.Sync.Desktop.Platform
                 CfOpenFileFlags.Exclusive | CfOpenFileFlags.WriteAccess,
                 out IntPtr protectedHandle);
             ThrowIfFailed(openResult, nameof(CfOpenFileWithOplock));
+            WindowsCloudFilesPlaceholderState existingState = GetPlaceholderState(filePath);
+            bool dehydrateAfterUpdate = existingState.HasFlag(WindowsCloudFilesPlaceholderState.InSync)
+                && !existingState.HasFlag(WindowsCloudFilesPlaceholderState.Partial);
             int result;
             try
             {
                 CfFsMetadata file = CfFsMetadata.CreateFile(
                     placeholder.FileSizeBytes, placeholder.CreatedAtUtc, placeholder.UpdatedAtUtc);
-                result = UpdatePlaceholderMetadata(protectedHandle, placeholder.FileIdentity, file, CreateUpdateFlags(isDirectory: false));
+                result = UpdatePlaceholderMetadata(
+                    protectedHandle,
+                    placeholder.FileIdentity,
+                    file,
+                    CreateUpdateFlags(isDirectory: false, dehydrate: !dehydrateAfterUpdate));
             }
             finally
             {
@@ -171,6 +178,10 @@ namespace Cotton.Sync.Desktop.Platform
             }
 
             ThrowIfFailed(result, nameof(CfUpdatePlaceholder));
+            if (dehydrateAfterUpdate)
+            {
+                DehydratePlaceholder(filePath);
+            }
         }
 
         private static int UpdatePlaceholderMetadata(
