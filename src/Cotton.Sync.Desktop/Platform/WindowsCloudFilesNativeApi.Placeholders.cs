@@ -181,6 +181,49 @@ namespace Cotton.Sync.Desktop.Platform
             if (dehydrateAfterUpdate)
             {
                 DehydratePlaceholder(filePath);
+                WaitForDehydratedPlaceholder(filePath);
+            }
+        }
+
+        private void WaitForDehydratedPlaceholder(string filePath)
+        {
+            TimeSpan[] retryDelays =
+            [
+                TimeSpan.FromMilliseconds(25),
+                TimeSpan.FromMilliseconds(75),
+                TimeSpan.FromMilliseconds(150),
+                TimeSpan.FromMilliseconds(300),
+                TimeSpan.FromMilliseconds(600),
+                TimeSpan.FromMilliseconds(1_000),
+            ];
+            for (int attempt = 0; ; attempt++)
+            {
+                try
+                {
+                    WindowsCloudFilesPlaceholderState state = GetPlaceholderState(filePath);
+                    if (state.HasFlag(WindowsCloudFilesPlaceholderState.Partial)
+                        || state.HasFlag(WindowsCloudFilesPlaceholderState.PartiallyOnDisk))
+                    {
+                        return;
+                    }
+
+                    if (attempt >= retryDelays.Length)
+                    {
+                        throw new InvalidOperationException(
+                            "Windows Cloud Files did not report the placeholder as dehydrated. State: " + state + ".");
+                    }
+                }
+                catch (WindowsCloudFilesNativeException exception)
+                    when (exception.IsMissingPath && attempt < retryDelays.Length)
+                {
+                }
+
+                if (attempt >= retryDelays.Length)
+                {
+                    throw new InvalidOperationException("Windows Cloud Files did not restore the placeholder path after dehydration.");
+                }
+
+                Thread.Sleep(retryDelays[attempt]);
             }
         }
 
