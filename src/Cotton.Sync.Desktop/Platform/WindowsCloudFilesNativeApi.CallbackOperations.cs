@@ -30,6 +30,8 @@ namespace Cotton.Sync.Desktop.Platform
             {
                 CfCloseHandle(protectedHandle);
             }
+
+            SetInSyncState(filePath);
         }
 
         public WindowsCloudFilesConnection ConnectSyncRoot(WindowsCloudFilesConnectionRequest request)

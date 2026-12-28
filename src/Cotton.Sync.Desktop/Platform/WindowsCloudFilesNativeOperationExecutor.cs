@@ -24,15 +24,6 @@ namespace Cotton.Sync.Desktop.Platform
             TimeSpan.FromMilliseconds(300),
             TimeSpan.FromMilliseconds(600),
         ];
-        private static readonly TimeSpan[] TransientHydrationPathRetryDelays =
-        [
-            TimeSpan.FromMilliseconds(100),
-            TimeSpan.FromMilliseconds(250),
-            TimeSpan.FromMilliseconds(500),
-            TimeSpan.FromSeconds(1),
-            TimeSpan.FromSeconds(2),
-            TimeSpan.FromSeconds(4),
-        ];
 
         public void ExecuteWithTransientPathRetry(
             Action operation,
@@ -92,37 +83,6 @@ namespace Cotton.Sync.Desktop.Platform
                         exception.Message,
                         exception.HResult);
                     transientRetryDelay(TransientHydrationRetryDelays[attempt]);
-                }
-            }
-        }
-
-        public void ExecuteWithTransientHydrationPathRetry(
-            Action operation,
-            string operationName,
-            string? syncPairId,
-            string? localRootPath,
-            string? relativePath)
-        {
-            for (int attempt = 0; ; attempt++)
-            {
-                try
-                {
-                    operation();
-                    return;
-                }
-                catch (WindowsCloudFilesNativeException exception)
-                    when (IsTransientPathOpenFailure(exception)
-                        && attempt < TransientHydrationPathRetryDelays.Length)
-                {
-                    diagnostics.Record(
-                        operationName,
-                        "retrying",
-                        syncPairId,
-                        localRootPath,
-                        relativePath,
-                        exception.Message,
-                        exception.HResult);
-                    transientRetryDelay(TransientHydrationPathRetryDelays[attempt]);
                 }
             }
         }

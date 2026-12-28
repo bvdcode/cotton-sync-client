@@ -322,7 +322,7 @@ namespace Cotton.Sync.Desktop.Platform
 
             try
             {
-                _operationExecutor.ExecuteWithTransientHydrationPathRetry(
+                _operationExecutor.ExecuteWithTransientPathRetry(
                     () =>
                     {
                         _nativeApi.SetInSyncState(request.NormalizedPath);
@@ -339,6 +339,18 @@ namespace Cotton.Sync.Desktop.Platform
                     identity.SyncPairId.ToString(),
                     null,
                     identity.RelativePath);
+            }
+            catch (WindowsCloudFilesNativeException exception)
+                when (exception.IsMissingPath)
+            {
+                _diagnostics.Record(
+                    "hydrate-in-sync",
+                    "deferred",
+                    identity.SyncPairId.ToString(),
+                    null,
+                    identity.RelativePath,
+                    "Windows Cloud Files temporarily hid the placeholder path after hydration.",
+                    exception.HResult);
             }
             catch (Exception exception)
             {
