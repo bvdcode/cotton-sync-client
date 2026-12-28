@@ -325,7 +325,11 @@ namespace Cotton.Sync.Desktop.Platform
                 _operationExecutor.ExecuteWithTransientPathRetry(
                     () =>
                     {
-                        _nativeApi.SetInSyncState(request.NormalizedPath);
+                        WindowsCloudFilesPlaceholderState state = _nativeApi.GetPlaceholderState(request.NormalizedPath);
+                        if (!state.HasFlag(WindowsCloudFilesPlaceholderState.InSync))
+                        {
+                            _nativeApi.SetInSyncState(request.NormalizedPath);
+                        }
                     },
                     "hydrate-in-sync",
                     identity.SyncPairId.ToString(),
