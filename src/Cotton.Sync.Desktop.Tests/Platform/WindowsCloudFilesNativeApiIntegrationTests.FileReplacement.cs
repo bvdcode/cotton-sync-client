@@ -31,6 +31,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             string repopulatedHash = Convert.ToHexStringLower(SHA256.HashData(repopulated));
             WindowsCloudFilesNativeApi nativeApi = new();
             WindowsStorageProviderSyncRootRegistrar registrar = new(GetShellHelperPath());
+            WindowsCloudFilesDiagnostics diagnostics = new();
             Directory.CreateDirectory(root);
             registrar.Register(new WindowsStorageProviderSyncRootRegistration(
                 pairId, root, "version-test", Path.Combine(AppContext.BaseDirectory, "Cotton.Sync.Desktop.exe")));
@@ -44,7 +45,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 [updatedHash] = updated,
                 [repopulatedHash] = repopulated,
             });
-            WindowsCloudFilesHydrationCoordinator handler = new(provider, nativeApi);
+            WindowsCloudFilesHydrationCoordinator handler = new(provider, nativeApi, diagnostics: diagnostics);
             try
             {
                 using WindowsCloudFilesConnection connection = nativeApi.ConnectSyncRoot(new(root, handler));
@@ -100,6 +101,10 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             }
             finally
             {
+                foreach (WindowsCloudFilesDiagnosticEvent item in diagnostics.Snapshot())
+                {
+                    TestContext.Out.WriteLine($"{item.Operation} {item.Status}: {item.Details}");
+                }
                 nativeApi.UnregisterSyncRoot(root);
                 registrar.Unregister(pairId, root);
                 Directory.Delete(root, recursive: true);
