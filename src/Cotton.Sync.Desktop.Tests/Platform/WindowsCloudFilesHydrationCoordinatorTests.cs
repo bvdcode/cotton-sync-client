@@ -153,7 +153,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             FakeContentProvider provider = new FakeContentProvider(content);
             FakeCloudFilesNativeApi nativeApi = new FakeCloudFilesNativeApi
             {
-                SetInSyncFailuresBeforeSuccess = 4,
+                SetInSyncFailuresBeforeSuccess = 1,
             };
             WindowsCloudFilesDiagnostics diagnostics = new WindowsCloudFilesDiagnostics();
             WindowsCloudFilesHydrationCoordinator coordinator = new WindowsCloudFilesHydrationCoordinator(
@@ -180,7 +180,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             FakeContentProvider provider = new FakeContentProvider(content);
             FakeCloudFilesNativeApi nativeApi = new FakeCloudFilesNativeApi
             {
-                SetInSyncFailuresBeforeSuccess = 1,
+                SetInSyncFailuresBeforeSuccess = 4,
             };
             WindowsCloudFilesDiagnostics diagnostics = new WindowsCloudFilesDiagnostics();
             WindowsCloudFilesHydrationCoordinator coordinator = new WindowsCloudFilesHydrationCoordinator(
