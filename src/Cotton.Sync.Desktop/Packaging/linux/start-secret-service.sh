@@ -14,13 +14,15 @@ if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
 fi
 
 keyring_password="${COTTON_SYNC_TEST_KEYRING_PASSWORD:-cotton-sync-ci}"
+keyring_data_home="$(mktemp -d)"
 
-unlock_output="$(printf '%s\n' "$keyring_password" | gnome-keyring-daemon --unlock --components=secrets)"
+unlock_output="$(printf '%s\n' "$keyring_password" | XDG_DATA_HOME="$keyring_data_home" gnome-keyring-daemon --unlock --components=secrets)"
 if [ -n "$unlock_output" ]; then
   eval "$unlock_output"
+  export GNOME_KEYRING_CONTROL
 fi
 
-start_output="$(gnome-keyring-daemon --start --components=secrets)"
+start_output="$(XDG_DATA_HOME="$keyring_data_home" gnome-keyring-daemon --start --components=secrets)"
 if [ -n "$start_output" ]; then
   eval "$start_output"
 fi
