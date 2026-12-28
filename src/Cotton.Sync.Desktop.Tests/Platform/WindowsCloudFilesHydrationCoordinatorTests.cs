@@ -181,6 +181,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             FakeCloudFilesNativeApi nativeApi = new FakeCloudFilesNativeApi
             {
                 SetInSyncFailuresBeforeSuccess = 4,
+                SetInSyncFailureHResult = unchecked((int)0x80070005),
             };
             WindowsCloudFilesDiagnostics diagnostics = new WindowsCloudFilesDiagnostics();
             WindowsCloudFilesHydrationCoordinator coordinator = new WindowsCloudFilesHydrationCoordinator(

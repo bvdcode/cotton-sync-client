@@ -65,6 +65,8 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 
             public int SetInSyncFailuresBeforeSuccess { get; set; }
 
+            public int SetInSyncFailureHResult { get; set; } = unchecked((int)0x80070003);
+
             public void RegisterSyncRoot(WindowsCloudFilesNativeSyncRootRegistration registration)
             {
             }
@@ -91,7 +93,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 if (inSync && SetInSyncFailuresBeforeSuccess > 0)
                 {
                     SetInSyncFailuresBeforeSuccess--;
-                    throw new WindowsCloudFilesNativeException("CreateFile", unchecked((int)0x80070003));
+                    throw new WindowsCloudFilesNativeException("CreateFile", SetInSyncFailureHResult);
                 }
 
                 if (inSync)
