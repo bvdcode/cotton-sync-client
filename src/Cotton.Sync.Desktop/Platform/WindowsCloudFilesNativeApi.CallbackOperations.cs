@@ -31,7 +31,16 @@ namespace Cotton.Sync.Desktop.Platform
                 CfCloseHandle(protectedHandle);
             }
 
-            SetInSyncState(filePath);
+            try
+            {
+                SetInSyncState(filePath);
+            }
+            catch (WindowsCloudFilesNativeException exception)
+                when (WindowsCloudFilesNativeOperationExecutor.IsSharingViolation(exception))
+            {
+                System.Diagnostics.Trace.TraceWarning(
+                    "Cloud Files hydration completed while the placeholder was locked: {0}", filePath);
+            }
         }
 
         public WindowsCloudFilesConnection ConnectSyncRoot(WindowsCloudFilesConnectionRequest request)
