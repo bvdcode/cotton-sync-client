@@ -73,6 +73,37 @@ namespace Cotton.Sync.Tests.Remote
         }
 
         [Test]
+        public async Task UploadFileAsync_CancellationStopsChunkTransferBeforeFileCommit()
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes("abcdefgh");
+            LocalFileSnapshot local = WriteLocalFile("Docs/cancelled.bin", bytes);
+            FakeCottonCloudClient client = new FakeCottonCloudClient(chunkSizeBytes: 4);
+            string firstChunkHash = Hash(Encoding.UTF8.GetBytes("abcd"));
+            client.ChunksClient.BlockUpload(firstChunkHash);
+            SdkRemoteFileSynchronizer synchronizer = new SdkRemoteFileSynchronizer(
+                client,
+                new SdkRemoteFileSynchronizerOptions { MaxConcurrentChunkUploads = 1 });
+            using CancellationTokenSource cancellation = new CancellationTokenSource();
+
+            Task<NodeFileManifestDto> upload = synchronizer.UploadFileAsync(
+                _rootNodeId,
+                local.RelativePath,
+                local,
+                cancellationToken: cancellation.Token);
+            await client.ChunksClient.WaitForUploadAttemptAsync(firstChunkHash);
+
+            await cancellation.CancelAsync();
+
+            Assert.CatchAsync<OperationCanceledException>(async () => await upload.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.Multiple(() =>
+            {
+                Assert.That(client.FilesClient.CreateRequests, Is.Empty);
+                Assert.That(client.FilesClient.UpdateRequests, Is.Empty);
+                Assert.That(client.ChunksClient.UploadedChunks, Is.Empty);
+            });
+        }
+
+        [Test]
         public async Task UploadFileAsync_ComputesContentHashFromChunkStreamWhenSnapshotHasNoHash()
         {
             byte[] bytes = Encoding.UTF8.GetBytes("abcdefghij");
