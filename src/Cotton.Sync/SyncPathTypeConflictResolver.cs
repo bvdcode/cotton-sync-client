@@ -91,6 +91,7 @@ namespace Cotton.Sync
                     .ConfigureAwait(false);
                 RemovePathSubtree(context.LocalFilesByPath, key);
                 RemovePathSubtree(context.FileStateByPath, key);
+                RemovePathSubtree(context.DirectoryStateByPath, key);
                 await stateStore.DeleteByPathPrefixAsync(
                         context.SyncPair.SyncPairId,
                         relativePath,
