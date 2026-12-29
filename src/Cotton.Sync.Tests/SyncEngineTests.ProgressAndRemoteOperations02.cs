@@ -47,6 +47,8 @@ namespace Cotton.Sync.Tests
 
             public HashSet<Guid> DownloadFailureIds { get; } = [];
 
+            public Dictionary<Guid, HttpStatusCode> DownloadFailureStatuses { get; } = [];
+
             public HashSet<Guid> PartialDownloadFailureIds { get; } = [];
 
             public HashSet<Guid> DeleteFailureIds { get; } = [];
@@ -210,6 +212,14 @@ namespace Cotton.Sync.Tests
                 if (DownloadFailureIds.Contains(nodeFileId))
                 {
                     throw new InvalidOperationException("Remote download failed.");
+                }
+
+                if (DownloadFailureStatuses.TryGetValue(nodeFileId, out HttpStatusCode statusCode))
+                {
+                    throw new CottonApiException(
+                        statusCode,
+                        "{\"message\":\"Remote download failed.\"}",
+                        "Cotton API download failed with status " + statusCode + ".");
                 }
 
                 byte[] bytes = Downloads[nodeFileId];
