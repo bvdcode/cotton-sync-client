@@ -17,6 +17,7 @@ namespace Cotton.Sync
         ScopedVirtualFilesDirectoryRenamePlanner scopedDirectoryRenamePlanner,
         RemoteDirectoryDuplicateCoalescer remoteDirectoryDuplicateCoalescer,
         RemoteDirectoryMoveCoordinator remoteDirectoryMoveCoordinator,
+        RemoteFileMoveCoordinator remoteFileMoveCoordinator,
         ObservedDirectoryRenameCoordinator observedDirectoryRenameCoordinator,
         SyncDirectoryReconciler directoryReconciler,
         SyncStateFileHashLoader stateFileHashLoader,
@@ -96,6 +97,15 @@ namespace Cotton.Sync
                     context.LocalFilesByPath,
                     context.RemoteFilesByPath,
                     context.DirectoryStateByPath,
+                    context.FileStateByPath,
+                    context.CancellationToken)
+                .ConfigureAwait(false);
+            await remoteFileMoveCoordinator.CoalesceAsync(
+                    context.SyncPair,
+                    context.Options,
+                    context.Result,
+                    context.LocalFilesByPath,
+                    context.RemoteFilesByPath,
                     context.FileStateByPath,
                     context.CancellationToken)
                 .ConfigureAwait(false);
