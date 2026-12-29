@@ -9,8 +9,9 @@ namespace Cotton.Sync.Tests
 {
     public partial class SyncEngineTests
     {
-        [Test]
-        public async Task RunOnceAsync_ProcessesMultipleLocalRenamesWithoutLosingRemoteIdentity()
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task RunOnceAsync_ProcessesMultipleLocalRenamesWithoutLosingRemoteIdentity(bool fullReconcile)
         {
             const string firstSourcePath = "Inbox/first.txt";
             const string firstTargetPath = "Archive/first.txt";
@@ -33,18 +34,24 @@ namespace Cotton.Sync.Tests
             await InsertBaselineAsync(stateStore, firstSourcePath, firstRemote.ContentHash, firstRemote, firstLocal.SizeBytes);
             await InsertBaselineAsync(stateStore, secondSourcePath, secondRemote.ContentHash, secondRemote, secondLocal.SizeBytes);
 
-            SyncRunResult result = await engine.RunOnceAsync(
-                Pair(),
-                new SyncRunOptions
-                {
-                    Scope = SyncRunScope.ForLocalChangedPaths(
-                        [firstSourcePath, firstTargetPath, secondSourcePath, secondTargetPath],
-                        [],
-                        [
-                            new LocalPathRename(firstSourcePath, firstTargetPath),
-                            new LocalPathRename(secondSourcePath, secondTargetPath),
-                        ]),
-                });
+            LocalPathRename[] renames =
+            [
+                new LocalPathRename(firstSourcePath, firstTargetPath),
+                new LocalPathRename(secondSourcePath, secondTargetPath),
+            ];
+            SyncRunOptions options = new()
+            {
+                Scope = SyncRunScope.ForLocalChangedPaths(
+                    [firstSourcePath, firstTargetPath, secondSourcePath, secondTargetPath],
+                    [],
+                    renames),
+            };
+            if (fullReconcile)
+            {
+                options.Scope = SyncRunScope.ForFull(renames);
+            }
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair(), options);
 
             SyncStateEntry? firstState = await stateStore.GetAsync("pair-a", firstTargetPath);
             SyncStateEntry? secondState = await stateStore.GetAsync("pair-a", secondTargetPath);
