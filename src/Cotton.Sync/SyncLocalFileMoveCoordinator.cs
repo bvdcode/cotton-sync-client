@@ -319,12 +319,12 @@ namespace Cotton.Sync
             }
             catch (HttpRequestException exception) when (IsTransient(exception))
             {
-                ReportTransientMoveFailure(result, options, sourcePath, targetPath);
+                DeferMove(result, options, sourcePath, targetPath, exception);
                 return;
             }
             catch (CottonApiException exception) when (IsTransient(exception))
             {
-                ReportTransientMoveFailure(result, options, sourcePath, targetPath);
+                DeferMove(result, options, sourcePath, targetPath, exception);
                 return;
             }
 
@@ -407,20 +407,15 @@ namespace Cotton.Sync
             };
         }
 
-        private static void ReportTransientMoveFailure(
+        private void DeferMove(
             SyncRunResult result,
             SyncRunOptions options,
             string sourcePath,
-            string targetPath)
+            string targetPath,
+            Exception exception)
         {
             result.RecordDeferredLocalPath(sourcePath);
-            result.RecordDeferredLocalPath(targetPath);
-            SyncActivityReporter.ReportActivity(
-                result,
-                options,
-                SyncActivityKind.Skipped,
-                targetPath,
-                "Transient remote sync failure. The move will be retried in a later pass.");
+            RemoteFailureDeferral.Defer(result, options, logger, targetPath, exception);
         }
     }
 }

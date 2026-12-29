@@ -24,6 +24,7 @@ namespace Cotton.Sync.Cli.Tests.TestSupport
         private readonly Guid _ownerId = Guid.Parse("22222222-2222-2222-2222-222222222222");
         private readonly Guid _remoteRootId;
         private int _appCodeStartNetworkFailuresRemaining;
+        private int _chunkUploadRejectionsRemaining;
         private bool _fileCreated;
         private bool _chunkExistsExpiredOnce;
         private bool _refreshed;
@@ -36,7 +37,8 @@ namespace Cotton.Sync.Cli.Tests.TestSupport
             bool exposeCreatedFileInChildren = true,
             bool allowAppCodeAuth = false,
             bool expireAccessTokenBeforeChunkExists = false,
-            int appCodeStartNetworkFailuresBeforeSuccess = 0)
+            int appCodeStartNetworkFailuresBeforeSuccess = 0,
+            int chunkUploadRejectionsBeforeSuccess = 0)
         {
             _remoteRootId = remoteRootId;
             _expectedRelativePath = expectedRelativePath;
@@ -46,6 +48,7 @@ namespace Cotton.Sync.Cli.Tests.TestSupport
             _allowAppCodeAuth = allowAppCodeAuth;
             _expireAccessTokenBeforeChunkExists = expireAccessTokenBeforeChunkExists;
             _appCodeStartNetworkFailuresRemaining = appCodeStartNetworkFailuresBeforeSuccess;
+            _chunkUploadRejectionsRemaining = chunkUploadRejectionsBeforeSuccess;
         }
 
         public Guid CreatedFileId { get; } = Guid.Parse("33333333-3333-3333-3333-333333333333");
@@ -237,6 +240,12 @@ namespace Cotton.Sync.Cli.Tests.TestSupport
             if (request.Method == HttpMethod.Post && request.PathAndQuery == "/api/v1/chunks/raw?hash=" + _expectedContentHash)
             {
                 Assert.That(request.RawBody, Is.EqualTo(_expectedContent));
+                if (_chunkUploadRejectionsRemaining > 0)
+                {
+                    _chunkUploadRejectionsRemaining--;
+                    return Text(HttpStatusCode.ServiceUnavailable, "maintenance");
+                }
+
                 return Text(HttpStatusCode.Created);
             }
 

@@ -70,6 +70,7 @@ namespace Cotton.Sync.App.Runners
                     throw new SyncActionRequiredException(CreateActionRequiredMessage(result));
                 }
 
+                result.ThrowIfRemoteFailureDeferred();
                 if (!result.HasDeferredLocalPaths)
                 {
                     return;

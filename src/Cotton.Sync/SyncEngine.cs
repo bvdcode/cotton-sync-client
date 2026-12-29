@@ -243,7 +243,7 @@ namespace Cotton.Sync
                 _initialVirtualFilesPopulationPipeline,
                 _initialVirtualFilesHeartbeatLogger,
                 _logger);
-            _filePhaseRunner = new SyncFilePhaseRunner(_fileReconciler);
+            _filePhaseRunner = new SyncFilePhaseRunner(_fileReconciler, _logger);
             _stateFileHashLoader = new SyncStateFileHashLoader(_contentHashResolver);
             _runCoordinator = new SyncRunCoordinator(
                 _treeScanner,

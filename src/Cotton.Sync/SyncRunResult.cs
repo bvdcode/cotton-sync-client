@@ -1,6 +1,7 @@
 ﻿// SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using System.Runtime.ExceptionServices;
 using Cotton.Sync.State;
 using Cotton.Sync.VirtualFiles;
 
@@ -14,6 +15,7 @@ namespace Cotton.Sync
         private string? _actionRequiredMessage;
         private readonly HashSet<string> _deferredLocalPathKeys = new(StringComparer.OrdinalIgnoreCase);
         private readonly List<string> _deferredLocalPaths = [];
+        private Exception? _deferredRemoteFailure;
         private readonly HashSet<string> _missingOnlineOnlyPaths = new(StringComparer.OrdinalIgnoreCase);
         private bool _requiresUserAction;
         private int _totalActivityCount;
@@ -133,6 +135,28 @@ namespace Cotton.Sync
             if (_deferredLocalPathKeys.Add(key))
             {
                 _deferredLocalPaths.Add(normalized);
+            }
+        }
+
+        /// <summary>
+        /// Records a path whose remote operation failed temporarily while the pass continued with other paths.
+        /// </summary>
+        public void RecordDeferredRemoteFailure(string relativePath, Exception exception)
+        {
+            ArgumentNullException.ThrowIfNull(exception);
+
+            RecordDeferredLocalPath(relativePath);
+            _deferredRemoteFailure ??= exception;
+        }
+
+        /// <summary>
+        /// Throws the first temporary remote failure recorded during the pass.
+        /// </summary>
+        public void ThrowIfRemoteFailureDeferred()
+        {
+            if (_deferredRemoteFailure is not null)
+            {
+                ExceptionDispatchInfo.Capture(_deferredRemoteFailure).Throw();
             }
         }
 

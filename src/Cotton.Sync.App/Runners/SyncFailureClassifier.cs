@@ -16,6 +16,7 @@ namespace Cotton.Sync.App.Runners
     public static class SyncFailureClassifier
     {
         private const HttpStatusCode OriginWebServerUnavailable = (HttpStatusCode)521;
+        private const HttpStatusCode TooEarly = (HttpStatusCode)425;
 
         /// <summary>
         /// Returns whether a failed sync request should be retained for automatic recovery.
@@ -143,6 +144,7 @@ namespace Cotton.Sync.App.Runners
             return statusCode is null
                 or HttpStatusCode.RequestTimeout
                 or HttpStatusCode.Locked
+                or TooEarly
                 or HttpStatusCode.TooManyRequests
                 or HttpStatusCode.InternalServerError
                 or HttpStatusCode.BadGateway

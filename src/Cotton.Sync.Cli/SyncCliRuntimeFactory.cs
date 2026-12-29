@@ -162,6 +162,7 @@ namespace Cotton.Sync.Cli
             SyncRunResult result = await runtime.Engine
                 .RunOnceAsync(runtime.SyncPair, options, cancellationToken)
                 .ConfigureAwait(false);
+            result.ThrowIfRemoteFailureDeferred();
             IReadOnlyList<SyncStateEntry> entries = await runtime.StateStore
                 .LoadPairAsync(runtime.SyncPair.SyncPairId, cancellationToken)
                 .ConfigureAwait(false);

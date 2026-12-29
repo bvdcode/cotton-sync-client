@@ -5,6 +5,7 @@ using Cotton.Sync.Local;
 using Cotton.Sync.Remote;
 using Cotton.Sync.State;
 using Cotton.Sdk;
+using Microsoft.Extensions.Logging;
 using static Cotton.Sync.LocalUploadPolicy;
 using static Cotton.Sync.SyncFileStateEvaluator;
 using static Cotton.Sync.SyncPathOperations;
@@ -13,7 +14,7 @@ using static Cotton.Sync.SyncTransferPlanner;
 
 namespace Cotton.Sync
 {
-    internal class SyncFilePhaseRunner(SyncFileReconciler fileReconciler)
+    internal class SyncFilePhaseRunner(SyncFileReconciler fileReconciler, ILogger logger)
     {
         public async Task<SyncFilePhaseResult> RunAsync(
             SyncRunContext context,
@@ -98,11 +99,11 @@ namespace Cotton.Sync
                 }
                 catch (HttpRequestException exception) when (RemoteSyncErrorClassifier.IsTransient(exception))
                 {
-                    ReportTransientFailure(context, relativePath);
+                    RemoteFailureDeferral.Defer(context.Result, context.Options, logger, relativePath, exception);
                 }
                 catch (CottonApiException exception) when (RemoteSyncErrorClassifier.IsTransient(exception))
                 {
-                    ReportTransientFailure(context, relativePath);
+                    RemoteFailureDeferral.Defer(context.Result, context.Options, logger, relativePath, exception);
                 }
             }
 
@@ -114,17 +115,6 @@ namespace Cotton.Sync
                     fileCount,
                     context.CancellationToken)
                 .ConfigureAwait(false);
-        }
-
-        private static void ReportTransientFailure(SyncRunContext context, string relativePath)
-        {
-            context.Result.RecordDeferredLocalPath(relativePath);
-            SyncActivityReporter.ReportActivity(
-                context.Result,
-                context.Options,
-                SyncActivityKind.Skipped,
-                relativePath,
-                "Transient remote sync failure. The file will be retried in a later pass.");
         }
 
         private static void ReportSyncFileProgress(
