@@ -29,8 +29,7 @@ namespace Cotton.Sync.Tests
             SqliteSyncStateStore stateStore = new SqliteSyncStateStore(_databasePath);
             SyncEngine firstRun = new(scanner, new FakeRemoteTreeCrawler(EmptyRemoteTree()), remoteFiles, stateStore);
 
-            Assert.ThrowsAsync<HttpRequestException>(
-                async () => await firstRun.RunOnceAsync(Pair()));
+            SyncRunResult firstResult = await firstRun.RunOnceAsync(Pair());
 
             SyncStateEntry? failedEntry = await stateStore.GetAsync("pair-a", relativePath);
             remoteFiles.UploadFailureRelativePaths.Clear();
@@ -40,6 +39,8 @@ namespace Cotton.Sync.Tests
             SyncStateEntry? recoveredEntry = await stateStore.GetAsync("pair-a", relativePath);
             Assert.Multiple(() =>
             {
+                Assert.That(firstResult.Activities.Select(activity => activity.Kind), Is.EqualTo(new[] { SyncActivityKind.Skipped }));
+                Assert.That(firstResult.DeferredLocalPaths, Is.EqualTo(new[] { relativePath }));
                 Assert.That(failedEntry, Is.Null);
                 Assert.That(result.Activities.Select(activity => activity.Kind), Is.EqualTo(new[] { SyncActivityKind.Uploaded }));
                 Assert.That(remoteFiles.Uploads, Has.Count.EqualTo(1));
@@ -124,8 +125,7 @@ namespace Cotton.Sync.Tests
             SqliteSyncStateStore stateStore = new SqliteSyncStateStore(_databasePath);
             SyncEngine firstRun = new(scanner, new FakeRemoteTreeCrawler(EmptyRemoteTree()), remoteFiles, stateStore);
 
-            Assert.ThrowsAsync<HttpRequestException>(
-                async () => await firstRun.RunOnceAsync(Pair()));
+            SyncRunResult firstResult = await firstRun.RunOnceAsync(Pair());
 
             remoteFiles.UploadFailureRelativePaths.Clear();
             SyncEngine secondRun = new(scanner, new FakeRemoteTreeCrawler(EmptyRemoteTree()), remoteFiles, stateStore);
@@ -135,6 +135,8 @@ namespace Cotton.Sync.Tests
 
             Assert.Multiple(() =>
             {
+                Assert.That(firstResult.Activities.Select(static activity => activity.Kind), Is.EqualTo(new[] { SyncActivityKind.Skipped, SyncActivityKind.Skipped }));
+                Assert.That(firstResult.DeferredLocalPaths, Is.EqualTo(new[] { first.RelativePath, second.RelativePath }));
                 Assert.That(result.Activities.Select(static activity => activity.Kind), Is.EqualTo(new[] { SyncActivityKind.Uploaded, SyncActivityKind.Uploaded }));
                 Assert.That(remoteFiles.Uploads.Select(static upload => upload.RelativePath), Is.EqualTo(new[] { first.RelativePath, second.RelativePath }));
                 Assert.That(firstEntry, Is.Not.Null);
@@ -310,6 +312,48 @@ namespace Cotton.Sync.Tests
                 Assert.That(firstEntry!.RemoteContentHash, Is.EqualTo(first.ContentHash));
                 Assert.That(secondEntry, Is.Not.Null);
                 Assert.That(secondEntry!.RemoteContentHash, Is.EqualTo(second.ContentHash));
+            });
+        }
+
+        [Test]
+        public async Task RunOnceAsync_ContinuesHealthyUploadsAfterTransientUploadFailure()
+        {
+            LocalFileSnapshot failed = LocalFile("network/fails.txt", "failed local content");
+            LocalFileSnapshot firstHealthy = LocalFile("network/first-ok.txt", "first healthy content");
+            LocalFileSnapshot secondHealthy = LocalFile("network/second-ok.txt", "second healthy content");
+            FakeLocalFileScanner scanner = new(failed, firstHealthy, secondHealthy);
+            FakeRemoteFileSynchronizer remoteFiles = new();
+            remoteFiles.UploadFailureRelativePaths.Add(failed.RelativePath);
+            SyncEngine engine = CreateEngine(scanner, EmptyRemoteTree(), remoteFiles, out SqliteSyncStateStore stateStore);
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            SyncStateEntry? failedEntry = await stateStore.GetAsync("pair-a", failed.RelativePath);
+            SyncStateEntry? firstHealthyEntry = await stateStore.GetAsync("pair-a", firstHealthy.RelativePath);
+            SyncStateEntry? secondHealthyEntry = await stateStore.GetAsync("pair-a", secondHealthy.RelativePath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.Activities.Select(static activity => activity.RelativePath), Is.EqualTo(new[]
+                {
+                    failed.RelativePath,
+                    firstHealthy.RelativePath,
+                    secondHealthy.RelativePath,
+                }));
+                Assert.That(result.Activities.Select(static activity => activity.Kind), Is.EqualTo(new[]
+                {
+                    SyncActivityKind.Skipped,
+                    SyncActivityKind.Uploaded,
+                    SyncActivityKind.Uploaded,
+                }));
+                Assert.That(result.DeferredLocalPaths, Is.EqualTo(new[] { failed.RelativePath }));
+                Assert.That(remoteFiles.Uploads.Select(static upload => upload.RelativePath), Is.EqualTo(new[]
+                {
+                    firstHealthy.RelativePath,
+                    secondHealthy.RelativePath,
+                }));
+                Assert.That(failedEntry, Is.Null);
+                Assert.That(firstHealthyEntry, Is.Not.Null);
+                Assert.That(secondHealthyEntry, Is.Not.Null);
             });
         }
     }

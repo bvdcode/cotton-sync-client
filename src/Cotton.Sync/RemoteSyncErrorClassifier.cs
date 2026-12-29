@@ -16,5 +16,19 @@ namespace Cotton.Sync
         {
             return exception.StatusCode == HttpStatusCode.Conflict;
         }
+
+        public static bool IsTransient(HttpRequestException exception)
+        {
+            return exception.StatusCode switch
+            {
+                null => true,
+                HttpStatusCode.RequestTimeout => true,
+                HttpStatusCode.BadGateway => true,
+                HttpStatusCode.ServiceUnavailable => true,
+                HttpStatusCode.GatewayTimeout => true,
+                HttpStatusCode.TooManyRequests => true,
+                _ => false,
+            };
+        }
     }
 }

@@ -126,6 +126,17 @@ namespace Cotton.Sync
                         cancellationToken)
                     .ConfigureAwait(false);
             }
+            catch (HttpRequestException exception) when (IsTransient(exception))
+            {
+                result.RecordDeferredLocalPath(relativePath);
+                SyncActivityReporter.ReportActivity(
+                    result,
+                    options,
+                    SyncActivityKind.Skipped,
+                    relativePath,
+                    "Transient remote upload failure. The file will be retried in a later pass.");
+                return null;
+            }
             catch (LocalFileUnavailableException exception)
             {
                 ReportUnavailable(result, options, relativePath, exception);
