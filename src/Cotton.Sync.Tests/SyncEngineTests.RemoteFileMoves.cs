@@ -223,5 +223,54 @@ namespace Cotton.Sync.Tests
             Assert.That(await stateStore.GetAsync("pair-a", sourcePath), Is.Null);
         }
 
+        [Test]
+        public async Task RunOnceAsync_RemoteMoveWithRemoteEditCreatesConflictAtNewPath()
+        {
+            const string sourcePath = "Docs/original.txt";
+            const string targetPath = "Archive/renamed.txt";
+            const string baselineContent = "baseline";
+            const string localContent = "local edit";
+            const string remoteContent = "remote edit";
+            Guid remoteId = Guid.NewGuid();
+            WriteFile(sourcePath, localContent);
+            LocalFileSnapshot local = LocalFile(sourcePath, localContent);
+            NodeFileManifestDto remote = RemoteFile(
+                targetPath,
+                HashText(remoteContent),
+                remoteId,
+                remoteContent.Length);
+            FakeRemoteFileSynchronizer remoteFiles = new();
+            remoteFiles.Downloads[remoteId] = System.Text.Encoding.UTF8.GetBytes(remoteContent);
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(local),
+                RemoteTree(remote),
+                remoteFiles,
+                out SqliteSyncStateStore stateStore);
+            NodeFileManifestDto baseline = RemoteFile(
+                sourcePath,
+                HashText(baselineContent),
+                remoteId,
+                baselineContent.Length);
+            await InsertBaselineAsync(stateStore, sourcePath, baseline.ContentHash, baseline, baseline.SizeBytes);
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            string[] conflicts = Directory.GetFiles(_root, "*Cotton conflict*", SearchOption.AllDirectories);
+            SyncStateEntry? state = await stateStore.GetAsync("pair-a", targetPath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(File.ReadAllText(Path.Combine(_root, targetPath)), Is.EqualTo(localContent));
+                Assert.That(conflicts, Has.Length.EqualTo(1));
+                Assert.That(File.ReadAllText(conflicts.Single()), Is.EqualTo(remoteContent));
+                Assert.That(remoteFiles.Uploads, Is.Empty);
+                Assert.That(remoteFiles.Deletes, Is.Empty);
+                Assert.That(result.Activities.Select(activity => activity.Kind),
+                    Is.EqualTo(new[] { SyncActivityKind.Moved, SyncActivityKind.Conflict }));
+                Assert.That(state?.RemoteFileId, Is.EqualTo(remoteId));
+                Assert.That(state?.RemoteContentHash, Is.EqualTo(remote.ContentHash));
+            });
+            Assert.That(await stateStore.GetAsync("pair-a", sourcePath), Is.Null);
+        }
+
     }
 }
