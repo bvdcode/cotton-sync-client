@@ -173,5 +173,111 @@ namespace Cotton.Sync.Tests
                     StringComparison.Ordinal) && entry.RelativePath != sourceRootPath), Is.True);
             });
         }
+
+        [Test]
+        public async Task RunOnceAsync_ResolvesLocalAndRemoteDirectoryMovesTogether()
+        {
+            const string firstDirectoryPath = "A";
+            const string secondDirectoryPath = "B";
+            const string localFirstDirectoryPath = "_A";
+            const string remoteSecondDirectoryPath = "_B";
+            const string firstLocalFilePath = localFirstDirectoryPath + "/a1";
+            const string firstRemoteFilePath = "A/a1m";
+            const string secondLocalFilePath = secondDirectoryPath + "/b1m";
+            const string secondRemoteFilePath = remoteSecondDirectoryPath + "/b1";
+            const string firstContent = "first";
+            const string secondContent = "second";
+            Guid firstDirectoryId = Guid.NewGuid();
+            Guid secondDirectoryId = Guid.NewGuid();
+            Guid firstFileId = Guid.NewGuid();
+            Guid secondFileId = Guid.NewGuid();
+
+            RemoteDirectorySnapshot remoteFirstDirectory = RemoteDirectory(firstDirectoryPath);
+            remoteFirstDirectory.Node.Id = firstDirectoryId;
+            RemoteDirectorySnapshot remoteSecondDirectory = RemoteDirectory(remoteSecondDirectoryPath);
+            remoteSecondDirectory.Node.Id = secondDirectoryId;
+            NodeFileManifestDto remoteFirstFile = RemoteFile(firstRemoteFilePath, HashText(firstContent), firstFileId,
+                firstContent.Length);
+            remoteFirstFile.NodeId = firstDirectoryId;
+            NodeFileManifestDto remoteSecondFile = RemoteFile(secondRemoteFilePath, HashText(secondContent), secondFileId,
+                secondContent.Length);
+            remoteSecondFile.NodeId = secondDirectoryId;
+            RemoteTreeSnapshot remoteTree = RemoteTree(remoteFirstFile, remoteSecondFile);
+            remoteTree.Directories.AddRange([remoteFirstDirectory, remoteSecondDirectory]);
+
+            WriteFile(firstLocalFilePath, firstContent);
+            WriteFile(secondLocalFilePath, secondContent);
+            FakeLocalFileScanner scanner = new(
+                LocalFile(firstLocalFilePath, firstContent),
+                LocalFile(secondLocalFilePath, secondContent))
+            {
+                Directories =
+                {
+                    LocalDirectory(localFirstDirectoryPath),
+                    LocalDirectory(secondDirectoryPath),
+                },
+            };
+            FakeRemoteDirectorySynchronizer remoteDirectories = new();
+            remoteDirectories.ExistingDirectories.AddRange([remoteFirstDirectory.Node, remoteSecondDirectory.Node]);
+            FakeRemoteFileSynchronizer remoteFiles = new();
+            remoteFiles.Downloads[firstFileId] = System.Text.Encoding.UTF8.GetBytes(firstContent);
+            remoteFiles.Downloads[secondFileId] = System.Text.Encoding.UTF8.GetBytes(secondContent);
+            SqliteSyncStateStore stateStore = new(_databasePath);
+            SyncEngine engine = new(
+                scanner,
+                new DescendantPathRemoteTreeCrawler(remoteTree),
+                remoteFiles,
+                stateStore,
+                remoteDirectories: remoteDirectories);
+            RemoteDirectorySnapshot firstBaselineDirectory = RemoteDirectory(firstDirectoryPath);
+            firstBaselineDirectory.Node.Id = firstDirectoryId;
+            RemoteDirectorySnapshot secondBaselineDirectory = RemoteDirectory(secondDirectoryPath);
+            secondBaselineDirectory.Node.Id = secondDirectoryId;
+            NodeFileManifestDto firstBaselineFile = RemoteFile(firstDirectoryPath + "/a1", HashText(firstContent), firstFileId,
+                firstContent.Length);
+            firstBaselineFile.NodeId = firstDirectoryId;
+            NodeFileManifestDto secondBaselineFile = RemoteFile(secondDirectoryPath + "/b1", HashText(secondContent), secondFileId,
+                secondContent.Length);
+            secondBaselineFile.NodeId = secondDirectoryId;
+            await InsertDirectoryBaselineAsync(stateStore, firstDirectoryPath, firstBaselineDirectory.Node);
+            await InsertDirectoryBaselineAsync(stateStore, secondDirectoryPath, secondBaselineDirectory.Node);
+            await InsertBaselineAsync(stateStore, firstDirectoryPath + "/a1", firstBaselineFile.ContentHash,
+                firstBaselineFile, firstContent.Length);
+            await InsertBaselineAsync(stateStore, secondDirectoryPath + "/b1", secondBaselineFile.ContentHash,
+                secondBaselineFile, secondContent.Length);
+
+            SyncRunResult result = await engine.RunOnceAsync(
+                Pair(),
+                new SyncRunOptions
+                {
+                    Scope = SyncRunScope.ForLocalChangedPaths(
+                        [firstDirectoryPath, localFirstDirectoryPath, secondDirectoryPath, remoteSecondDirectoryPath,
+                            firstDirectoryPath + "/a1", firstLocalFilePath, secondDirectoryPath + "/b1", secondLocalFilePath],
+                        [],
+                        [
+                            new LocalPathRename(firstDirectoryPath, localFirstDirectoryPath),
+                            new LocalPathRename(secondDirectoryPath + "/b1", secondLocalFilePath),
+                        ]),
+                });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.RequiresUserAction, Is.False, result.ActionRequiredMessage);
+                Assert.That(remoteFiles.Uploads.Select(upload => upload.RelativePath), Is.EqualTo(new[] { secondLocalFilePath }));
+                Assert.That(remoteFiles.Deletes, Is.Empty);
+                Assert.That(remoteFiles.Moves, Is.Empty);
+                Assert.That(remoteDirectories.Creates, Is.Empty);
+                Assert.That(remoteDirectories.Deletes, Is.Empty);
+                Assert.That(remoteDirectories.Renames, Has.Count.EqualTo(1));
+            });
+            Assert.That((await stateStore.GetAsync("pair-a", localFirstDirectoryPath))?.RemoteNodeId,
+                Is.EqualTo(firstDirectoryId));
+            Assert.That((await stateStore.GetAsync("pair-a", secondDirectoryPath))?.RemoteNodeId,
+                Is.EqualTo(secondDirectoryId));
+            Assert.That((await stateStore.GetAsync("pair-a", "_A/a1m"))?.RemoteFileId,
+                Is.EqualTo(firstFileId));
+            Assert.That((await stateStore.GetAsync("pair-a", secondLocalFilePath))?.RemoteFileId,
+                Is.Not.Null);
+        }
     }
 }
