@@ -121,6 +121,47 @@ namespace Cotton.Sync.Tests
         }
 
         [Test]
+        public async Task RunOnceAsync_MergesIndependentFilesInNewFolderPresentOnBothSides()
+        {
+            const string directoryPath = "Shared";
+            const string localPath = "Shared/local.txt";
+            const string remotePath = "Shared/remote.txt";
+            const string localContent = "local-content";
+            const string remoteContent = "remote-content";
+            WriteFile(localPath, localContent);
+            LocalFileSnapshot localFile = LocalFile(localPath, localContent);
+            RemoteDirectorySnapshot remoteDirectory = RemoteDirectory(directoryPath);
+            NodeFileManifestDto remoteFile = RemoteFile(remotePath, HashText(remoteContent), sizeBytes: remoteContent.Length);
+            remoteFile.NodeId = remoteDirectory.Node.Id;
+            RemoteTreeSnapshot remoteTree = RemoteTree(remoteFile);
+            remoteTree.Directories.Add(remoteDirectory);
+            FakeRemoteFileSynchronizer remoteFiles = new FakeRemoteFileSynchronizer();
+            remoteFiles.Downloads[remoteFile.Id] = Encoding.UTF8.GetBytes(remoteContent);
+            FakeLocalFileScanner scanner = new FakeLocalFileScanner(localFile)
+            {
+                Directories = { LocalDirectory(directoryPath) },
+            };
+            SyncEngine engine = CreateEngine(
+                scanner,
+                remoteTree,
+                remoteFiles,
+                out SqliteSyncStateStore stateStore,
+                new FakeRemoteDirectorySynchronizer());
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            IReadOnlyList<SyncStateEntry> state = await stateStore.LoadPairAsync("pair-a");
+            Assert.Multiple(() =>
+            {
+                Assert.That(remoteFiles.Uploads.Select(upload => upload.RelativePath), Is.EqualTo(new[] { localPath }));
+                Assert.That(remoteFiles.DownloadCalls, Is.EqualTo(new[] { remoteFile.Id }));
+                Assert.That(state.Select(entry => entry.RelativePath), Is.EquivalentTo(new[] { directoryPath, localPath, remotePath }));
+                Assert.That(result.RequiresUserAction, Is.False);
+                Assert.That(File.ReadAllText(Path.Combine(_root, remotePath)), Is.EqualTo(remoteContent));
+            });
+        }
+
+        [Test]
         public async Task RunOnceAsync_CreatesLocalFolderForRemoteOnlyEmptyDirectoryAndStoresBaseline()
         {
             RemoteDirectorySnapshot remoteDirectory = RemoteDirectory("Projects");
