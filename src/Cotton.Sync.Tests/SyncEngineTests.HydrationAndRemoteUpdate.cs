@@ -10,8 +10,10 @@ namespace Cotton.Sync.Tests
 {
     public partial class SyncEngineTests
     {
-        [Test]
-        public async Task RunOnceAsync_RemoteEmptyFileUpdateDownloadsNewContent()
+        [TestCase(SyncPairMaterializationMode.FullMirror)]
+        [TestCase(SyncPairMaterializationMode.WindowsVirtualFiles)]
+        public async Task RunOnceAsync_RemoteEmptyFileUpdateDownloadsNewContent(
+            SyncPairMaterializationMode mode)
         {
             const string relativePath = "Docs/empty.xlsx";
             Guid remoteFileId = Guid.NewGuid();
@@ -24,10 +26,10 @@ namespace Cotton.Sync.Tests
             remoteFiles.Downloads[remoteFileId] = [];
             SyncEngine engine = CreateEngine(scanner, remoteFiles, out SqliteSyncStateStore stateStore, RemoteTree(emptyRemote), RemoteTree(populatedRemote));
 
-            await engine.RunOnceAsync(Pair());
+            await engine.RunOnceAsync(Pair(mode));
 
             remoteFiles.Downloads[remoteFileId] = Encoding.UTF8.GetBytes("server-content");
-            SyncRunResult result = await engine.RunOnceAsync(Pair());
+            SyncRunResult result = await engine.RunOnceAsync(Pair(mode));
 
             SyncStateEntry? state = await stateStore.GetAsync("pair-a", relativePath);
             Assert.Multiple(() =>
@@ -40,8 +42,10 @@ namespace Cotton.Sync.Tests
             });
         }
 
-        [Test]
-        public async Task RunOnceAsync_RemoteFileUpdateToEmptyContentDownloadsZeroByteFile()
+        [TestCase(SyncPairMaterializationMode.FullMirror)]
+        [TestCase(SyncPairMaterializationMode.WindowsVirtualFiles)]
+        public async Task RunOnceAsync_RemoteFileUpdateToEmptyContentDownloadsZeroByteFile(
+            SyncPairMaterializationMode mode)
         {
             const string relativePath = "Docs/report.txt";
             const string baselineContent = "server-content";
@@ -67,7 +71,7 @@ namespace Cotton.Sync.Tests
                 baselineContent.Length);
             await InsertBaselineAsync(stateStore, relativePath, baseline.ContentHash, baseline, baseline.SizeBytes);
 
-            SyncRunResult result = await engine.RunOnceAsync(Pair());
+            SyncRunResult result = await engine.RunOnceAsync(Pair(mode));
 
             SyncStateEntry? state = await stateStore.GetAsync("pair-a", relativePath);
             Assert.Multiple(() =>
