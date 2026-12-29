@@ -96,5 +96,74 @@ namespace Cotton.Sync.Tests
                 Assert.That(result.Activities.Select(activity => activity.Kind), Does.Contain(SyncActivityKind.Downloaded));
             });
         }
+
+        [Test]
+        public async Task RunOnceAsync_PreservesDataWhenMoveAndTypeChangeOverlap()
+        {
+            const string firstPath = "A/a1";
+            const string firstRemotePath = "A/a1mq";
+            const string secondPath = "B/b1";
+            const string secondLocalPath = "B/b1mq";
+            const string firstContent = "first baseline";
+            const string secondContent = "second baseline";
+            const string firstLocalContent = "first local edit";
+            Guid firstFileId = Guid.NewGuid();
+            Guid secondFileId = Guid.NewGuid();
+
+            WriteFile(firstPath, firstLocalContent);
+            WriteFile(secondLocalPath, secondContent);
+            Directory.CreateDirectory(Path.Combine(_root, secondPath.Replace('/', Path.DirectorySeparatorChar)));
+            RemoteDirectorySnapshot firstDirectory = RemoteDirectory("A");
+            RemoteDirectorySnapshot secondDirectory = RemoteDirectory("B");
+            NodeFileManifestDto firstRemoteFile = RemoteFile(firstRemotePath, HashText(firstContent), firstFileId,
+                firstContent.Length);
+            firstRemoteFile.NodeId = firstDirectory.Node.Id;
+            NodeFileManifestDto secondRemoteFile = RemoteFile(secondPath, HashText(secondContent), secondFileId,
+                secondContent.Length);
+            secondRemoteFile.NodeId = secondDirectory.Node.Id;
+            RemoteTreeSnapshot remoteTree = RemoteTree(firstRemoteFile, secondRemoteFile);
+            remoteTree.Directories.AddRange([firstDirectory, secondDirectory]);
+            FakeLocalFileScanner scanner = new(
+                LocalFile(firstPath, firstLocalContent),
+                LocalFile(secondLocalPath, secondContent))
+            {
+                Directories =
+                {
+                    LocalDirectory("A"),
+                    LocalDirectory("B"),
+                    LocalDirectory(secondPath),
+                },
+            };
+            FakeRemoteFileSynchronizer remoteFiles = new();
+            remoteFiles.Downloads[firstFileId] = Encoding.UTF8.GetBytes(firstContent);
+            remoteFiles.Downloads[secondFileId] = Encoding.UTF8.GetBytes(secondContent);
+            SyncEngine engine = CreateEngine(scanner, remoteTree, remoteFiles, out SqliteSyncStateStore stateStore);
+            await InsertDirectoryBaselineAsync(stateStore, "A", firstDirectory.Node);
+            await InsertDirectoryBaselineAsync(stateStore, "B", secondDirectory.Node);
+            NodeFileManifestDto firstBaseline = RemoteFile(firstPath, HashText(firstContent), firstFileId, firstContent.Length);
+            firstBaseline.NodeId = firstDirectory.Node.Id;
+            NodeFileManifestDto secondBaseline = RemoteFile(secondPath, HashText(secondContent), secondFileId, secondContent.Length);
+            secondBaseline.NodeId = secondDirectory.Node.Id;
+            await InsertBaselineAsync(stateStore, firstPath, firstBaseline.ContentHash, firstBaseline, firstContent.Length);
+            await InsertBaselineAsync(stateStore, secondPath, secondBaseline.ContentHash, secondBaseline, secondContent.Length);
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.RequiresUserAction, Is.False, result.ActionRequiredMessage);
+                Assert.That(File.ReadAllText(Path.Combine(_root, firstPath.Replace('/', Path.DirectorySeparatorChar))),
+                    Is.EqualTo(firstLocalContent));
+                Assert.That(File.ReadAllText(Path.Combine(_root, firstRemotePath.Replace('/', Path.DirectorySeparatorChar))),
+                    Is.EqualTo(firstContent));
+                Assert.That(File.Exists(Path.Combine(_root, secondLocalPath.Replace('/', Path.DirectorySeparatorChar))), Is.True);
+                Assert.That(File.ReadAllText(Path.Combine(_root, secondLocalPath.Replace('/', Path.DirectorySeparatorChar))),
+                    Is.EqualTo(secondContent));
+                Assert.That(File.ReadAllText(Path.Combine(_root, secondPath.Replace('/', Path.DirectorySeparatorChar))),
+                    Is.EqualTo(secondContent));
+                Assert.That(Directory.Exists(Path.Combine(_root, secondPath.Replace('/', Path.DirectorySeparatorChar))), Is.False);
+                Assert.That(remoteFiles.Deletes, Is.Empty);
+            });
+        }
     }
 }
