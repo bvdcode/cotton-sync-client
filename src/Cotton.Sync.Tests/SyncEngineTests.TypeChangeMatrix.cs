@@ -152,16 +152,19 @@ namespace Cotton.Sync.Tests
             Assert.Multiple(() =>
             {
                 Assert.That(result.RequiresUserAction, Is.False, result.ActionRequiredMessage);
-                Assert.That(File.ReadAllText(Path.Combine(_root, firstPath.Replace('/', Path.DirectorySeparatorChar))),
-                    Is.EqualTo(firstLocalContent));
+                Assert.That(File.Exists(Path.Combine(_root, firstPath.Replace('/', Path.DirectorySeparatorChar))), Is.False);
                 Assert.That(File.ReadAllText(Path.Combine(_root, firstRemotePath.Replace('/', Path.DirectorySeparatorChar))),
-                    Is.EqualTo(firstContent));
+                    Is.EqualTo(firstLocalContent));
                 Assert.That(File.Exists(Path.Combine(_root, secondLocalPath.Replace('/', Path.DirectorySeparatorChar))), Is.True);
                 Assert.That(File.ReadAllText(Path.Combine(_root, secondLocalPath.Replace('/', Path.DirectorySeparatorChar))),
                     Is.EqualTo(secondContent));
                 Assert.That(File.ReadAllText(Path.Combine(_root, secondPath.Replace('/', Path.DirectorySeparatorChar))),
                     Is.EqualTo(secondContent));
                 Assert.That(Directory.Exists(Path.Combine(_root, secondPath.Replace('/', Path.DirectorySeparatorChar))), Is.False);
+                Assert.That(remoteFiles.Uploads.Select(upload => upload.RelativePath),
+                    Is.EquivalentTo(new[] { firstRemotePath, secondLocalPath }));
+                Assert.That(remoteFiles.Uploads.Single(upload => upload.RelativePath == firstRemotePath)
+                    .ExistingRemoteFile?.Id, Is.EqualTo(firstFileId));
                 Assert.That(remoteFiles.Deletes, Is.Empty);
             });
         }
