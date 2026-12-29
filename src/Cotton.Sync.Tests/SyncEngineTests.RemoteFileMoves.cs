@@ -321,5 +321,48 @@ namespace Cotton.Sync.Tests
             Assert.That(await stateStore.GetAsync("pair-a", sourcePath), Is.Null);
         }
 
+        [Test]
+        public async Task RunOnceAsync_RemoteMoveIntoLocalDirectoryPreservesDirectoryConflict()
+        {
+            const string sourcePath = "Inbox/item";
+            const string targetPath = "Archive/item";
+            const string localContent = "local file";
+            const string remoteContent = "remote file";
+            Guid remoteId = Guid.NewGuid();
+            WriteFile(sourcePath, localContent);
+            string targetDirectoryPath = Path.Combine(_root, targetPath.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(targetDirectoryPath);
+            File.WriteAllText(Path.Combine(targetDirectoryPath, "local-child.txt"), "local child");
+            LocalFileSnapshot local = LocalFile(sourcePath, localContent);
+            NodeFileManifestDto remote = RemoteFile(
+                targetPath,
+                HashText(remoteContent),
+                remoteId,
+                remoteContent.Length);
+            FakeRemoteFileSynchronizer remoteFiles = new();
+            remoteFiles.Downloads[remoteId] = System.Text.Encoding.UTF8.GetBytes(remoteContent);
+            FakeLocalFileScanner scanner = new(local);
+            scanner.Directories.Add(LocalDirectory(targetPath));
+            SyncEngine engine = CreateEngine(scanner, RemoteTree(remote), remoteFiles,
+                out SqliteSyncStateStore stateStore, new FakeRemoteDirectorySynchronizer());
+            NodeFileManifestDto baseline = RemoteFile(sourcePath, HashText(localContent), remoteId, local.SizeBytes);
+            await InsertBaselineAsync(stateStore, sourcePath, baseline.ContentHash, baseline, baseline.SizeBytes);
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            string[] conflicts = Directory.GetDirectories(_root, "*Cotton conflict*", SearchOption.AllDirectories);
+            SyncStateEntry? state = await stateStore.GetAsync("pair-a", targetPath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(File.ReadAllText(Path.Combine(_root, targetPath)), Is.EqualTo(remoteContent));
+                Assert.That(conflicts, Has.Length.EqualTo(1));
+                Assert.That(File.ReadAllText(Path.Combine(conflicts.Single(), "local-child.txt")), Is.EqualTo("local child"));
+                Assert.That(result.RequiresUserAction, Is.False);
+                Assert.That(state?.RemoteFileId, Is.EqualTo(remoteId));
+                Assert.That(remoteFiles.DownloadCalls, Is.EqualTo(new[] { remoteId }));
+            });
+            Assert.That(await stateStore.GetAsync("pair-a", sourcePath), Is.Null);
+        }
+
     }
 }

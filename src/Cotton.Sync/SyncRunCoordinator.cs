@@ -100,6 +100,7 @@ namespace Cotton.Sync
                     context.FileStateByPath,
                     context.CancellationToken)
                 .ConfigureAwait(false);
+            await pathTypeConflictResolver.ResolveAsync(context).ConfigureAwait(false);
             await remoteFileMoveCoordinator.CoalesceAsync(
                     context.SyncPair,
                     context.Options,
@@ -109,7 +110,6 @@ namespace Cotton.Sync
                     context.FileStateByPath,
                     context.CancellationToken)
                 .ConfigureAwait(false);
-            await pathTypeConflictResolver.ResolveAsync(context).ConfigureAwait(false);
             IReadOnlyList<string> directoryPathKeys = BuildDirectoryPathKeys(
                 context.LocalDirectoriesByPath.Keys,
                 context.RemoteDirectoriesByPath.Keys,
