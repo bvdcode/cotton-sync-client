@@ -67,15 +67,58 @@ namespace Cotton.Sync.Tests
                 Assert.That(state.Single(entry => entry.RelativePath == secondTargetPath).RemoteFileId,
                     Is.EqualTo(secondId));
                 Assert.That(remoteFiles.Moves, Is.Empty);
+                Assert.That(remoteFiles.DownloadCalls, Is.Empty);
                 Assert.That(remoteFiles.Uploads, Is.Empty);
                 Assert.That(result.Activities.Select(activity => activity.Kind),
                     Is.EqualTo(new[]
                     {
-                        SyncActivityKind.Downloaded,
-                        SyncActivityKind.Downloaded,
-                        SyncActivityKind.DeletedLocal,
-                        SyncActivityKind.DeletedLocal,
+                        SyncActivityKind.Moved,
+                        SyncActivityKind.Moved,
                     }));
+                Assert.That(result.RequiresUserAction, Is.False);
+            });
+        }
+
+        [Test]
+        public async Task RunOnceAsync_UploadsLocalEditAfterRemoteFileMove()
+        {
+            const string sourcePath = "Inbox/edited.txt";
+            const string targetPath = "Archive/edited.txt";
+            const string baselineContent = "baseline";
+            const string editedContent = "local edit";
+            WriteFile(sourcePath, editedContent);
+            LocalFileSnapshot local = LocalFile(sourcePath, editedContent);
+            Guid remoteId = Guid.NewGuid();
+            NodeFileManifestDto remote = RemoteFile(targetPath, HashText(baselineContent), remoteId, baselineContent.Length);
+            FakeRemoteFileSynchronizer remoteFiles = new();
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(local),
+                RemoteTree(remote),
+                remoteFiles,
+                out SqliteSyncStateStore stateStore);
+            NodeFileManifestDto baseline = RemoteFile(
+                sourcePath,
+                HashText(baselineContent),
+                remoteId,
+                baselineContent.Length);
+            await InsertBaselineAsync(stateStore, sourcePath, baseline.ContentHash, baseline, baseline.SizeBytes);
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            SyncStateEntry? state = await stateStore.GetAsync("pair-a", targetPath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(File.Exists(Path.Combine(_root, sourcePath)), Is.False);
+                Assert.That(File.ReadAllText(Path.Combine(_root, targetPath)), Is.EqualTo(editedContent));
+                Assert.That(remoteFiles.DownloadCalls, Is.Empty);
+                Assert.That(remoteFiles.Moves, Is.Empty);
+                Assert.That(remoteFiles.Uploads.Select(upload => upload.RelativePath), Is.EqualTo(new[] { targetPath }));
+                Assert.That(remoteFiles.Uploads.Single().ExistingRemoteFile?.Id, Is.EqualTo(remoteId));
+                Assert.That(state?.RelativePath, Is.EqualTo(targetPath));
+                Assert.That(state?.RemoteFileId, Is.EqualTo(remoteId));
+                Assert.That(state?.LocalContentHash, Is.EqualTo(local.ContentHash));
+                Assert.That(result.Activities.Select(activity => activity.Kind),
+                    Is.EqualTo(new[] { SyncActivityKind.Moved, SyncActivityKind.Uploaded }));
                 Assert.That(result.RequiresUserAction, Is.False);
             });
         }

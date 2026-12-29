@@ -251,6 +251,11 @@ namespace Cotton.Sync
                 _scopedDirectoryRenamePlanner,
                 _remoteDirectoryDuplicateCoalescer,
                 _remoteDirectoryMoveCoordinator,
+                new RemoteFileMoveCoordinator(
+                    _stateStore,
+                    _localWriter,
+                    _contentHashResolver,
+                    _remoteFilePlaceholderWriter),
                 new ObservedDirectoryRenameCoordinator(_remoteDirectories, _stateStore,
                     _remoteFilePlaceholderWriter as ILocalPlaceholderDirectoryIdReader, _localMetadataPathLookupScanner,
                     _remotePathLookupCrawler, _directoryReconciler, _logger),
