@@ -256,7 +256,6 @@ namespace Cotton.Sync
                     _stateStore,
                     _localWriter,
                     _contentHashResolver,
-                    _remoteFilePlaceholderWriter,
                     _logger),
                 new ObservedDirectoryRenameCoordinator(_remoteDirectories, _stateStore,
                     _remoteFilePlaceholderWriter as ILocalPlaceholderDirectoryIdReader, _localMetadataPathLookupScanner,

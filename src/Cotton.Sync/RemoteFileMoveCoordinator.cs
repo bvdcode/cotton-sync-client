@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
-using Cotton.Files;
 using Cotton.Sync.Local;
 using Cotton.Sync.Remote;
 using Cotton.Sync.State;
-using Cotton.Sync.VirtualFiles;
 using Microsoft.Extensions.Logging;
-using static Cotton.Sync.SyncBaselineFactory;
-using static Cotton.Sync.SyncFileStateEvaluator;
 
 namespace Cotton.Sync
 {
@@ -16,7 +12,6 @@ namespace Cotton.Sync
         ISyncStateStore stateStore,
         ILocalFileSyncWriter localWriter,
         SyncLocalContentHashResolver contentHashResolver,
-        IRemoteFilePlaceholderWriter? placeholderWriter,
         ILogger logger)
     {
         public async Task CoalesceAsync(SyncRunContext context)
@@ -108,11 +103,7 @@ namespace Cotton.Sync
                 return;
             }
 
-            SyncStateEntry movedState = await BuildMovedStateAsync(
-                    context.SyncPair,
-                    candidate,
-                    context.CancellationToken)
-                .ConfigureAwait(false);
+            SyncStateEntry movedState = BuildMovedState(context.SyncPair, candidate);
             await SyncStateStorePathOperations.ReplaceEntryAsync(
                     stateStore,
                     context.SyncPair.SyncPairId,
@@ -139,32 +130,8 @@ namespace Cotton.Sync
                 "Moved local file to follow the remote path.");
         }
 
-        private async Task<SyncStateEntry> BuildMovedStateAsync(
-            SyncPair syncPair,
-            RemoteFileMoveCandidate candidate,
-            CancellationToken cancellationToken)
+        private static SyncStateEntry BuildMovedState(SyncPair syncPair, RemoteFileMoveCandidate candidate)
         {
-            if (syncPair.MaterializationMode == SyncPairMaterializationMode.WindowsVirtualFiles
-                && candidate.Local.IsCloudFilesPlaceholder
-                && placeholderWriter is not null)
-            {
-                RemoteFilePlaceholderResult placeholder = await placeholderWriter
-                    .CreatePlaceholderAsync(
-                        RemoteFilePlaceholderRequestFactory.Create(
-                            syncPair,
-                            candidate.TargetPath,
-                            candidate.Remote.File,
-                            candidate.State.PlaceholderHydrationState),
-                        cancellationToken)
-                    .ConfigureAwait(false);
-                return BuildPlaceholderBaseline(
-                    syncPair,
-                    candidate.TargetPath,
-                    candidate.Remote.File,
-                    placeholder,
-                    candidate.State.PlaceholderHydrationState);
-            }
-
             return new SyncStateEntry
             {
                 SyncPairId = syncPair.SyncPairId,
