@@ -2,6 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Files;
+using Cotton.Sdk;
 using Cotton.Sync.Local;
 using Cotton.Sync.Remote;
 using Cotton.Sync.State;
@@ -300,6 +301,16 @@ namespace Cotton.Sync
 
                 return;
             }
+            catch (HttpRequestException exception) when (IsTransient(exception))
+            {
+                ReportTransientMoveFailure(result, options, sourcePath, targetPath);
+                return;
+            }
+            catch (CottonApiException exception) when (IsTransient(exception))
+            {
+                ReportTransientMoveFailure(result, options, sourcePath, targetPath);
+                return;
+            }
 
             string targetKey = SyncPath.ToKey(targetPath);
             bool contentUnchanged = ContentMatches(local.ContentHash, sourceState.LocalContentHash);
@@ -324,6 +335,22 @@ namespace Cotton.Sync
             stateByPath.Remove(sourceKey);
             stateByPath[targetKey] = targetState;
             SyncActivityReporter.ReportActivity(result, options, SyncActivityKind.Moved, targetPath, "Moved from " + sourcePath + ".");
+        }
+
+        private static void ReportTransientMoveFailure(
+            SyncRunResult result,
+            SyncRunOptions options,
+            string sourcePath,
+            string targetPath)
+        {
+            result.RecordDeferredLocalPath(sourcePath);
+            result.RecordDeferredLocalPath(targetPath);
+            SyncActivityReporter.ReportActivity(
+                result,
+                options,
+                SyncActivityKind.Skipped,
+                targetPath,
+                "Transient remote sync failure. The move will be retried in a later pass.");
         }
     }
 }
