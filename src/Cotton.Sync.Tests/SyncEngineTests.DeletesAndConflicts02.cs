@@ -46,17 +46,16 @@ namespace Cotton.Sync.Tests
             Assert.Multiple(() =>
             {
                 Assert.That((remoteEditUtc - localEditUtc).TotalSeconds, Is.EqualTo(2));
-                Assert.That(File.ReadAllText(Path.Combine(_root, relativePath)), Is.EqualTo("local-within-window"));
+                Assert.That(File.ReadAllText(Path.Combine(_root, relativePath)), Is.EqualTo("remote-within-window"));
                 Assert.That(conflictFiles, Has.Length.EqualTo(1));
-                Assert.That(File.ReadAllText(conflictFiles[0]), Is.EqualTo("remote-within-window"));
+                Assert.That(File.ReadAllText(conflictFiles[0]), Is.EqualTo("local-within-window"));
                 Assert.That(remoteFiles.Uploads, Is.Empty);
                 Assert.That(remoteFiles.Deletes, Is.Empty);
                 Assert.That(result.Activities.Select(x => x.Kind), Is.EqualTo(new[] { SyncActivityKind.Conflict }));
                 Assert.That(entry, Is.Not.Null);
-                Assert.That(entry!.LocalLastWriteUtc, Is.EqualTo(localEditUtc));
-                Assert.That(entry.LocalContentHash, Is.EqualTo(local.ContentHash));
+                Assert.That(entry!.LocalLastWriteUtc, Is.EqualTo(remoteEditUtc));
+                Assert.That(entry.LocalContentHash, Is.EqualTo(remote.ContentHash));
                 Assert.That(entry.RemoteContentHash, Is.EqualTo(remote.ContentHash));
-                Assert.That(entry.LocalContentHash, Is.Not.EqualTo(entry.RemoteContentHash));
             });
         }
 
@@ -138,13 +137,13 @@ namespace Cotton.Sync.Tests
             SyncStateEntry? entry = await stateStore.GetAsync("pair-a", relativePath);
             Assert.Multiple(() =>
             {
-                Assert.That(File.ReadAllText(Path.Combine(_root, relativePath)), Is.EqualTo("local-new"));
+                Assert.That(File.ReadAllText(Path.Combine(_root, relativePath)), Is.EqualTo("remote-new"));
                 Assert.That(conflictFiles, Has.Length.EqualTo(1));
-                Assert.That(File.ReadAllText(conflictFiles[0]), Is.EqualTo("remote-new"));
+                Assert.That(File.ReadAllText(conflictFiles[0]), Is.EqualTo("local-new"));
                 Assert.That(remoteFiles.Uploads, Is.Empty);
                 Assert.That(result.Activities.Select(x => x.Kind), Is.EqualTo(new[] { SyncActivityKind.Conflict }));
                 Assert.That(entry, Is.Not.Null);
-                Assert.That(entry!.LocalContentHash, Is.EqualTo(local.ContentHash));
+                Assert.That(entry!.LocalContentHash, Is.EqualTo(latestRemote.ContentHash));
                 Assert.That(entry.RemoteContentHash, Is.EqualTo(latestRemote.ContentHash));
             });
         }
@@ -283,30 +282,6 @@ namespace Cotton.Sync.Tests
         }
 
         [Test]
-        public async Task RunOnceAsync_DoesNotDuplicateConflictCopiesWhenUnresolvedConflictIsUnchanged()
-        {
-            string relativePath = "conflict-stable.txt";
-            WriteFile(relativePath, "local-new");
-            LocalFileSnapshot local = LocalFile(relativePath, "local-new");
-            NodeFileManifestDto remote = RemoteFile(relativePath, HashText("remote-new"));
-            FakeRemoteFileSynchronizer remoteFiles = new FakeRemoteFileSynchronizer();
-            SyncEngine engine = CreateEngine(new FakeLocalFileScanner(local), RemoteTree(remote), remoteFiles, out SqliteSyncStateStore stateStore);
-            await InsertBaselineAsync(stateStore, relativePath, local.ContentHash, remote);
-
-            SyncRunResult result = await engine.RunOnceAsync(Pair());
-
-            string[] conflictFiles = Directory.GetFiles(_root, "*Cotton conflict*", SearchOption.AllDirectories);
-            Assert.Multiple(() =>
-            {
-                Assert.That(result.Activities, Is.Empty);
-                Assert.That(conflictFiles, Is.Empty);
-                Assert.That(remoteFiles.Uploads, Is.Empty);
-                Assert.That(remoteFiles.Deletes, Is.Empty);
-                Assert.That(File.ReadAllText(Path.Combine(_root, relativePath)), Is.EqualTo("local-new"));
-            });
-        }
-
-        [Test]
         public async Task RunOnceAsync_PreservesUnresolvedConflictWhenRemoteChangesAgain()
         {
             string relativePath = "conflict-remote-again.txt";
@@ -325,13 +300,13 @@ namespace Cotton.Sync.Tests
             SyncStateEntry? entry = await stateStore.GetAsync("pair-a", relativePath);
             Assert.Multiple(() =>
             {
-                Assert.That(File.ReadAllText(Path.Combine(_root, relativePath)), Is.EqualTo("local-new"));
+                Assert.That(File.ReadAllText(Path.Combine(_root, relativePath)), Is.EqualTo("remote-newer"));
                 Assert.That(conflictFiles, Has.Length.EqualTo(1));
-                Assert.That(File.ReadAllText(conflictFiles[0]), Is.EqualTo("remote-newer"));
+                Assert.That(File.ReadAllText(conflictFiles[0]), Is.EqualTo("local-new"));
                 Assert.That(remoteFiles.Uploads, Is.Empty);
                 Assert.That(remoteFiles.Deletes, Is.Empty);
                 Assert.That(result.Activities.Select(x => x.Kind), Is.EqualTo(new[] { SyncActivityKind.Conflict }));
-                Assert.That(entry!.LocalContentHash, Is.EqualTo(local.ContentHash));
+                Assert.That(entry!.LocalContentHash, Is.EqualTo(remote.ContentHash));
                 Assert.That(entry.RemoteContentHash, Is.EqualTo(remote.ContentHash));
             });
         }

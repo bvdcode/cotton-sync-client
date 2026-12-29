@@ -93,19 +93,25 @@ namespace Cotton.Sync
             LocalFileSnapshot? local,
             RemoteFileSnapshot? remote)
         {
+            bool baselineDiverged = !ContentMatches(state.LocalContentHash, state.RemoteContentHash);
             return new SyncFileChangeState(
                 LocalDeleted: local is null && !string.IsNullOrWhiteSpace(state.LocalContentHash),
                 RemoteDeleted: remote is null && state.RemoteFileId.HasValue,
                 LocalChanged: local is not null && !ContentMatches(local.ContentHash, state.LocalContentHash),
                 RemoteChanged: remote is not null && !RemoteMatchesBaseline(remote.File, state),
-                BaselineDiverged: !ContentMatches(state.LocalContentHash, state.RemoteContentHash));
+                BaselineDiverged: baselineDiverged,
+                HasUnresolvedConflict: baselineDiverged
+                    && !string.IsNullOrWhiteSpace(state.LocalContentHash)
+                    && !string.IsNullOrWhiteSpace(state.RemoteContentHash));
         }
 
         public static SyncFileChangeKind ResolveTrackedFileChange(SyncFileChangeState changeState)
         {
             if (changeState.BaselineDiverged)
             {
-                return changeState.HasChanges ? SyncFileChangeKind.Conflict : SyncFileChangeKind.None;
+                return changeState.HasChanges || changeState.HasUnresolvedConflict
+                    ? SyncFileChangeKind.Conflict
+                    : SyncFileChangeKind.None;
             }
 
             return (changeState.LocalDeleted, changeState.RemoteDeleted, changeState.LocalChanged, changeState.RemoteChanged) switch

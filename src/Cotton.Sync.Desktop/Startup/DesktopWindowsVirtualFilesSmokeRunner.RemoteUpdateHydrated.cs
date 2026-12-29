@@ -114,26 +114,31 @@ namespace Cotton.Sync.Desktop.Startup
                 failures += await WritePassFailAsync(context.Output, conflictPreserved,
                     "Concurrent hydrated edit was preserved in the existing conflict-copy format.",
                     " conflicts=" + conflictPaths.Length).ConfigureAwait(false);
+                bool conflictUploaded = remoteFiles.Uploads.Count == 1
+                    && remoteFiles.Uploads[0].ExistingRemoteFile is null
+                    && remoteFiles.Uploads[0].Returned.ContentHash == CreateHydratedUpdateRequest(context, concurrentContent).RemoteFile.ContentHash;
+                failures += await WritePassFailAsync(context.Output, conflictUploaded,
+                    "Concurrent hydrated edit was uploaded as a separate file.", " uploads=" + remoteFiles.Uploads.Count).ConfigureAwait(false);
                 failures += await VerifyHydratedUpdateStateAsync(context, stateStore, secondRemote.RemoteFile, "after concurrent download")
                     .ConfigureAwait(false);
 
                 byte[] laterLocalContent = Encoding.UTF8.GetBytes("Cotton Sync later local edit after remote replacement\n");
                 await File.WriteAllBytesAsync(filePath, laterLocalContent, cancellationToken).ConfigureAwait(false);
                 await pairWork.RunOnceAsync(context.SyncPair, targetRequest, cancellationToken).ConfigureAwait(false);
-                bool uploaded = remoteFiles.Uploads.Count == 1
-                    && remoteFiles.Uploads[0].Returned.ContentHash == CreateHydratedUpdateRequest(context, laterLocalContent).RemoteFile.ContentHash;
+                bool uploaded = remoteFiles.Uploads.Count == 2
+                    && remoteFiles.Uploads[1].Returned.ContentHash == CreateHydratedUpdateRequest(context, laterLocalContent).RemoteFile.ContentHash;
                 failures += await WritePassFailAsync(context.Output, uploaded,
                     "Local edit after hydrated replacement uploaded once.", " uploads=" + remoteFiles.Uploads.Count).ConfigureAwait(false);
                 if (uploaded)
                 {
-                    NodeFileManifestDto uploadedFile = remoteFiles.Uploads[0].Returned;
+                    NodeFileManifestDto uploadedFile = remoteFiles.Uploads[1].Returned;
                     remoteTree.Files[0].File = uploadedFile;
                     await pairWork.RunOnceAsync(context.SyncPair, targetRequest, cancellationToken).ConfigureAwait(false);
                     failures += await VerifyHydratedUpdateStateAsync(context, stateStore, uploadedFile, "after local edit convergence")
                         .ConfigureAwait(false);
                     failures += await VerifyHydratedUpdateContentAsync(context, laterLocalContent,
                         "Local edit after hydrated replacement remained intact after repeat pass.").ConfigureAwait(false);
-                    failures += await WritePassFailAsync(context.Output, remoteFiles.Uploads.Count == 1 && remoteFiles.DownloadCount == 2,
+                    failures += await WritePassFailAsync(context.Output, remoteFiles.Uploads.Count == 2 && remoteFiles.DownloadCount == 2,
                         "Hydrated replacement and subsequent local edit converged without duplicate transfers.", string.Empty).ConfigureAwait(false);
                     failures += await VerifyExplorerShellSettledStatusAsync(context.Output, filePath,
                         "hydrated remote-update file", cancellationToken).ConfigureAwait(false);

@@ -125,8 +125,8 @@ namespace Cotton.Sync.Tests
                 Assert.Multiple(() =>
                 {
                     Assert.That(conflicts, Has.Length.EqualTo(1));
-                    Assert.That(File.ReadAllText(Path.Combine(_root, "Docs", "document.txt")), Is.EqualTo(localContent));
-                    Assert.That(File.ReadAllText(conflicts.Single()), Is.EqualTo(newContent));
+                    Assert.That(File.ReadAllText(Path.Combine(_root, "Docs", "document.txt")), Is.EqualTo(newContent));
+                    Assert.That(File.ReadAllText(conflicts.Single()), Is.EqualTo(localContent));
                     Assert.That(result.Activities.Any(activity => activity.Kind == SyncActivityKind.Conflict), Is.True);
                 });
                 return;

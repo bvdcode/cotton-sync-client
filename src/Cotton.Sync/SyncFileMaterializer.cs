@@ -37,12 +37,13 @@ namespace Cotton.Sync
                 .ConfigureAwait(false);
             if (writeResult.ConflictRelativePath is not null)
             {
+                result.RecordDeferredLocalPath(writeResult.ConflictRelativePath);
                 SyncActivityReporter.ReportActivity(
                     result,
                     options,
                     SyncActivityKind.Conflict,
                     relativePath,
-                    "Local version changed during download and was saved as " + writeResult.ConflictRelativePath);
+                    "Local version saved as " + writeResult.ConflictRelativePath);
                 return;
             }
 
