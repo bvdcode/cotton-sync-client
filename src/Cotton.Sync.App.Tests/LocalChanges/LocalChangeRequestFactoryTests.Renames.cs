@@ -42,5 +42,61 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 Assert.That(request.LocalDeletedPaths, Is.Empty);
             });
         }
+
+        [Test]
+        public void Create_TracksFileMovedIntoSyncRootFromOutside()
+        {
+            string root = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "rename-request-inbound"));
+            Guid pairId = Guid.NewGuid();
+            using CancellationTokenSource cancellation = new();
+            PendingLocalSyncRequest pending = new(cancellation, DateTimeOffset.UtcNow);
+
+            LocalChangeRequestFactory.Record(
+                root,
+                SyncPairMode.WindowsVirtualFiles,
+                pending,
+                new LocalSyncRootChange(
+                    pairId,
+                    Path.Combine(root, "incoming.txt"),
+                    LocalSyncRootChangeKind.Renamed,
+                    Path.Combine(Path.GetTempPath(), "outside.txt")));
+
+            SyncRunRequest request = LocalChangeRequestFactory.Create(root, SyncPairMode.WindowsVirtualFiles, pending)!;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(request.LocalChangedPaths, Is.EqualTo(new[] { "incoming.txt" }));
+                Assert.That(request.LocalDeletedPaths, Is.Empty);
+                Assert.That(request.LocalRenames, Is.Empty);
+            });
+        }
+
+        [Test]
+        public void Create_TracksSourceWhenFileMovesOutOfSyncRoot()
+        {
+            string root = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "rename-request-outbound"));
+            Guid pairId = Guid.NewGuid();
+            using CancellationTokenSource cancellation = new();
+            PendingLocalSyncRequest pending = new(cancellation, DateTimeOffset.UtcNow);
+
+            LocalChangeRequestFactory.Record(
+                root,
+                SyncPairMode.WindowsVirtualFiles,
+                pending,
+                new LocalSyncRootChange(
+                    pairId,
+                    Path.Combine(Path.GetTempPath(), "outside.txt"),
+                    LocalSyncRootChangeKind.Renamed,
+                    Path.Combine(root, "outgoing.txt")));
+
+            SyncRunRequest request = LocalChangeRequestFactory.Create(root, SyncPairMode.WindowsVirtualFiles, pending)!;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(request.LocalChangedPaths, Is.EqualTo(new[] { "outgoing.txt" }));
+                Assert.That(request.LocalDeletedPaths, Is.Empty);
+                Assert.That(request.LocalRenames, Is.Empty);
+            });
+        }
     }
 }
