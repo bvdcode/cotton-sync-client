@@ -216,8 +216,10 @@ namespace Cotton.Sync.Tests
                 Assert.That(remoteFiles.Uploads.Select(upload => upload.RelativePath), Is.EqualTo(new[] { localTargetPath }));
                 Assert.That(remoteFiles.Uploads.Single().ExistingRemoteFile, Is.Null);
                 Assert.That(remoteFiles.DownloadCalls, Is.EqualTo(new[] { remoteId }));
-                Assert.That(localState?.RemoteFileId, Is.Not.EqualTo(remoteId));
-                Assert.That(remoteState?.RemoteFileId, Is.EqualTo(remoteId));
+                Assert.That(localState, Is.Not.Null);
+                Assert.That(localState!.RemoteFileId, Is.Not.EqualTo(remoteId));
+                Assert.That(remoteState, Is.Not.Null);
+                Assert.That(remoteState!.RemoteFileId, Is.EqualTo(remoteId));
                 Assert.That(result.RequiresUserAction, Is.False);
             });
             Assert.That(await stateStore.GetAsync("pair-a", sourcePath), Is.Null);
@@ -266,8 +268,9 @@ namespace Cotton.Sync.Tests
                 Assert.That(remoteFiles.Deletes, Is.Empty);
                 Assert.That(result.Activities.Select(activity => activity.Kind),
                     Is.EqualTo(new[] { SyncActivityKind.Moved, SyncActivityKind.Conflict }));
-                Assert.That(state?.RemoteFileId, Is.EqualTo(remoteId));
-                Assert.That(state?.RemoteContentHash, Is.EqualTo(remote.ContentHash));
+                Assert.That(state, Is.Not.Null);
+                Assert.That(state!.RemoteFileId, Is.EqualTo(remoteId));
+                Assert.That(state.RemoteContentHash, Is.EqualTo(remote.ContentHash));
             });
             Assert.That(await stateStore.GetAsync("pair-a", sourcePath), Is.Null);
         }
@@ -310,9 +313,10 @@ namespace Cotton.Sync.Tests
                 Assert.That(remoteFiles.DownloadCalls, Is.EqualTo(new[] { remoteId }));
                 Assert.That(remoteFiles.Uploads, Is.Empty);
                 Assert.That(result.RequiresUserAction, Is.False);
-                Assert.That(state?.RemoteFileId, Is.EqualTo(remoteId));
-                Assert.That(state?.RemoteContentHash, Is.EqualTo(remote.ContentHash));
-                Assert.That(state?.LocalContentHash, Is.EqualTo(remote.ContentHash));
+                Assert.That(state, Is.Not.Null);
+                Assert.That(state!.RemoteFileId, Is.EqualTo(remoteId));
+                Assert.That(state.RemoteContentHash, Is.EqualTo(remote.ContentHash));
+                Assert.That(state.LocalContentHash, Is.EqualTo(remote.ContentHash));
             });
             Assert.That(await stateStore.GetAsync("pair-a", sourcePath), Is.Null);
         }
