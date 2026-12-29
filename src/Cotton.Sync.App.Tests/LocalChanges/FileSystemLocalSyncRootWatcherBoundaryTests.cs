@@ -101,5 +101,42 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 Directory.Delete(root, recursive: true);
             }
         }
+
+        [Test]
+        public async Task StartAsync_PublishesTruncateChanges()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "cotton-local-watcher-truncate", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            string changedPath = Path.Combine(root, "truncate.txt");
+            File.WriteAllText(changedPath, "content to truncate");
+            FileSystemLocalSyncRootWatcher watcher = new(Guid.NewGuid(), root);
+            TaskCompletionSource observed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            watcher.Changed += (_, change) =>
+            {
+                if (string.Equals(change.FullPath, changedPath, StringComparison.OrdinalIgnoreCase)
+                    && change.Kind == LocalSyncRootChangeKind.Changed)
+                {
+                    observed.TrySetResult();
+                }
+            };
+
+            try
+            {
+                await watcher.StartAsync();
+                await using (FileStream stream = new(changedPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite))
+                {
+                    stream.SetLength(0);
+                }
+
+                await observed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+                Assert.That(new FileInfo(changedPath).Length, Is.EqualTo(0));
+            }
+            finally
+            {
+                await watcher.DisposeAsync();
+                Directory.Delete(root, recursive: true);
+            }
+        }
     }
 }
