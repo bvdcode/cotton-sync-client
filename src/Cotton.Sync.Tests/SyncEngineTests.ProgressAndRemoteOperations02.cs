@@ -41,6 +41,8 @@ namespace Cotton.Sync.Tests
 
             public HashSet<string> UploadFailureRelativePaths { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+            public Dictionary<string, HttpStatusCode> UploadFailureStatuses { get; } = new(StringComparer.OrdinalIgnoreCase);
+
             public HashSet<string> CreateConflictRelativePaths { get; } = new(StringComparer.OrdinalIgnoreCase);
 
             public HashSet<Guid> DownloadFailureIds { get; } = [];
@@ -113,6 +115,14 @@ namespace Cotton.Sync.Tests
                         "Remote upload failed.",
                         inner: null,
                         HttpStatusCode.ServiceUnavailable);
+                }
+
+                if (UploadFailureStatuses.TryGetValue(relativePath, out HttpStatusCode statusCode))
+                {
+                    throw new HttpRequestException(
+                        "Remote upload failed.",
+                        inner: null,
+                        statusCode);
                 }
 
                 if (LocalUnavailableUploadRelativePaths.Contains(relativePath))

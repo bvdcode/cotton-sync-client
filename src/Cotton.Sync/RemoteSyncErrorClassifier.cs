@@ -40,6 +40,7 @@ namespace Cotton.Sync
                 HttpStatusCode.ServiceUnavailable => true,
                 HttpStatusCode.GatewayTimeout => true,
                 HttpStatusCode.TooManyRequests => true,
+                HttpStatusCode.InsufficientStorage => true,
                 _ => false,
             };
         }
