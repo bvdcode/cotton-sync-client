@@ -195,5 +195,50 @@ namespace Cotton.Sync.Tests
                 Assert.That(entry?.Kind, Is.EqualTo(SyncEntryKind.Directory));
             });
         }
+
+        [Test]
+        public async Task RunOnceAsync_RemoteFileTypeChangePreservesLocalMovedChild()
+        {
+            const string directoryPath = "Shared/item";
+            const string sourceChildPath = directoryPath + "/old.txt";
+            const string movedChildPath = "Shared/old.txt";
+            WriteFile(movedChildPath, "child");
+            LocalFileSnapshot movedChild = LocalFile(movedChildPath, "child");
+            RemoteDirectorySnapshot baselineDirectory = RemoteDirectory(directoryPath);
+            NodeFileManifestDto baselineChild = RemoteFile(sourceChildPath, HashText("child"), sizeBytes: 5);
+            baselineChild.NodeId = baselineDirectory.Node.Id;
+            NodeFileManifestDto remoteFile = RemoteFile(directoryPath, HashText("remote"), sizeBytes: 6);
+            FakeRemoteFileSynchronizer remoteFiles = new()
+            {
+                Downloads = { [remoteFile.Id] = Encoding.UTF8.GetBytes("remote") },
+            };
+            FakeLocalFileScanner scanner = new(movedChild);
+            scanner.Directories.Add(LocalDirectory(directoryPath));
+            SyncEngine engine = CreateEngine(
+                scanner,
+                RemoteTree(remoteFile),
+                remoteFiles,
+                out SqliteSyncStateStore stateStore);
+            await InsertDirectoryBaselineAsync(stateStore, directoryPath, baselineDirectory.Node);
+            await InsertBaselineAsync(stateStore, sourceChildPath, baselineChild.ContentHash, baselineChild, baselineChild.SizeBytes);
+            SyncRunOptions options = new()
+            {
+                Scope = SyncRunScope.ForFull([new LocalPathRename(sourceChildPath, movedChildPath)]),
+            };
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair(), options);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(File.Exists(Path.Combine(_root, movedChildPath.Replace('/', Path.DirectorySeparatorChar))), Is.True);
+                Assert.That(File.ReadAllText(Path.Combine(_root, movedChildPath.Replace('/', Path.DirectorySeparatorChar))), Is.EqualTo("child"));
+                Assert.That(File.ReadAllText(Path.Combine(_root, directoryPath.Replace('/', Path.DirectorySeparatorChar))), Is.EqualTo("remote"));
+                Assert.That(result.Activities.Select(activity => activity.Kind), Is.EqualTo(new[]
+                {
+                    SyncActivityKind.Downloaded,
+                    SyncActivityKind.Uploaded,
+                }));
+            });
+        }
     }
 }
