@@ -63,5 +63,30 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
             Assert.That(model.RecentChanges, Is.Empty);
             Assert.That(model.Activities.Any(row => row.HasPath), Is.False);
         }
+
+        [Test]
+        public async Task RecentChanges_ListsUploadedFilesNewestFirst()
+        {
+            Guid id = Guid.NewGuid();
+            FakeDesktopShellController controller = new(CreateSignedInSnapshot(CreatePair(id, "Files", "Idle")));
+            using ShellViewModel model = CreateViewModel(controller);
+            await model.InitializeAsync();
+            DateTime startedAtUtc = new(2026, 6, 3, 10, 15, 0, DateTimeKind.Utc);
+
+            controller.ReportActivity(new DesktopActivitySnapshot(
+                "Uploaded",
+                "Documents/older.txt",
+                "Uploaded Documents/older.txt",
+                startedAtUtc,
+                id));
+            controller.ReportActivity(new DesktopActivitySnapshot(
+                "Uploaded",
+                "Documents/newer.txt",
+                "Uploaded Documents/newer.txt",
+                startedAtUtc.AddMinutes(5),
+                id));
+
+            Assert.That(model.RecentChanges.Select(row => row.ItemName), Is.EqualTo(new[] { "newer.txt", "older.txt" }));
+        }
     }
 }
