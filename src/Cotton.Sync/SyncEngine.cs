@@ -214,7 +214,9 @@ namespace Cotton.Sync
                 _contentHashResolver,
                 _remoteFiles,
                 _fileTransfer,
-                _stateStore);
+                _stateStore,
+                _localWriter,
+                _logger);
             _scopedDirectoryDeleteExecutor = new ScopedVirtualFilesDirectoryDeleteExecutor(
                 _remoteDirectories,
                 _stateStore);
