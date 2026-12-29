@@ -249,6 +249,61 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         }
 
         [Test]
+        public async Task RunOnceAsync_PinningDirectoryHydratesOnlySelectedSubtree()
+        {
+            SyncPairSettings syncPair = CreateVirtualFilesPair();
+            FakeSyncStateStore stateStore = new();
+            stateStore.UpsertEntry(CreateDirectoryState(syncPair, "Books"));
+            stateStore.UpsertEntry(CreateDirectoryState(syncPair, "Books/Sub"));
+            stateStore.UpsertEntry(CreateDirectoryState(syncPair, "Music"));
+            stateStore.UpsertEntry(CreatePlaceholderState(syncPair, "Books/one.epub"));
+            stateStore.UpsertEntry(CreatePlaceholderState(syncPair, "Books/Sub/two.epub"));
+            stateStore.UpsertEntry(CreatePlaceholderState(syncPair, "Music/track.mp3"));
+            FakeCloudFilesAdapter cloudFiles = new();
+            RecordingSyncPairWork inner = new();
+            WindowsVirtualFilesDehydrationPairWork work = CreateWork(
+                inner,
+                stateStore,
+                cloudFiles,
+                new FakeContentHasher("remote-hash"),
+                readDiskState: path =>
+                {
+                    if (path.EndsWith(Path.DirectorySeparatorChar + "Books", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return CreatePinnedDirectoryDiskState();
+                    }
+
+                    if (path.EndsWith(Path.DirectorySeparatorChar + "Music", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return CreateUnpinnedDirectoryDiskState();
+                    }
+
+                    return CreatePinnedRemoteOnlyDiskState();
+                });
+
+            await work.RunOnceAsync(
+                syncPair,
+                SyncRunRequest.ForLocalChangedPaths(["Books"]));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(inner.Requests, Is.Empty);
+                Assert.That(cloudFiles.HydratedPaths, Is.EqualTo(new[] { "Books/one.epub", "Books/Sub/two.epub" }));
+                Assert.That(cloudFiles.HydratedPaths, Does.Not.Contain("Music/track.mp3"));
+                Assert.That(cloudFiles.InSyncPaths, Is.EquivalentTo(new[] { "Books/Sub", "Books" }));
+                Assert.That(
+                    stateStore.GetRequired(syncPair.Id, "Books/one.epub").PlaceholderHydrationState,
+                    Is.EqualTo(SyncPlaceholderHydrationState.Hydrated));
+                Assert.That(
+                    stateStore.GetRequired(syncPair.Id, "Books/Sub/two.epub").PlaceholderHydrationState,
+                    Is.EqualTo(SyncPlaceholderHydrationState.Hydrated));
+                Assert.That(
+                    stateStore.GetRequired(syncPair.Id, "Music/track.mp3").PlaceholderHydrationState,
+                    Is.EqualTo(SyncPlaceholderHydrationState.RemoteOnly));
+            });
+        }
+
+        [Test]
         public async Task RunOnceAsync_ForwardsRootScopedRequestAsFullWhenRootHydrationIsNotHandled()
         {
             SyncPairSettings syncPair = CreateVirtualFilesPair();
