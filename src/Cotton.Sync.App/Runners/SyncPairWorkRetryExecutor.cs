@@ -100,9 +100,16 @@ namespace Cotton.Sync.App.Runners
                 DirectoryNotFoundException
                     => "Cotton Sync cannot find the local sync folder. Restore or reconnect the folder, then retry sync.",
                 LocalFileUnavailableException localFileUnavailable
-                    => "Local file is not ready yet: " + localFileUnavailable.RelativePath + ". Sync will retry.",
+                    => CreateFileNotReadyMessage(localFileUnavailable.RelativePath),
+                LocalFilesPendingException pendingFiles
+                    => CreateFileNotReadyMessage(pendingFiles.RelativePath),
                 _ => exception.Message,
             };
+        }
+
+        private static string CreateFileNotReadyMessage(string relativePath)
+        {
+            return "Local file is not ready yet: " + relativePath + ". Sync will retry.";
         }
 
         private async Task WaitForLocalFileAvailabilityAsync(

@@ -333,7 +333,7 @@ namespace Cotton.Sync.App.Tests.Runners
                     return Task.CompletedTask;
                 });
 
-            CoreSyncActionRequiredException? exception = Assert.ThrowsAsync<CoreSyncActionRequiredException>(
+            LocalFilesPendingException? exception = Assert.ThrowsAsync<LocalFilesPendingException>(
                 async () => await work.RunOnceAsync(
                     CreateSyncPair(Guid.NewGuid()),
                     SyncRunRequest.ForFull(SyncRunCause.LocalChange)));
@@ -343,6 +343,11 @@ namespace Cotton.Sync.App.Tests.Runners
                 Assert.That(engine.RunOnceCallCount, Is.EqualTo(4));
                 Assert.That(delays, Has.Count.EqualTo(3));
                 Assert.That(exception?.Message, Does.Contain("Docs/locked.txt"));
+                Assert.That(exception?.RelativePath, Is.EqualTo("Docs/locked.txt"));
+                Assert.That(exception?.RetryRequest.IsFull, Is.False);
+                Assert.That(
+                    exception?.RetryRequest.LocalChangedPaths,
+                    Is.EqualTo(new[] { "Docs/locked.txt" }));
             });
         }
 

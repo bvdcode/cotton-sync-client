@@ -11,6 +11,7 @@ namespace Cotton.Sync.App.Runners
         private readonly object _gate = new();
         private readonly SyncPairSettings _syncPair;
         private DateTime? _lastSuccessfulSyncAtUtc;
+        private string? _pendingFilesMessage;
         private string? _retainedActionRequiredError;
         private SyncPairStatus _status;
 
@@ -62,7 +63,7 @@ namespace Cotton.Sync.App.Runners
             SetIdleOrActionRequiredState();
         }
 
-        public void SetSuccessfulSyncState(SyncRunRequest request)
+        public void SetSuccessfulSyncState(SyncRunRequest request, bool hasPendingFiles)
         {
             lock (_gate)
             {
@@ -70,16 +71,22 @@ namespace Cotton.Sync.App.Runners
                 {
                     _lastSuccessfulSyncAtUtc = DateTime.UtcNow;
                 }
-                if (request.MissingOnlineOnlyPaths.Count != 0
-                    || request.ApprovedRemoteDeletePlan is not null
-                    || (request.IsFull && (request.Causes & SyncRunCause.Manual) != SyncRunCause.None))
+
+                if (!hasPendingFiles)
                 {
-                    _retainedActionRequiredError = null;
+                    _pendingFilesMessage = null;
                 }
 
-                _status = _retainedActionRequiredError is null
-                    ? CreateStatus(SyncPairRunState.Idle)
-                    : CreateStatus(SyncPairRunState.Error, _retainedActionRequiredError);
+                SetSettledState(request);
+            }
+        }
+
+        public void SetPendingFilesState(SyncRunRequest request, string message)
+        {
+            lock (_gate)
+            {
+                _pendingFilesMessage = message;
+                SetSettledState(request);
             }
         }
 
@@ -87,9 +94,7 @@ namespace Cotton.Sync.App.Runners
         {
             lock (_gate)
             {
-                _status = _retainedActionRequiredError is null
-                    ? CreateStatus(SyncPairRunState.Idle)
-                    : CreateStatus(SyncPairRunState.Error, _retainedActionRequiredError);
+                _status = CreateSettledStatus();
             }
         }
 
@@ -100,6 +105,30 @@ namespace Cotton.Sync.App.Runners
                 _retainedActionRequiredError = message;
                 _status = CreateStatus(SyncPairRunState.Error, message);
             }
+        }
+
+        private void SetSettledState(SyncRunRequest request)
+        {
+            if (request.MissingOnlineOnlyPaths.Count != 0
+                || request.ApprovedRemoteDeletePlan is not null
+                || (request.IsFull && (request.Causes & SyncRunCause.Manual) != SyncRunCause.None))
+            {
+                _retainedActionRequiredError = null;
+            }
+
+            _status = CreateSettledStatus();
+        }
+
+        private SyncPairStatus CreateSettledStatus()
+        {
+            if (_retainedActionRequiredError is not null)
+            {
+                return CreateStatus(SyncPairRunState.Error, _retainedActionRequiredError);
+            }
+
+            return _pendingFilesMessage is null
+                ? CreateStatus(SyncPairRunState.Idle)
+                : CreateStatus(SyncPairRunState.Waiting, _pendingFilesMessage);
         }
 
         private SyncPairStatus CreateStatus(SyncPairRunState state, string? lastError = null)

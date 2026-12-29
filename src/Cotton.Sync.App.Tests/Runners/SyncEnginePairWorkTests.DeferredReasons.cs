@@ -23,7 +23,7 @@ namespace Cotton.Sync.App.Tests.Runners
             FakeSyncEngine engine = new() { ResultToReturn = result };
             SyncEnginePairWork work = new(engine, delayAsync: (_, _) => Task.CompletedTask);
 
-            SyncActionRequiredException? exception = Assert.ThrowsAsync<SyncActionRequiredException>(
+            LocalFilesPendingException? exception = Assert.ThrowsAsync<LocalFilesPendingException>(
                 () => work.RunOnceAsync(CreateSyncPair(Guid.NewGuid())));
             Assert.Multiple(() =>
             {

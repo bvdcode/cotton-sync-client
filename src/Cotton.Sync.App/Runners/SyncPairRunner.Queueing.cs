@@ -22,6 +22,20 @@ namespace Cotton.Sync.App.Runners
                 return;
             }
 
+            await ProcessRequestsAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        /// <inheritdoc />
+        public async Task RetryPendingLocalFilesAsync(CancellationToken cancellationToken = default)
+        {
+            if (_requestQueue.TryStartPendingFiles())
+            {
+                await ProcessRequestsAsync(cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        private async Task ProcessRequestsAsync(CancellationToken cancellationToken)
+        {
             try
             {
                 while (true)
@@ -30,6 +44,10 @@ namespace Cotton.Sync.App.Runners
                     try
                     {
                         await RunSingleSyncAsync(activeRequest, cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (LocalFilesPendingException exception)
+                    {
+                        _requestQueue.RetainPendingFiles(exception.RetryRequest);
                     }
                     catch (MissingOnlineOnlyFilesException exception)
                     {

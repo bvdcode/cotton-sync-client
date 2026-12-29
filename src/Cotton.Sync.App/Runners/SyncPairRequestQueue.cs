@@ -62,6 +62,7 @@ namespace Cotton.Sync.App.Runners
 
         private void ActivateRequest(SyncRunRequest request)
         {
+            request = IncludePendingFiles(request);
             if (request.ApprovedRemoteDeletePlan is not null && _actionRequiredRequest is { MissingOnlineOnlyPaths.Count: 0 })
             {
                 _activeRequest = _actionRequiredRequest.WithApprovedRemoteDeletePlan(
@@ -111,10 +112,11 @@ namespace Cotton.Sync.App.Runners
                     _actionRequiredRequest = null;
                 }
 
+                CompletePendingFilesPass();
                 SyncRunRequest? nextRequest = TakeNextPending();
                 if (nextRequest is not null)
                 {
-                    _activeRequest = ResolveRetry(nextRequest);
+                    _activeRequest = ResolveRetry(IncludePendingFiles(nextRequest));
                     return true;
                 }
 
@@ -141,9 +143,13 @@ namespace Cotton.Sync.App.Runners
                 {
                     _actionRequiredRequest = _activeRequest;
                 }
-                _failedRequest = SyncFailureClassifier.IsTransientSyncFailure(exception)
-                    ? _activeRequest
-                    : null;
+                bool isTransient = SyncFailureClassifier.IsTransientSyncFailure(exception);
+                _failedRequest = isTransient && !IsPendingFilesPass() ? _activeRequest : null;
+                if (!isTransient)
+                {
+                    CompletePendingFilesPass();
+                }
+
                 if (_failedRequest?.IsFull == true && _pendingRequest?.IsFull == true)
                 {
                     _failedRequest = BoundPendingRequest(_failedRequest.Merge(_pendingRequest));
@@ -221,6 +227,7 @@ namespace Cotton.Sync.App.Runners
                     }
                     _actionRequiredRequest = null;
                     _failedRequest = null;
+                    _pendingFilesRequest = null;
                     _pendingRequest = null;
                 }
             }

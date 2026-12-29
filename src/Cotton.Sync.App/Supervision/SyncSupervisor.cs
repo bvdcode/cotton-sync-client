@@ -17,10 +17,12 @@ namespace Cotton.Sync.App.Supervision
     public class SyncSupervisor : ISyncSupervisor
     {
         private static readonly TimeSpan DefaultActiveStatusPublishInterval = TimeSpan.FromSeconds(5);
+        private static readonly TimeSpan DefaultPendingFilesRetryDelay = TimeSpan.FromSeconds(15);
         private readonly SemaphoreSlim _operationGate = new(1, 1);
         private readonly ConcurrentDictionary<Guid, ISyncPairRunner> _runners = [];
         private readonly TimeSpan _activeStatusPublishInterval;
         private readonly ILogger<SyncSupervisor> _logger;
+        private readonly PendingLocalFilesRetry _pendingFilesRetry;
         private readonly ISyncPairRunnerFactory _runnerFactory;
         private readonly IAppStatusPublisher _statusPublisher;
         private readonly ISyncPairSettingsStore _syncPairs;
@@ -33,7 +35,8 @@ namespace Cotton.Sync.App.Supervision
             ISyncPairRunnerFactory runnerFactory,
             IAppStatusPublisher statusPublisher,
             TimeSpan? activeStatusPublishInterval = null,
-            ILogger<SyncSupervisor>? logger = null)
+            ILogger<SyncSupervisor>? logger = null,
+            TimeSpan? pendingFilesRetryDelay = null)
         {
             _syncPairs = syncPairs ?? throw new ArgumentNullException(nameof(syncPairs));
             _runnerFactory = runnerFactory ?? throw new ArgumentNullException(nameof(runnerFactory));
@@ -41,6 +44,9 @@ namespace Cotton.Sync.App.Supervision
             _activeStatusPublishInterval = activeStatusPublishInterval ?? DefaultActiveStatusPublishInterval;
             ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(_activeStatusPublishInterval, TimeSpan.Zero);
             _logger = logger ?? NullLogger<SyncSupervisor>.Instance;
+            TimeSpan retryDelay = pendingFilesRetryDelay ?? DefaultPendingFilesRetryDelay;
+            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(retryDelay, TimeSpan.Zero);
+            _pendingFilesRetry = new PendingLocalFilesRetry(RetryPendingLocalFilesAsync, retryDelay, _logger);
         }
 
         /// <inheritdoc />
@@ -326,15 +332,33 @@ namespace Cotton.Sync.App.Supervision
             return failures is null ? Array.Empty<Exception>() : failures;
         }
 
-        private async Task SyncRunnerAndPublishActiveStatusAsync(
+        private Task SyncRunnerAndPublishActiveStatusAsync(
             ISyncPairRunner runner,
             SyncRunRequest request,
+            CancellationToken cancellationToken)
+        {
+            return RunAndPublishActiveStatusAsync(runner, () => runner.SyncNowAsync(request, cancellationToken), cancellationToken);
+        }
+
+        private async Task RetryPendingLocalFilesAsync(ISyncPairRunner runner)
+        {
+            await RunAndPublishActiveStatusAsync(
+                    runner,
+                    () => runner.RetryPendingLocalFilesAsync(),
+                    CancellationToken.None)
+                .ConfigureAwait(false);
+            _statusPublisher.Publish(CreateAppStatusSnapshot());
+        }
+
+        private async Task RunAndPublishActiveStatusAsync(
+            ISyncPairRunner runner,
+            Func<Task> syncAsync,
             CancellationToken cancellationToken)
         {
             Task syncTask;
             try
             {
-                syncTask = runner.SyncNowAsync(request, cancellationToken);
+                syncTask = syncAsync();
             }
             catch
             {
@@ -351,6 +375,10 @@ namespace Cotton.Sync.App.Supervision
             {
                 _statusPublisher.Publish(CreateAppStatusSnapshot());
                 throw;
+            }
+            finally
+            {
+                _pendingFilesRetry.Observe(runner);
             }
         }
 

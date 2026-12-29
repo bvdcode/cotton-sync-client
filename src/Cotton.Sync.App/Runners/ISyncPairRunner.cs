@@ -21,6 +21,11 @@ namespace Cotton.Sync.App.Runners
         SyncPairStatus Status { get; }
 
         /// <summary>
+        /// Gets a value indicating whether unavailable local files wait for another pass.
+        /// </summary>
+        bool HasPendingLocalFiles { get; }
+
+        /// <summary>
         /// Starts the runner.
         /// </summary>
         Task StartAsync(CancellationToken cancellationToken = default);
@@ -44,6 +49,11 @@ namespace Cotton.Sync.App.Runners
         /// Requests an immediate synchronization pass with an explicit sync surface.
         /// </summary>
         Task SyncNowAsync(SyncRunRequest request, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Checks unavailable local files again when no other pass is running.
+        /// </summary>
+        Task RetryPendingLocalFilesAsync(CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Stops the runner.

@@ -53,6 +53,9 @@ namespace Cotton.Sync.App.Runners
         public SyncPairStatus Status => _statusController.Status;
 
         /// <inheritdoc />
+        public bool HasPendingLocalFiles => _requestQueue.HasPendingFiles;
+
+        /// <inheritdoc />
         public async Task StartAsync(CancellationToken cancellationToken = default)
         {
             await _operationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -140,7 +143,7 @@ namespace Cotton.Sync.App.Runners
                         request.LocalChangedPaths.Count + request.MissingOnlineOnlyPaths.Count);
                     _statusController.SetState(SyncPairRunState.Syncing);
                     await _retryExecutor.RunAsync(request, syncCancellation.Token).ConfigureAwait(false);
-                    _statusController.SetSuccessfulSyncState(request);
+                    _statusController.SetSuccessfulSyncState(request, _requestQueue.HasPendingFiles);
                     _logger.LogInformation(
                         "Completed {SyncScope} sync for {SyncPairId}; causes={SyncCauses}; requested paths={RequestedPathCount}.",
                         syncScope,
@@ -175,6 +178,9 @@ namespace Cotton.Sync.App.Runners
                                 "Sync pair runner was stopped.",
                                 exception,
                                 activeSyncCancellation.Token);
+                        case ActiveSyncFailureKind.LocalFilesPending:
+                            HandlePendingLocalFiles(request, exception);
+                            throw;
                         case ActiveSyncFailureKind.Failed:
                             HandleFailedSync(exception);
                             throw;
@@ -202,6 +208,11 @@ namespace Cotton.Sync.App.Runners
             CancellationToken syncCancellation,
             CancellationToken callerCancellation)
         {
+            if (exception is LocalFilesPendingException)
+            {
+                return ActiveSyncFailureKind.LocalFilesPending;
+            }
+
             if (exception is OperationCanceledException)
             {
                 ActiveSyncFailureKind? cancellationKind = ClassifyCancellation(
@@ -306,6 +317,15 @@ namespace Cotton.Sync.App.Runners
             _logger.LogDebug(
                 exception,
                 "Sync pair runner was stopped while in-flight work was canceling for {SyncPairId}.",
+                _syncPair.Id);
+        }
+
+        private void HandlePendingLocalFiles(SyncRunRequest request, Exception exception)
+        {
+            _statusController.SetPendingFilesState(request, SyncPairWorkRetryExecutor.CreateFailureMessage(exception));
+            _logger.LogInformation(
+                exception,
+                "Sync pass for {SyncPairId} left unavailable local files for a later retry.",
                 _syncPair.Id);
         }
 
