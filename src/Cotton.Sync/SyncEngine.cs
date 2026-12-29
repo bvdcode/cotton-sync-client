@@ -258,6 +258,8 @@ namespace Cotton.Sync
                 _localFileMoveCoordinator,
                 _scopedDirectoryDeleteExecutor,
                 _directoryDeleteReconciler,
+                _localWriter,
+                _stateStore,
                 _logger);
         }
 
