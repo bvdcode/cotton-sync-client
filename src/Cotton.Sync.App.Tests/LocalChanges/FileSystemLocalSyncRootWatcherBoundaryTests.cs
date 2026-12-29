@@ -33,5 +33,39 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 Directory.Delete(parent, recursive: true);
             }
         }
+
+        [Test]
+        public async Task StartAsync_PublishesChangesInsideNestedSubpath()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "cotton-local-watcher-subpath", Guid.NewGuid().ToString("N"));
+            string nested = Path.Combine(root, "nested");
+            Directory.CreateDirectory(nested);
+            string changedPath = Path.Combine(nested, "inside.txt");
+            FileSystemLocalSyncRootWatcher watcher = new(Guid.NewGuid(), root);
+            TaskCompletionSource<LocalSyncRootChange> observed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            watcher.Changed += (_, change) =>
+            {
+                if (string.Equals(change.FullPath, changedPath, StringComparison.OrdinalIgnoreCase)
+                    && change.Kind is LocalSyncRootChangeKind.Created or LocalSyncRootChangeKind.Changed)
+                {
+                    observed.TrySetResult(change);
+                }
+            };
+
+            try
+            {
+                await watcher.StartAsync();
+                File.WriteAllText(changedPath, "inside");
+
+                LocalSyncRootChange change = await observed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+                Assert.That(change.FullPath, Is.EqualTo(changedPath));
+            }
+            finally
+            {
+                await watcher.DisposeAsync();
+                Directory.Delete(root, recursive: true);
+            }
+        }
     }
 }
