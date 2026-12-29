@@ -72,13 +72,14 @@ namespace Cotton.Sync.Tests
             });
         }
 
-        [Test]
-        public async Task RunOnceAsync_AfterHydratedRemoteUpdateLocalEditUploadsWithoutConflict()
+        [TestCase("local edit same size........")]
+        [TestCase("short")]
+        [TestCase("a much longer local edit after download")]
+        public async Task RunOnceAsync_AfterHydratedRemoteUpdateLocalEditUploadsWithoutConflict(string localEdit)
         {
             const string relativePath = "Library/downloaded-then-edited.txt";
             const string oldContent = "old content";
             const string serverContent = "server content at a new size";
-            const string localEdit = "local edit after download";
             Guid remoteFileId = Guid.NewGuid();
             NodeFileManifestDto oldRemote = RemoteFile(
                 relativePath,
