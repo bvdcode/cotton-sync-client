@@ -25,13 +25,13 @@ namespace Cotton.Sync.Local
         {
             try
             {
+                if (Directory.Exists(targetPath))
+                {
+                    throw new IOException("The local download target is a directory.");
+                }
+
                 if (OperatingSystem.IsLinux())
                 {
-                    if (Directory.Exists(targetPath))
-                    {
-                        throw new IOException("The local download target is a directory.");
-                    }
-
                     LinuxAtomicFileCommit.MoveNoReplace(temporaryPath, previousPath);
                     LinuxAtomicFileCommit.Exchange(previousPath, targetPath);
                 }
@@ -40,7 +40,7 @@ namespace Cotton.Sync.Local
                     File.Replace(temporaryPath, targetPath, previousPath);
                 }
             }
-            catch (IOException exception)
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 Trace.TraceWarning("Could not replace local download target '{0}': {1}", normalizedPath, exception.Message);
                 throw new LocalFileUnavailableException(normalizedPath, targetPath, exception);
