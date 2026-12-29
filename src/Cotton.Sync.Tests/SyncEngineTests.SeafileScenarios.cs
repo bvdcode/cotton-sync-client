@@ -94,6 +94,38 @@ namespace Cotton.Sync.Tests
         }
 
         [Test]
+        public async Task RunOnceAsync_InitialSyncStoresLocalTimestampInBaseline()
+        {
+            const string relativePath = "Library/initial-book.txt";
+            const string content = "same-content";
+            DateTime localTimestamp = new(2026, 6, 2, 15, 0, 0, DateTimeKind.Utc);
+            WriteFile(relativePath, content);
+            LocalFileSnapshot local = LocalFile(relativePath, content);
+            local.LastWriteUtc = localTimestamp;
+            NodeFileManifestDto remote = RemoteFile(relativePath, local.ContentHash, sizeBytes: local.SizeBytes);
+            FakeRemoteFileSynchronizer remoteFiles = new();
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(local),
+                RemoteTree(remote),
+                remoteFiles,
+                out SqliteSyncStateStore stateStore);
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            SyncStateEntry? baseline = await stateStore.GetAsync("pair-a", relativePath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.Activities, Is.Empty);
+                Assert.That(remoteFiles.Uploads, Is.Empty);
+                Assert.That(remoteFiles.DownloadCalls, Is.Empty);
+                Assert.That(baseline, Is.Not.Null);
+                Assert.That(baseline!.LocalLastWriteUtc, Is.EqualTo(localTimestamp));
+                Assert.That(baseline.LocalContentHash, Is.EqualTo(local.ContentHash));
+                Assert.That(baseline.RemoteFileId, Is.EqualTo(remote.Id));
+            });
+        }
+
+        [Test]
         public async Task RunOnceAsync_SeafileCreateUpdateAndNestedCopySequencePreservesAllFiles()
         {
             const string primaryPath = "test/1.txt";
