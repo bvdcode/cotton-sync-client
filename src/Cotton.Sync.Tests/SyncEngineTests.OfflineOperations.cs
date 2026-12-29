@@ -2,6 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using System.Net;
+using System.Text;
 using Cotton.Files;
 using Cotton.Sync.Local;
 using Cotton.Sync.State;
@@ -148,6 +149,52 @@ namespace Cotton.Sync.Tests
                 Assert.That(sourceEntry, Is.Null);
                 Assert.That(targetEntry?.RemoteFileId, Is.EqualTo(remoteSource.Id));
                 Assert.That(deletedEntry, Is.Null);
+            });
+        }
+
+        [TestCase(SyncPairMaterializationMode.FullMirror)]
+        [TestCase(SyncPairMaterializationMode.WindowsVirtualFiles)]
+        public async Task RunOnceAsync_DefersOfflineEditUntilRemoteUploadSucceeds(
+            SyncPairMaterializationMode materializationMode)
+        {
+            const string relativePath = "offline/edited.txt";
+            NodeFileManifestDto remote = RemoteFile(relativePath, HashText("old-content"));
+            LocalFileSnapshot local = LocalFile(relativePath, "edited-while-offline");
+            FakeRemoteFileSynchronizer remoteFiles = new FakeRemoteFileSynchronizer();
+            remoteFiles.UploadFailureRelativePaths.Add(relativePath);
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(local),
+                RemoteTree(remote),
+                remoteFiles,
+                out SqliteSyncStateStore stateStore);
+            await InsertBaselineAsync(
+                stateStore,
+                relativePath,
+                remote.ContentHash,
+                remote,
+                localSizeBytes: Encoding.UTF8.GetByteCount("old-content"));
+
+            SyncRunResult deferred = await engine.RunOnceAsync(Pair(materializationMode));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(deferred.DeferredLocalPaths, Is.EqualTo(new[] { relativePath }));
+                Assert.That(remoteFiles.Uploads, Is.Empty);
+            });
+
+            remoteFiles.UploadFailureRelativePaths.Clear();
+            SyncRunResult retried = await engine.RunOnceAsync(
+                Pair(materializationMode),
+                new SyncRunOptions { Scope = SyncRunScope.ForLocalChangedPaths(deferred.DeferredLocalPaths) });
+            SyncStateEntry? entry = await stateStore.GetAsync("pair-a", relativePath);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(retried.DeferredLocalPaths, Is.Empty);
+                Assert.That(remoteFiles.Uploads, Has.Count.EqualTo(1));
+                Assert.That(remoteFiles.Uploads[0].RelativePath, Is.EqualTo(relativePath));
+                Assert.That(entry?.LocalContentHash, Is.EqualTo(local.ContentHash));
+                Assert.That(entry?.RemoteContentHash, Is.EqualTo(local.ContentHash));
             });
         }
     }
