@@ -364,5 +364,36 @@ namespace Cotton.Sync.Tests
             Assert.That(await stateStore.GetAsync("pair-a", sourcePath), Is.Null);
         }
 
+        [Test]
+        public async Task RunOnceAsync_RemoteMoveIntoEmptyLocalDirectoryReplacesDirectory()
+        {
+            const string sourcePath = "Inbox/item";
+            const string targetPath = "Archive/item";
+            const string content = "same content";
+            Guid remoteId = Guid.NewGuid();
+            WriteFile(sourcePath, content);
+            Directory.CreateDirectory(Path.Combine(_root, targetPath.Replace('/', Path.DirectorySeparatorChar)));
+            LocalFileSnapshot local = LocalFile(sourcePath, content);
+            NodeFileManifestDto remote = RemoteFile(targetPath, HashText(content), remoteId, content.Length);
+            FakeLocalFileScanner scanner = new(local);
+            scanner.Directories.Add(LocalDirectory(targetPath));
+            SyncEngine engine = CreateEngine(scanner, RemoteTree(remote), new FakeRemoteFileSynchronizer(),
+                out SqliteSyncStateStore stateStore);
+            NodeFileManifestDto baseline = RemoteFile(sourcePath, local.ContentHash, remoteId, local.SizeBytes);
+            await InsertBaselineAsync(stateStore, sourcePath, baseline.ContentHash, baseline, baseline.SizeBytes);
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            SyncStateEntry? state = await stateStore.GetAsync("pair-a", targetPath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(File.ReadAllText(Path.Combine(_root, targetPath)), Is.EqualTo(content));
+                Assert.That(result.RequiresUserAction, Is.False);
+                Assert.That(result.Activities.Select(activity => activity.Kind), Is.EqualTo(new[] { SyncActivityKind.Moved }));
+                Assert.That(state?.RemoteFileId, Is.EqualTo(remoteId));
+            });
+            Assert.That(await stateStore.GetAsync("pair-a", sourcePath), Is.Null);
+        }
+
     }
 }
