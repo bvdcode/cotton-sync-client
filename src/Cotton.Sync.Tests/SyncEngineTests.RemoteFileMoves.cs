@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
+
+using Cotton.Files;
+using Cotton.Sync.Local;
+using Cotton.Sync.Remote;
+using Cotton.Sync.State;
+
+namespace Cotton.Sync.Tests
+{
+    public partial class SyncEngineTests
+    {
+        [Test]
+        public async Task RunOnceAsync_FollowsMultipleRemoteFileMovesByStableIds()
+        {
+            const string firstSourcePath = "Inbox/first.txt";
+            const string firstTargetPath = "Archive/first.txt";
+            const string secondSourcePath = "Inbox/second.txt";
+            const string secondTargetPath = "Archive/second.txt";
+            const string firstContent = "first content";
+            const string secondContent = "second content";
+            WriteFile(firstSourcePath, firstContent);
+            WriteFile(secondSourcePath, secondContent);
+            LocalFileSnapshot firstLocal = LocalFile(firstSourcePath, firstContent);
+            LocalFileSnapshot secondLocal = LocalFile(secondSourcePath, secondContent);
+            Guid firstId = Guid.NewGuid();
+            Guid secondId = Guid.NewGuid();
+            NodeFileManifestDto firstRemote = RemoteFile(
+                firstTargetPath, firstLocal.ContentHash, firstId, firstLocal.SizeBytes);
+            NodeFileManifestDto secondRemote = RemoteFile(
+                secondTargetPath, secondLocal.ContentHash, secondId, secondLocal.SizeBytes);
+            RemoteTreeSnapshot remoteTree = RemoteTree(firstRemote, secondRemote);
+            FakeRemoteFileSynchronizer remoteFiles = new();
+            remoteFiles.Downloads[firstId] = System.Text.Encoding.UTF8.GetBytes(firstContent);
+            remoteFiles.Downloads[secondId] = System.Text.Encoding.UTF8.GetBytes(secondContent);
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(firstLocal, secondLocal),
+                remoteTree,
+                remoteFiles,
+                out SqliteSyncStateStore stateStore);
+            await InsertBaselineAsync(
+                stateStore,
+                firstSourcePath,
+                firstLocal.ContentHash,
+                RemoteFile(firstSourcePath, firstLocal.ContentHash, firstId, firstLocal.SizeBytes),
+                firstLocal.SizeBytes);
+            await InsertBaselineAsync(
+                stateStore,
+                secondSourcePath,
+                secondLocal.ContentHash,
+                RemoteFile(secondSourcePath, secondLocal.ContentHash, secondId, secondLocal.SizeBytes),
+                secondLocal.SizeBytes);
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            IReadOnlyList<SyncStateEntry> state = await stateStore.LoadPairAsync("pair-a");
+            Assert.Multiple(() =>
+            {
+                Assert.That(File.Exists(Path.Combine(_root, firstSourcePath)), Is.False);
+                Assert.That(File.Exists(Path.Combine(_root, secondSourcePath)), Is.False);
+                Assert.That(File.ReadAllText(Path.Combine(_root, firstTargetPath)), Is.EqualTo(firstContent));
+                Assert.That(File.ReadAllText(Path.Combine(_root, secondTargetPath)), Is.EqualTo(secondContent));
+                Assert.That(state.Select(entry => entry.RelativePath), Is.EquivalentTo(
+                    new[] { firstTargetPath, secondTargetPath }));
+                Assert.That(state.Single(entry => entry.RelativePath == firstTargetPath).RemoteFileId,
+                    Is.EqualTo(firstId));
+                Assert.That(state.Single(entry => entry.RelativePath == secondTargetPath).RemoteFileId,
+                    Is.EqualTo(secondId));
+                Assert.That(remoteFiles.Moves, Is.Empty);
+                Assert.That(remoteFiles.Uploads, Is.Empty);
+                Assert.That(result.Activities.Select(activity => activity.Kind),
+                    Is.EqualTo(new[]
+                    {
+                        SyncActivityKind.Downloaded,
+                        SyncActivityKind.Downloaded,
+                        SyncActivityKind.DeletedLocal,
+                        SyncActivityKind.DeletedLocal,
+                    }));
+                Assert.That(result.RequiresUserAction, Is.False);
+            });
+        }
+    }
+}
