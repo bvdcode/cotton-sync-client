@@ -67,6 +67,69 @@ namespace Cotton.Sync.Tests
         }
 
         [Test]
+        public async Task RunOnceAsync_ConfirmedVirtualFolderDeleteRemovesOnlineOnlyAndHydratedChildrenAndKeepsSibling()
+        {
+            const string folderPath = "Library";
+            const string onlineOnlyPath = "Library/online.txt";
+            const string hydratedPath = "Library/downloaded.txt";
+            const string siblingPath = "keep.txt";
+            RemoteDirectorySnapshot folder = RemoteDirectory(folderPath);
+            NodeFileManifestDto onlineOnlyRemote = RemoteFile(onlineOnlyPath, HashText("online"), sizeBytes: 6);
+            onlineOnlyRemote.NodeId = folder.Node.Id;
+            NodeFileManifestDto hydratedRemote = RemoteFile(hydratedPath, HashText("downloaded"), sizeBytes: 9);
+            hydratedRemote.NodeId = folder.Node.Id;
+            NodeFileManifestDto siblingRemote = RemoteFile(siblingPath, HashText("keep"), sizeBytes: 4);
+            LocalFileSnapshot onlineOnlyLocal = CloudFilesPlaceholderLocal(onlineOnlyPath, onlineOnlyRemote.SizeBytes);
+            LocalFileSnapshot hydratedLocal = LocalFile(hydratedPath, "downloaded");
+            LocalFileSnapshot siblingLocal = LocalFile(siblingPath, "keep");
+            WriteFile(onlineOnlyPath, string.Empty);
+            WriteFile(hydratedPath, "downloaded");
+            WriteFile(siblingPath, "keep");
+            FakeLocalFileScanner scanner = new(onlineOnlyLocal, hydratedLocal, siblingLocal)
+            {
+                Directories =
+                {
+                    LocalDirectory(folderPath),
+                },
+            };
+            RemoteTreeSnapshot remoteTree = RemoteTree(siblingRemote);
+            SqliteSyncStateStore store = new(_databasePath);
+            FakeRemoteFileSynchronizer remoteFiles = new();
+            FakeRemoteDirectorySynchronizer remoteDirectories = new();
+            SyncEngine engine = new(
+                scanner,
+                new FakeRemoteTreeCrawler(remoteTree),
+                remoteFiles,
+                store,
+                localWriter: new MixedLocalWriter(onlineOnlyLocal),
+                remoteDirectories: remoteDirectories);
+            await InsertDirectoryBaselineAsync(store, folderPath, folder.Node);
+            await InsertPlaceholderBaselineAsync(store, onlineOnlyPath, onlineOnlyRemote);
+            await InsertBaselineAsync(store, hydratedPath, hydratedLocal.ContentHash, hydratedRemote);
+            await InsertBaselineAsync(store, siblingPath, siblingLocal.ContentHash, siblingRemote);
+
+            SyncRunResult result = await engine.RunOnceAsync(
+                Pair(SyncPairMaterializationMode.WindowsVirtualFiles),
+                new SyncRunOptions
+                {
+                    RemoteChanges = RemoteChangeFeedSnapshot.FromChanges(
+                        [RemoteDeleteChange(1, SyncChangeKind.FolderDeleted, folder.Node.Id, folderPath)]),
+                });
+
+            IReadOnlyList<SyncStateEntry> remaining = await store.LoadPairEntriesAsync("pair-a").ToListAsync();
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.RequiresUserAction, Is.False, result.ActionRequiredMessage);
+                Assert.That(remoteDirectories.Deletes, Is.Empty);
+                Assert.That(remoteFiles.Deletes, Is.Empty);
+                Assert.That(Directory.Exists(Path.Combine(_root, folderPath)), Is.False);
+                Assert.That(File.Exists(Path.Combine(_root, siblingPath)), Is.True);
+                Assert.That(File.ReadAllText(Path.Combine(_root, siblingPath)), Is.EqualTo("keep"));
+                Assert.That(remaining.Select(entry => entry.RelativePath), Is.EqualTo(new[] { siblingPath }));
+            });
+        }
+
+        [Test]
         public async Task RunOnceAsync_UnconfirmedRemoteAbsenceCountsOnlineOnlyFilesInDeleteGuard()
         {
             LocalFileSnapshot[] placeholders = Enumerable.Range(0, 101)
