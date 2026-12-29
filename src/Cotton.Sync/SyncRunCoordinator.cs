@@ -88,28 +88,9 @@ namespace Cotton.Sync
         {
             await observedDirectoryRenameCoordinator.CoalesceAsync(context).ConfigureAwait(false);
             await remoteDirectoryDuplicateCoalescer.CoalesceAsync(context).ConfigureAwait(false);
-            await remoteDirectoryMoveCoordinator.CoalesceAsync(
-                    context.SyncPair,
-                    context.Options,
-                    context.Result,
-                    context.LocalDirectoriesByPath,
-                    context.RemoteDirectoriesByPath,
-                    context.LocalFilesByPath,
-                    context.RemoteFilesByPath,
-                    context.DirectoryStateByPath,
-                    context.FileStateByPath,
-                    context.CancellationToken)
-                .ConfigureAwait(false);
+            await remoteDirectoryMoveCoordinator.CoalesceAsync(context).ConfigureAwait(false);
             await pathTypeConflictResolver.ResolveAsync(context).ConfigureAwait(false);
-            await remoteFileMoveCoordinator.CoalesceAsync(
-                    context.SyncPair,
-                    context.Options,
-                    context.Result,
-                    context.LocalFilesByPath,
-                    context.RemoteFilesByPath,
-                    context.FileStateByPath,
-                    context.CancellationToken)
-                .ConfigureAwait(false);
+            await remoteFileMoveCoordinator.CoalesceAsync(context).ConfigureAwait(false);
             IReadOnlyList<string> directoryPathKeys = BuildDirectoryPathKeys(
                 context.LocalDirectoriesByPath.Keys,
                 context.RemoteDirectoriesByPath.Keys,

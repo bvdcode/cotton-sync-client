@@ -2,6 +2,7 @@ using Cotton.Sync.Remote;
 using Cotton.Sync.State;
 using Cotton.Sync.VirtualFiles;
 using Microsoft.Extensions.Logging;
+using static Cotton.Sync.HeldSyncPaths;
 using static Cotton.Sync.SyncPathOperations;
 
 namespace Cotton.Sync
@@ -76,12 +77,7 @@ namespace Cotton.Sync
                 targets.Remove(source);
             }
 
-            ExcludeHeld(context.LocalDirectoriesByPath, held);
-            ExcludeHeld(context.RemoteDirectoriesByPath, held);
-            ExcludeHeld(context.DirectoryStateByPath, held);
-            ExcludeHeld(context.LocalFilesByPath, held);
-            ExcludeHeld(context.RemoteFilesByPath, held);
-            ExcludeHeld(context.FileStateByPath, held);
+            ExcludeHeld(context, held);
         }
 
         private static (string Source, string Target) GetConflictingBranches(string source, string target)
@@ -114,10 +110,7 @@ namespace Cotton.Sync
                     moves.Add((key, to));
                 }
             }
-            moves.AddRange(FindCloudMoves(context.DirectoryStateByPath, context.RemoteDirectoriesByPath,
-                state => state.RemoteNodeId, directory => directory.Node.Id));
-            moves.AddRange(FindCloudMoves(context.FileStateByPath, context.RemoteFilesByPath,
-                state => state.RemoteFileId, file => file.File.Id));
+            moves.AddRange(FindCloudMoves(context));
             int previousCount;
             do
             {
@@ -155,56 +148,6 @@ namespace Cotton.Sync
                 }
             }
             while (previousCount != held.Count);
-        }
-
-        private static IEnumerable<(string, string)> FindCloudMoves<T>(
-            Dictionary<string, SyncStateEntry> state, Dictionary<string, T> cloud,
-            Func<SyncStateEntry, Guid?> storedId, Func<T, Guid> currentId)
-        {
-            var displaced = state.Where(item => storedId(item.Value) is Guid id
-                    && (!cloud.TryGetValue(item.Key, out T? current) || currentId(current) != id))
-                .ToLookup(item => storedId(item.Value)!.Value, item => item.Key);
-            if (displaced.Count == 0)
-            {
-                yield break;
-            }
-            foreach ((string key, T item) in cloud)
-            {
-                foreach (string oldKey in displaced[currentId(item)])
-                {
-                    yield return (oldKey, key);
-                }
-            }
-        }
-
-        private static bool IsHeld(string key, HashSet<string> held)
-        {
-            ReadOnlySpan<char> remaining = key;
-            while (!remaining.IsEmpty)
-            {
-                if (held.GetAlternateLookup<ReadOnlySpan<char>>().Contains(remaining))
-                {
-                    return true;
-                }
-                int separator = remaining.LastIndexOf('/');
-                if (separator < 0)
-                {
-                    break;
-                }
-                remaining = remaining[..separator];
-            }
-            return false;
-        }
-
-        private static void ExcludeHeld<T>(Dictionary<string, T> entries, HashSet<string> held)
-        {
-            foreach (string key in entries.Keys)
-            {
-                if (IsHeld(key, held))
-                {
-                    entries.Remove(key);
-                }
-            }
         }
     }
 }
