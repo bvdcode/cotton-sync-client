@@ -167,5 +167,61 @@ namespace Cotton.Sync.Tests
             });
         }
 
+        [Test]
+        public async Task RunOnceAsync_PreservesBothFilesWhenLocalAndRemoteRenamesDiverge()
+        {
+            const string sourcePath = "Docs/original.txt";
+            const string localTargetPath = "Local/renamed.txt";
+            const string remoteTargetPath = "Remote/renamed.txt";
+            const string baselineContent = "baseline";
+            const string localContent = "local edit";
+            Guid remoteId = Guid.NewGuid();
+            WriteFile(localTargetPath, localContent);
+            LocalFileSnapshot local = LocalFile(localTargetPath, localContent);
+            NodeFileManifestDto remote = RemoteFile(
+                remoteTargetPath,
+                HashText(baselineContent),
+                remoteId,
+                baselineContent.Length);
+            FakeRemoteFileSynchronizer remoteFiles = new();
+            remoteFiles.Downloads[remoteId] = System.Text.Encoding.UTF8.GetBytes(baselineContent);
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(local),
+                RemoteTree(remote),
+                remoteFiles,
+                out SqliteSyncStateStore stateStore);
+            NodeFileManifestDto baseline = RemoteFile(
+                sourcePath,
+                remote.ContentHash,
+                remoteId,
+                remote.SizeBytes);
+            await InsertBaselineAsync(stateStore, sourcePath, baseline.ContentHash, baseline, baseline.SizeBytes);
+
+            SyncRunResult result = await engine.RunOnceAsync(
+                Pair(),
+                new SyncRunOptions
+                {
+                    Scope = SyncRunScope.ForLocalChangedPaths(
+                        [sourcePath, localTargetPath, remoteTargetPath],
+                        [],
+                        [new LocalPathRename(sourcePath, localTargetPath)]),
+                });
+
+            SyncStateEntry? localState = await stateStore.GetAsync("pair-a", localTargetPath);
+            SyncStateEntry? remoteState = await stateStore.GetAsync("pair-a", remoteTargetPath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(File.ReadAllText(Path.Combine(_root, localTargetPath)), Is.EqualTo(localContent));
+                Assert.That(File.ReadAllText(Path.Combine(_root, remoteTargetPath)), Is.EqualTo(baselineContent));
+                Assert.That(remoteFiles.Uploads.Select(upload => upload.RelativePath), Is.EqualTo(new[] { localTargetPath }));
+                Assert.That(remoteFiles.Uploads.Single().ExistingRemoteFile, Is.Null);
+                Assert.That(remoteFiles.DownloadCalls, Is.EqualTo(new[] { remoteId }));
+                Assert.That(localState?.RemoteFileId, Is.Not.EqualTo(remoteId));
+                Assert.That(remoteState?.RemoteFileId, Is.EqualTo(remoteId));
+                Assert.That(result.RequiresUserAction, Is.False);
+            });
+            Assert.That(await stateStore.GetAsync("pair-a", sourcePath), Is.Null);
+        }
+
     }
 }
