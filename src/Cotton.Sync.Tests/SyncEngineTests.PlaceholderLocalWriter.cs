@@ -37,6 +37,12 @@ namespace Cotton.Sync.Tests
                 await _writer.DeleteFileAsync(rootPath, relativePath, physicalFile, cancellationToken);
             }
 
+            public Task MoveFileAsync(string rootPath, string sourceRelativePath, string targetRelativePath,
+                CancellationToken cancellationToken = default)
+            {
+                return _writer.MoveFileAsync(rootPath, sourceRelativePath, targetRelativePath, cancellationToken);
+            }
+
             public Task CreateDirectoryAsync(string rootPath, string relativePath, CancellationToken cancellationToken = default)
             {
                 return _writer.CreateDirectoryAsync(rootPath, relativePath, cancellationToken);
@@ -84,6 +90,12 @@ namespace Cotton.Sync.Tests
                 }
 
                 await _writer.DeleteFileAsync(rootPath, relativePath, expectedLocalFile, cancellationToken);
+            }
+
+            public Task MoveFileAsync(string rootPath, string sourceRelativePath, string targetRelativePath,
+                CancellationToken cancellationToken = default)
+            {
+                return _writer.MoveFileAsync(rootPath, sourceRelativePath, targetRelativePath, cancellationToken);
             }
 
             public Task CreateDirectoryAsync(string rootPath, string relativePath, CancellationToken cancellationToken = default)

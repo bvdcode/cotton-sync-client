@@ -87,6 +87,10 @@ namespace Cotton.Sync.Tests
                 CancellationToken cancellationToken = default)
                 => _inner.DeleteFileAsync(rootPath, relativePath, expectedLocalFile, cancellationToken);
 
+            public Task MoveFileAsync(string rootPath, string sourceRelativePath, string targetRelativePath,
+                CancellationToken cancellationToken = default)
+                => _inner.MoveFileAsync(rootPath, sourceRelativePath, targetRelativePath, cancellationToken);
+
             public Task CreateDirectoryAsync(string rootPath, string relativePath, CancellationToken cancellationToken = default)
                 => _inner.CreateDirectoryAsync(rootPath, relativePath, cancellationToken);
 

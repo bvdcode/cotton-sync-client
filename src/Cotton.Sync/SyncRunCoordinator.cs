@@ -24,8 +24,7 @@ namespace Cotton.Sync
         SyncLocalFileMoveCoordinator localFileMoveCoordinator,
         ScopedVirtualFilesDirectoryDeleteExecutor scopedDirectoryDeleteExecutor,
         SyncDirectoryDeleteReconciler directoryDeleteReconciler,
-        ILocalFileSyncWriter localWriter,
-        ISyncStateStore stateStore,
+        SyncPathTypeConflictResolver pathTypeConflictResolver,
         ILogger logger)
     {
         public async Task<SyncRunContext> PrepareAsync(
@@ -99,7 +98,7 @@ namespace Cotton.Sync
                     context.FileStateByPath,
                     context.CancellationToken)
                 .ConfigureAwait(false);
-            await ResolveLocalDirectoryRemoteFileConflictsAsync(context).ConfigureAwait(false);
+            await pathTypeConflictResolver.ResolveAsync(context).ConfigureAwait(false);
             IReadOnlyList<string> directoryPathKeys = BuildDirectoryPathKeys(
                 context.LocalDirectoriesByPath.Keys,
                 context.RemoteDirectoriesByPath.Keys,
@@ -124,68 +123,6 @@ namespace Cotton.Sync
                 context.CancellationToken);
             await directoryReconciler.ReconcileWithoutBaselineAsync(directoryReconciliation).ConfigureAwait(false);
             return directoryPathKeys;
-        }
-
-        private async Task ResolveLocalDirectoryRemoteFileConflictsAsync(SyncRunContext context)
-        {
-            foreach ((string key, LocalDirectorySnapshot localDirectory) in context.LocalDirectoriesByPath.ToArray())
-            {
-                if (!context.RemoteFilesByPath.ContainsKey(key))
-                {
-                    continue;
-                }
-
-                string relativePath = localDirectory.RelativePath;
-                bool hasLocalEntries = Directory.Exists(localDirectory.FullPath)
-                    && Directory.EnumerateFileSystemEntries(localDirectory.FullPath).Any();
-                if (hasLocalEntries)
-                {
-                    string conflictPath = localWriter.CreateConflictRelativePath(
-                        context.SyncPair.LocalRootPath,
-                        relativePath,
-                        DateTime.UtcNow);
-                    await localWriter.MoveDirectoryAsync(
-                            context.SyncPair.LocalRootPath,
-                            relativePath,
-                            conflictPath,
-                            context.CancellationToken)
-                        .ConfigureAwait(false);
-                    SyncActivityReporter.Record(
-                        context.Result,
-                        context.Options,
-                        SyncActivityKind.Conflict,
-                        relativePath,
-                        "Local folder was preserved as " + conflictPath + " before applying the remote file.");
-                }
-                else
-                {
-                    await localWriter.DeleteDirectoryAsync(
-                            context.SyncPair.LocalRootPath,
-                            relativePath,
-                            context.CancellationToken)
-                        .ConfigureAwait(false);
-                }
-
-                RemovePathSubtree(context.LocalDirectoriesByPath, key);
-                RemovePathSubtree(context.LocalFilesByPath, key);
-                RemovePathSubtree(context.DirectoryStateByPath, key);
-                RemovePathSubtree(context.FileStateByPath, key);
-                await stateStore.DeleteByPathPrefixAsync(
-                        context.SyncPair.SyncPairId,
-                        relativePath,
-                        context.CancellationToken)
-                    .ConfigureAwait(false);
-            }
-        }
-
-        private static void RemovePathSubtree<T>(IDictionary<string, T> entries, string directoryKey)
-        {
-            foreach (string key in entries.Keys
-                         .Where(key => IsSameOrDescendantPathKey(key, directoryKey))
-                         .ToArray())
-            {
-                entries.Remove(key);
-            }
         }
 
         public async Task<SyncDeletePlan> BuildDeletePlanAsync(SyncRunContext context)

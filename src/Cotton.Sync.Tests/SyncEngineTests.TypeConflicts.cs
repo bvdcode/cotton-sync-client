@@ -119,5 +119,81 @@ namespace Cotton.Sync.Tests
                 Assert.That(entry?.Kind, Is.EqualTo(SyncEntryKind.File));
             });
         }
+
+        [Test]
+        public async Task RunOnceAsync_RemoteDirectoryPreservesLocalFileAsConflict()
+        {
+            const string relativePath = "Shared/item";
+            WriteFile(relativePath, "local");
+            LocalFileSnapshot local = LocalFile(relativePath, "local");
+            RemoteDirectorySnapshot remoteDirectory = RemoteDirectory(relativePath);
+            RemoteTreeSnapshot remoteTree = EmptyRemoteTree();
+            remoteTree.Directories.Add(remoteDirectory);
+            FakeLocalFileScanner scanner = new(local);
+            SyncEngine engine = CreateEngine(
+                scanner,
+                remoteTree,
+                new FakeRemoteFileSynchronizer(),
+                out SqliteSyncStateStore stateStore,
+                new FakeRemoteDirectorySynchronizer());
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            SyncStateEntry? entry = await stateStore.GetAsync("pair-a", relativePath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(Directory.Exists(Path.Combine(_root, relativePath.Replace('/', Path.DirectorySeparatorChar))), Is.True);
+                Assert.That(Directory.GetFiles(_root, "*Cotton conflict*", SearchOption.AllDirectories), Has.Length.EqualTo(1));
+                Assert.That(File.ReadAllText(Directory.GetFiles(_root, "*Cotton conflict*", SearchOption.AllDirectories)[0]), Is.EqualTo("local"));
+                Assert.That(result.Activities.Select(activity => activity.Kind), Is.EqualTo(new[]
+                {
+                    SyncActivityKind.Conflict,
+                    SyncActivityKind.Downloaded,
+                }));
+                Assert.That(entry?.Kind, Is.EqualTo(SyncEntryKind.Directory));
+            });
+        }
+
+        [Test]
+        public async Task RunOnceAsync_RemoteDirectoryWithChildPreservesLocalFileAsConflict()
+        {
+            const string relativePath = "Shared/item";
+            const string childPath = relativePath + "/remote.txt";
+            WriteFile(relativePath, "local");
+            LocalFileSnapshot local = LocalFile(relativePath, "local");
+            RemoteDirectorySnapshot remoteDirectory = RemoteDirectory(relativePath);
+            NodeFileManifestDto remoteFile = RemoteFile(childPath, HashText("remote"), sizeBytes: 6);
+            remoteFile.NodeId = remoteDirectory.Node.Id;
+            RemoteTreeSnapshot remoteTree = EmptyRemoteTree();
+            remoteTree.Directories.Add(remoteDirectory);
+            remoteTree.Files.Add(new RemoteFileSnapshot
+            {
+                RelativePath = childPath,
+                File = remoteFile,
+            });
+            FakeRemoteFileSynchronizer remoteFiles = new()
+            {
+                Downloads = { [remoteFile.Id] = Encoding.UTF8.GetBytes("remote") },
+            };
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(local),
+                remoteTree,
+                remoteFiles,
+                out SqliteSyncStateStore stateStore,
+                new FakeRemoteDirectorySynchronizer());
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            string childFullPath = Path.Combine(_root, childPath.Replace('/', Path.DirectorySeparatorChar));
+            SyncStateEntry? entry = await stateStore.GetAsync("pair-a", relativePath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(File.ReadAllText(childFullPath), Is.EqualTo("remote"));
+                Assert.That(Directory.GetFiles(_root, "*Cotton conflict*", SearchOption.AllDirectories), Has.Length.EqualTo(1));
+                Assert.That(result.Activities.Select(activity => activity.Kind), Does.Contain(SyncActivityKind.Conflict));
+                Assert.That(result.Activities.Count(activity => activity.Kind == SyncActivityKind.Downloaded), Is.EqualTo(2));
+                Assert.That(entry?.Kind, Is.EqualTo(SyncEntryKind.Directory));
+            });
+        }
     }
 }

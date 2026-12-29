@@ -159,6 +159,49 @@ namespace Cotton.Sync.Local
         }
 
         /// <inheritdoc />
+        public Task MoveFileAsync(
+            string rootPath,
+            string sourceRelativePath,
+            string targetRelativePath,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(rootPath);
+            cancellationToken.ThrowIfCancellationRequested();
+            string normalizedSourcePath = NormalizeWritablePath(sourceRelativePath);
+            string normalizedTargetPath = NormalizeWritablePath(targetRelativePath);
+            string fullRoot = Path.GetFullPath(rootPath);
+            string sourcePath = Path.Combine(
+                fullRoot,
+                normalizedSourcePath.Replace('/', Path.DirectorySeparatorChar));
+            string targetPath = Path.Combine(
+                fullRoot,
+                normalizedTargetPath.Replace('/', Path.DirectorySeparatorChar));
+            if (!TryGetExistingAttributes(sourcePath, out FileAttributes sourceAttributes))
+            {
+                throw new FileNotFoundException("Local file move source does not exist: " + normalizedSourcePath, sourcePath);
+            }
+
+            if ((sourceAttributes & FileAttributes.Directory) != 0)
+            {
+                throw new IOException("Local file move source is a directory: " + normalizedSourcePath);
+            }
+
+            if (TryGetExistingAttributes(targetPath, out _))
+            {
+                throw new IOException("Local file move target already exists: " + normalizedTargetPath);
+            }
+
+            string? targetParent = Path.GetDirectoryName(targetPath);
+            if (!string.IsNullOrWhiteSpace(targetParent))
+            {
+                Directory.CreateDirectory(targetParent);
+            }
+
+            File.Move(sourcePath, targetPath);
+            return Task.CompletedTask;
+        }
+
+        /// <inheritdoc />
         public Task CreateDirectoryAsync(string rootPath, string relativePath, CancellationToken cancellationToken = default)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(rootPath);

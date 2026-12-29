@@ -31,6 +31,15 @@ namespace Cotton.Sync.Local
             CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// Moves a local file to a new relative path without reading its content.
+        /// </summary>
+        Task MoveFileAsync(
+            string rootPath,
+            string sourceRelativePath,
+            string targetRelativePath,
+            CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Creates a local directory if it does not exist.
         /// </summary>
         Task CreateDirectoryAsync(string rootPath, string relativePath, CancellationToken cancellationToken = default);
