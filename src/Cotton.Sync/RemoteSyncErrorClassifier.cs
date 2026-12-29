@@ -8,6 +8,8 @@ namespace Cotton.Sync
 {
     internal static class RemoteSyncErrorClassifier
     {
+        private const HttpStatusCode TooEarlyStatusCode = (HttpStatusCode)425;
+
         public static bool IsPreconditionFailed(HttpRequestException exception)
         {
             return exception.StatusCode == HttpStatusCode.PreconditionFailed;
@@ -34,6 +36,7 @@ namespace Cotton.Sync
             {
                 null => true,
                 HttpStatusCode.RequestTimeout => true,
+                TooEarlyStatusCode => true,
                 HttpStatusCode.InternalServerError => true,
                 HttpStatusCode.Locked => true,
                 HttpStatusCode.BadGateway => true,
