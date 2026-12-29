@@ -80,6 +80,27 @@ namespace Cotton.Sync.Tests.Local
         }
 
         [Test]
+        public async Task WriteFileAsync_CompletesForLongPortableRelativeFileName()
+        {
+            string relativePath = "Docs/" + new string('a', 220) + ".txt";
+            AtomicLocalFileSyncWriter writer = new();
+
+            await writer.WriteFileAsync(
+                _root,
+                relativePath,
+                async (stream, cancellationToken) =>
+                    await stream.WriteAsync(Encoding.UTF8.GetBytes("long-name"), cancellationToken));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(ReadFile(relativePath), Is.EqualTo("long-name"));
+                Assert.That(
+                    Directory.GetFiles(Path.Combine(_root, ".cotton-sync", "tmp"), "*.download", SearchOption.AllDirectories),
+                    Is.Empty);
+            });
+        }
+
+        [Test]
         public async Task DeleteFileAsync_MovesFileToDeletedQuarantineAndPreservesParentDirectory()
         {
             string relativePath = "Docs/file.txt";
