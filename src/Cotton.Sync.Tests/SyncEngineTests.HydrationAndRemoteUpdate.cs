@@ -10,6 +10,36 @@ namespace Cotton.Sync.Tests
 {
     public partial class SyncEngineTests
     {
+        [Test]
+        public async Task RunOnceAsync_RemoteEmptyFileUpdateDownloadsNewContent()
+        {
+            const string relativePath = "Docs/empty.xlsx";
+            Guid remoteFileId = Guid.NewGuid();
+            NodeFileManifestDto emptyRemote = RemoteFile(relativePath, HashText(string.Empty), remoteFileId, sizeBytes: 0);
+            NodeFileManifestDto populatedRemote = RemoteFile(relativePath, HashText("server-content"), remoteFileId, sizeBytes: 14);
+            LocalFileSnapshot local = LocalFile(relativePath, string.Empty);
+            WriteFile(relativePath, string.Empty);
+            FakeLocalFileScanner scanner = new(local);
+            FakeRemoteFileSynchronizer remoteFiles = new();
+            remoteFiles.Downloads[remoteFileId] = [];
+            SyncEngine engine = CreateEngine(scanner, remoteFiles, out SqliteSyncStateStore stateStore, RemoteTree(emptyRemote), RemoteTree(populatedRemote));
+
+            await engine.RunOnceAsync(Pair());
+
+            remoteFiles.Downloads[remoteFileId] = Encoding.UTF8.GetBytes("server-content");
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            SyncStateEntry? state = await stateStore.GetAsync("pair-a", relativePath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.RequiresUserAction, Is.False);
+                Assert.That(remoteFiles.DownloadCalls, Is.EqualTo(new[] { remoteFileId }));
+                Assert.That(File.ReadAllText(Path.Combine(_root, relativePath)), Is.EqualTo("server-content"));
+                Assert.That(state?.RemoteContentHash, Is.EqualTo(populatedRemote.ContentHash));
+                Assert.That(state?.LocalContentHash, Is.EqualTo(populatedRemote.ContentHash));
+            });
+        }
+
         [TestCase(SyncPlaceholderHydrationState.RemoteOnly, false)]
         [TestCase(SyncPlaceholderHydrationState.Dehydrated, false)]
         [TestCase(SyncPlaceholderHydrationState.RemoteOnly, true)]
