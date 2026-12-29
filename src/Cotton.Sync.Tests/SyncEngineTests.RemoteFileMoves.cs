@@ -5,13 +5,16 @@ using Cotton.Files;
 using Cotton.Sync.Local;
 using Cotton.Sync.Remote;
 using Cotton.Sync.State;
+using Cotton.Sync.VirtualFiles;
 
 namespace Cotton.Sync.Tests
 {
     public partial class SyncEngineTests
     {
-        [Test]
-        public async Task RunOnceAsync_FollowsMultipleRemoteFileMovesByStableIds()
+        [TestCase(SyncPairMaterializationMode.FullMirror)]
+        [TestCase(SyncPairMaterializationMode.WindowsVirtualFiles)]
+        public async Task RunOnceAsync_FollowsMultipleRemoteFileMovesByStableIds(
+            SyncPairMaterializationMode materializationMode)
         {
             const string firstSourcePath = "Inbox/first.txt";
             const string firstTargetPath = "Archive/first.txt";
@@ -51,9 +54,18 @@ namespace Cotton.Sync.Tests
                 RemoteFile(secondSourcePath, secondLocal.ContentHash, secondId, secondLocal.SizeBytes),
                 secondLocal.SizeBytes);
 
-            SyncRunResult result = await engine.RunOnceAsync(Pair());
+            SyncRunResult result = await engine.RunOnceAsync(Pair(materializationMode));
 
             IReadOnlyList<SyncStateEntry> state = await stateStore.LoadPairAsync("pair-a");
+            SyncActivityKind[] expectedActivities = materializationMode switch
+            {
+                SyncPairMaterializationMode.FullMirror =>
+                [SyncActivityKind.Moved, SyncActivityKind.Moved],
+                SyncPairMaterializationMode.WindowsVirtualFiles =>
+                [SyncActivityKind.Moved, SyncActivityKind.Moved,
+                    SyncActivityKind.Converged, SyncActivityKind.Converged],
+                _ => throw new ArgumentOutOfRangeException(nameof(materializationMode), materializationMode, null),
+            };
             Assert.Multiple(() =>
             {
                 Assert.That(File.Exists(Path.Combine(_root, firstSourcePath)), Is.False);
@@ -69,12 +81,7 @@ namespace Cotton.Sync.Tests
                 Assert.That(remoteFiles.Moves, Is.Empty);
                 Assert.That(remoteFiles.DownloadCalls, Is.Empty);
                 Assert.That(remoteFiles.Uploads, Is.Empty);
-                Assert.That(result.Activities.Select(activity => activity.Kind),
-                    Is.EqualTo(new[]
-                    {
-                        SyncActivityKind.Moved,
-                        SyncActivityKind.Moved,
-                    }));
+                Assert.That(result.Activities.Select(activity => activity.Kind), Is.EqualTo(expectedActivities));
                 Assert.That(result.RequiresUserAction, Is.False);
             });
         }
