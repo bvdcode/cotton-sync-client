@@ -110,8 +110,9 @@ namespace Cotton.Sync.Tests
             root.Node.Name = to;
             child.Node.ParentId = group.Node.Id;
             updated.Files.Add(new RemoteFileSnapshot { RelativePath = childTo + name, File = file });
+            SqliteSyncStateStore restartedStore = new(_databasePath);
             SyncEngine restarted = new(scanner, new DescendantPathRemoteTreeCrawler(updated), files,
-                new SqliteSyncStateStore(_databasePath), remoteDirectories: folders, remoteFilePlaceholderWriter: writer);
+                restartedStore, remoteDirectories: folders, remoteFilePlaceholderWriter: writer);
             SyncRunResult second = await restarted.RunOnceAsync(pair);
             Assert.Multiple(() =>
             {
@@ -125,6 +126,9 @@ namespace Cotton.Sync.Tests
                 Assert.That(files.DownloadCalls, Is.Empty);
                 Assert.That(files.Moves, Is.Empty);
             });
+            IReadOnlyList<SyncStateEntry> finalState = await restartedStore.LoadPairAsync("pair-a");
+            Assert.That(finalState.Select(entry => entry.RelativePath), Is.EquivalentTo(
+                new[] { to, to + "/Sorted", childTo, childTo + name }));
             if (!online)
             {
                 Assert.That(await File.ReadAllTextAsync(Path.Combine(_root, childTo + name)), Is.EqualTo(body));
