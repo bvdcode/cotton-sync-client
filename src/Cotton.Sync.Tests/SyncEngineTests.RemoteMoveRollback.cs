@@ -6,14 +6,18 @@ using Cotton.Files;
 using Cotton.Nodes;
 using Cotton.Sync.Local;
 using Cotton.Sync.State;
+using Cotton.Sync.VirtualFiles;
 
 namespace Cotton.Sync.Tests
 {
     public partial class SyncEngineTests
     {
-        [TestCase(HttpStatusCode.Forbidden)]
-        [TestCase(HttpStatusCode.InsufficientStorage)]
-        public async Task RunOnceAsync_RestoresLocalRenameWhenRemoteMoveIsRejected(HttpStatusCode statusCode)
+        [TestCase(HttpStatusCode.Forbidden, SyncPairMaterializationMode.FullMirror)]
+        [TestCase(HttpStatusCode.InsufficientStorage, SyncPairMaterializationMode.FullMirror)]
+        [TestCase(HttpStatusCode.Forbidden, SyncPairMaterializationMode.WindowsVirtualFiles)]
+        [TestCase(HttpStatusCode.InsufficientStorage, SyncPairMaterializationMode.WindowsVirtualFiles)]
+        public async Task RunOnceAsync_RestoresLocalRenameWhenRemoteMoveIsRejected(
+            HttpStatusCode statusCode, SyncPairMaterializationMode materializationMode)
         {
             const string sourcePath = "shared/source.txt";
             const string targetPath = "own/renamed.txt";
@@ -31,7 +35,7 @@ namespace Cotton.Sync.Tests
             await InsertBaselineAsync(stateStore, sourcePath, remote.ContentHash, remote, local.SizeBytes);
 
             SyncRunResult result = await engine.RunOnceAsync(
-                Pair(),
+                Pair(materializationMode),
                 new SyncRunOptions
                 {
                     Scope = SyncRunScope.ForLocalChangedPaths(
