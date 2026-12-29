@@ -34,7 +34,7 @@ Extended live load validation synchronized 2000 small files and one 1 GiB random
 
 Eight active-transfer cases cover overwrite, deletion, file rename and parent-directory rename during upload and during a receiver's download. Restart during upload, pause/resume and recovery from interrupted HTTP requests passed. A separate full-desktop check disconnected the virtual machine's network adapter, created local and cloud changes during the outage, and verified automatic recovery with exact uploaded content after reconnection.
 
-Two receiving-side cases edit a file during download using an in-place write or atomic replacement, retaining its size and modification time. Both byte versions are preserved; after resolving the conflicting names, both clients converge to exact content. Conflicting edits require resolution rather than silently replacing either version.
+Two receiving-side cases edit a file during download using an in-place write or atomic replacement, retaining its size and modification time. Both byte versions are preserved; after resolving the conflicting names, both clients converge to exact content. For conflicting edits the cloud version keeps the original name and the local version is uploaded as a conflict copy.
 
 Download recovery checks cover a remote version changing between chunks, a socket reset after a partial response, and an interrupted synchronization started by a server event. A changed remote version preserves the previous local file and baseline until a fresh download completes. Temporary failures retry automatically for the affected folder; successful folders and permission failures are not repeatedly retried.
 

@@ -23,6 +23,7 @@ namespace Cotton.Sync.Tests
         {
             const string relativePath = "Docs/conflict.txt";
             byte[] remoteContent = Encoding.UTF8.GetBytes("remote-content");
+            WriteFile(relativePath, new string('x', 1024));
             LocalFileSnapshot local = new LocalFileSnapshot
             {
                 RelativePath = relativePath,
@@ -185,21 +186,21 @@ namespace Cotton.Sync.Tests
                 Assert.That(remoteFiles.Uploads, Is.Empty);
                 Assert.That(remoteFiles.DownloadCalls, Is.EqualTo(new[] { changedRemote.Id }));
                 Assert.That(result.Activities.Select(activity => activity.Kind), Is.EqualTo(new[] { SyncActivityKind.Conflict }));
-                Assert.That(File.ReadAllText(Path.Combine(_root, "Docs", "hydrated-conflict.txt")), Is.EqualTo("local-new-content"));
+                Assert.That(File.ReadAllText(Path.Combine(_root, "Docs", "hydrated-conflict.txt")), Is.EqualTo("remote-new-content"));
                 Assert.That(conflictFiles, Has.Length.EqualTo(1));
-                Assert.That(File.ReadAllText(conflictFiles[0]), Is.EqualTo("remote-new-content"));
+                Assert.That(File.ReadAllText(conflictFiles[0]), Is.EqualTo("local-new-content"));
                 Assert.That(materializationObserver.FileMaterializationRequests, Has.Count.EqualTo(1));
                 Assert.That(
                     materializationObserver.FileMaterializationRequests[0].RelativePath,
-                    Does.Contain("Cotton conflict"));
+                    Is.EqualTo(relativePath));
                 Assert.That(
                     materializationObserver.FileMaterializationRequests[0].RemoteFile.Id,
                     Is.EqualTo(changedRemote.Id));
-                Assert.That(materializationObserver.FileExistsWhenMaterializationRequested, Is.EqualTo(new[] { false }));
+                Assert.That(materializationObserver.FileExistsWhenMaterializationRequested, Is.EqualTo(new[] { true }));
                 Assert.That(materializationObserver.CompletedFileMaterializationRequests, Has.Count.EqualTo(1));
                 Assert.That(materializationObserver.FileExistsWhenMaterializationCompleted, Is.EqualTo(new[] { true }));
                 Assert.That(entry, Is.Not.Null);
-                Assert.That(entry!.LocalContentHash, Is.EqualTo(local.ContentHash));
+                Assert.That(entry!.LocalContentHash, Is.EqualTo(changedRemote.ContentHash));
                 Assert.That(entry.RemoteContentHash, Is.EqualTo(changedRemote.ContentHash));
             });
         }
@@ -248,9 +249,9 @@ namespace Cotton.Sync.Tests
                 Assert.That(remoteFiles.Uploads, Is.Empty);
                 Assert.That(remoteFiles.DownloadCalls, Is.EqualTo(new[] { changedRemote.Id }));
                 Assert.That(result.Activities.Select(activity => activity.Kind), Is.EqualTo(new[] { SyncActivityKind.Conflict }));
-                Assert.That(File.ReadAllText(Path.Combine(_root, "Docs", "hydrated-near-simultaneous.txt")), Is.EqualTo("local-edit"));
+                Assert.That(File.ReadAllText(Path.Combine(_root, "Docs", "hydrated-near-simultaneous.txt")), Is.EqualTo("remote-edit"));
                 Assert.That(conflictFiles, Has.Length.EqualTo(1));
-                Assert.That(File.ReadAllText(conflictFiles[0]), Is.EqualTo("remote-edit"));
+                Assert.That(File.ReadAllText(conflictFiles[0]), Is.EqualTo("local-edit"));
             });
         }
 

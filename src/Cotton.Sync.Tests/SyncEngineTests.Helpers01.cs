@@ -228,9 +228,9 @@ namespace Cotton.Sync.Tests
             else if (localState == MatrixFileState.Changed && remoteState == MatrixFileState.Changed)
             {
                 string[] conflictFiles = Directory.GetFiles(_root, "*Cotton conflict*", SearchOption.AllDirectories);
-                Assert.That(File.ReadAllText(fullPath), Is.EqualTo("local-changed"));
+                Assert.That(File.ReadAllText(fullPath), Is.EqualTo("remote-changed"));
                 Assert.That(conflictFiles, Has.Length.EqualTo(1));
-                Assert.That(File.ReadAllText(conflictFiles[0]), Is.EqualTo("remote-changed"));
+                Assert.That(File.ReadAllText(conflictFiles[0]), Is.EqualTo("local-changed"));
             }
             else if (localState == MatrixFileState.Missing && remoteState == MatrixFileState.Changed)
             {

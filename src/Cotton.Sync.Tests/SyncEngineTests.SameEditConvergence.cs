@@ -109,9 +109,9 @@ namespace Cotton.Sync.Tests
             {
                 Assert.That(result.RequiresUserAction, Is.False, result.ActionRequiredMessage);
                 Assert.That(result.Activities.Select(activity => activity.Kind), Is.EqualTo(new[] { SyncActivityKind.Conflict }));
-                Assert.That(File.ReadAllText(Path.Combine(_root, relativePath)), Is.EqualTo(localContent));
+                Assert.That(File.ReadAllText(Path.Combine(_root, relativePath)), Is.EqualTo(remoteContent));
                 Assert.That(conflictFiles, Has.Length.EqualTo(1));
-                Assert.That(File.ReadAllText(conflictFiles[0]), Is.EqualTo(remoteContent));
+                Assert.That(File.ReadAllText(conflictFiles[0]), Is.EqualTo(localContent));
                 Assert.That(remoteFiles.Uploads, Is.Empty);
             });
         }

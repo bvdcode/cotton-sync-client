@@ -8,7 +8,8 @@ namespace Cotton.Sync
         bool RemoteDeleted,
         bool LocalChanged,
         bool RemoteChanged,
-        bool BaselineDiverged)
+        bool BaselineDiverged,
+        bool HasUnresolvedConflict)
     {
         public bool HasChanges => LocalDeleted || RemoteDeleted || LocalChanged || RemoteChanged;
     }

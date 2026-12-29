@@ -128,11 +128,11 @@ namespace Cotton.Sync.Tests
             string[] conflictPaths = Directory.GetFiles(_root, "* (Cotton conflict *).txt");
             Assert.Multiple(() =>
             {
-                Assert.That(File.ReadAllText(Path.Combine(_root, relativePath)), Is.EqualTo("new local version"));
-                Assert.That(conflictPaths.Select(File.ReadAllText), Is.EqualTo(new[] { "remote version" }));
+                Assert.That(File.ReadAllText(Path.Combine(_root, relativePath)), Is.EqualTo("remote version"));
+                Assert.That(conflictPaths.Select(File.ReadAllText), Is.EqualTo(new[] { "new local version" }));
                 Assert.That(retryResult.Activities.Select(activity => activity.Kind), Is.EqualTo(new[] { SyncActivityKind.Conflict }));
-                Assert.That(retryResult.DeferredLocalPaths, Is.Empty);
-                Assert.That(retryEntry!.LocalContentHash, Is.EqualTo(HashText("new local version")));
+                Assert.That(retryResult.DeferredLocalPaths, Is.EqualTo(conflictPaths.Select(Path.GetFileName)));
+                Assert.That(retryEntry!.LocalContentHash, Is.EqualTo(remote.ContentHash));
                 Assert.That(retryEntry.RemoteContentHash, Is.EqualTo(remote.ContentHash));
             });
         }

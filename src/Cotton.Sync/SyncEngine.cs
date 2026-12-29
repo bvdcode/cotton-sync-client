@@ -175,9 +175,12 @@ namespace Cotton.Sync
                 _remoteFiles,
                 _remoteFileMaterializationObserver,
                 _remotePathLookupCrawler);
+            _fileMaterializer = new SyncFileMaterializer(
+                _remoteFilePlaceholderWriter,
+                _stateStore,
+                _fileTransfer);
             _conflictResolver = new SyncFileConflictResolver(
-                _contentHashResolver,
-                _localWriter,
+                _fileMaterializer,
                 _fileTransfer,
                 _stateStore);
             _fileUploadExecutor = new SyncFileUploadExecutor(
@@ -186,10 +189,6 @@ namespace Cotton.Sync
                 _conflictResolver,
                 _stateStore,
                 _logger);
-            _fileMaterializer = new SyncFileMaterializer(
-                _remoteFilePlaceholderWriter,
-                _stateStore,
-                _fileTransfer);
             _fileDeleteExecutor = new SyncFileDeleteExecutor(
                 _remoteFiles,
                 _localWriter,

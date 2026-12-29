@@ -91,9 +91,9 @@ namespace Cotton.Sync.Tests
             {
                 Assert.That(remoteFiles.DownloadCalls, Is.EqualTo(new[] { fileId }));
                 Assert.That(remoteFiles.Uploads, Is.Empty);
-                Assert.That(File.ReadAllText(Path.Combine(_root, targetFilePath)), Is.EqualTo(oldContent));
+                Assert.That(File.ReadAllText(Path.Combine(_root, targetFilePath)), Is.EqualTo(newContent));
                 Assert.That(conflictFiles, Has.Length.EqualTo(1));
-                Assert.That(File.ReadAllText(conflictFiles[0]), Is.EqualTo(newContent));
+                Assert.That(File.ReadAllText(conflictFiles[0]), Is.EqualTo(oldContent));
                 Assert.That(sourceEntry, Is.Null);
                 Assert.That(targetEntry?.RemoteNodeId, Is.EqualTo(rootId));
                 Assert.That(fileEntry?.RemoteFileId, Is.EqualTo(fileId));

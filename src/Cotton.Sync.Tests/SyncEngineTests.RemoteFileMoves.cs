@@ -268,9 +268,9 @@ namespace Cotton.Sync.Tests
             SyncStateEntry? state = await stateStore.GetAsync("pair-a", targetPath);
             Assert.Multiple(() =>
             {
-                Assert.That(File.ReadAllText(Path.Combine(_root, targetPath)), Is.EqualTo(localContent));
+                Assert.That(File.ReadAllText(Path.Combine(_root, targetPath)), Is.EqualTo(remoteContent));
                 Assert.That(conflicts, Has.Length.EqualTo(1));
-                Assert.That(File.ReadAllText(conflicts.Single()), Is.EqualTo(remoteContent));
+                Assert.That(File.ReadAllText(conflicts.Single()), Is.EqualTo(localContent));
                 Assert.That(remoteFiles.Uploads, Is.Empty);
                 Assert.That(remoteFiles.Deletes, Is.Empty);
                 Assert.That(result.Activities.Select(activity => activity.Kind),

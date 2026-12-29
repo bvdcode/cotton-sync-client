@@ -4,14 +4,14 @@
 using Cotton.Files;
 using Cotton.Sync.Local;
 using Cotton.Sync.State;
+using static Cotton.Sync.LocalUploadPolicy;
 using static Cotton.Sync.SyncBaselineFactory;
 using static Cotton.Sync.SyncTransferPlanner;
 
 namespace Cotton.Sync
 {
     internal class SyncFileConflictResolver(
-        SyncLocalContentHashResolver contentHashResolver,
-        ILocalFileSyncWriter localWriter,
+        SyncFileMaterializer fileMaterializer,
         SyncRemoteFileTransfer fileTransfer,
         ISyncStateStore stateStore)
     {
@@ -24,19 +24,22 @@ namespace Cotton.Sync
             NodeFileManifestDto? remoteFile,
             CancellationToken cancellationToken)
         {
-            string? details = null;
             if (local is not null && remoteFile is not null)
             {
-                details = await PreserveDivergedConflictAsync(
+                await PreserveDivergedConflictAsync(
                         syncPair,
                         options,
+                        result,
                         relativePath,
                         local,
                         remoteFile,
                         cancellationToken)
                     .ConfigureAwait(false);
+                return;
             }
-            else if (local is not null)
+
+            string? details = null;
+            if (local is not null)
             {
                 details = await PreserveRemoteDeletionConflictAsync(
                         syncPair,
@@ -60,33 +63,30 @@ namespace Cotton.Sync
             SyncActivityReporter.ReportActivity(result, options, SyncActivityKind.Conflict, relativePath, details);
         }
 
-        private async Task<string> PreserveDivergedConflictAsync(
+        private async Task PreserveDivergedConflictAsync(
             SyncPair syncPair,
             SyncRunOptions options,
+            SyncRunResult result,
             string relativePath,
             LocalFileSnapshot local,
             NodeFileManifestDto remoteFile,
             CancellationToken cancellationToken)
         {
-            await contentHashResolver.EnsureAsync(local, options, cancellationToken).ConfigureAwait(false);
-            string conflictPath = localWriter.CreateConflictRelativePath(
-                syncPair.LocalRootPath,
-                relativePath,
-                DateTime.UtcNow);
-            EnsureEnoughLocalFreeSpace(syncPair.LocalRootPath, conflictPath, remoteFile.SizeBytes);
-            await fileTransfer.WriteMaterializedRemoteFileAsync(
+            if (ShouldDefer(local, options, out TimeSpan remainingQuietTime))
+            {
+                ReportDeferred(result, options, relativePath, remainingQuietTime);
+                return;
+            }
+
+            await fileMaterializer.DownloadAsync(
                     syncPair,
                     options,
-                    conflictPath,
+                    result,
                     relativePath,
                     remoteFile,
-                    cancellationToken)
+                    cancellationToken,
+                    expectedLocalContentHash: remoteFile.ContentHash)
                 .ConfigureAwait(false);
-            await stateStore.UpsertAsync(
-                    BuildBaseline(syncPair, relativePath, local.ContentHash, local.LastWriteUtc, local.SizeBytes, remoteFile),
-                    cancellationToken)
-                .ConfigureAwait(false);
-            return "Remote version saved as " + conflictPath;
         }
 
         private async Task<string> PreserveRemoteDeletionConflictAsync(
