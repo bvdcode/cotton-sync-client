@@ -50,5 +50,33 @@ namespace Cotton.Sync.Tests
                 Assert.That(state?.RemoteContentHash, Is.EqualTo(editedRemote.ContentHash));
             });
         }
+
+        [Test]
+        public async Task RunOnceAsync_WhenRemoteRewritesSameContentKeepsLocalWithoutTransfer()
+        {
+            const string relativePath = "Docs/same-content.txt";
+            const string content = "stable content";
+            Guid remoteFileId = Guid.NewGuid();
+            NodeFileManifestDto baselineRemote = RemoteFile(relativePath, HashText(content), remoteFileId);
+            NodeFileManifestDto rewrittenRemote = RemoteFile(relativePath, HashText(content), remoteFileId);
+            rewrittenRemote.UpdatedAt = baselineRemote.UpdatedAt.AddMinutes(1);
+            WriteFile(relativePath, content);
+            LocalFileSnapshot local = LocalFile(relativePath, content);
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(local),
+                RemoteTree(rewrittenRemote),
+                new FakeRemoteFileSynchronizer(),
+                out SqliteSyncStateStore stateStore);
+            await InsertBaselineAsync(stateStore, relativePath, baselineRemote.ContentHash, baselineRemote);
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.RequiresUserAction, Is.False, result.ActionRequiredMessage);
+                Assert.That(result.Activities, Is.Empty);
+                Assert.That(File.ReadAllText(Path.Combine(_root, relativePath)), Is.EqualTo(content));
+            });
+        }
     }
 }
