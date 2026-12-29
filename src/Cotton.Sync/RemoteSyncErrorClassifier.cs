@@ -2,6 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using System.Net;
+using Cotton.Sdk;
 
 namespace Cotton.Sync
 {
@@ -19,10 +20,22 @@ namespace Cotton.Sync
 
         public static bool IsTransient(HttpRequestException exception)
         {
-            return exception.StatusCode switch
+            return IsTransientStatusCode(exception.StatusCode);
+        }
+
+        public static bool IsTransient(CottonApiException exception)
+        {
+            return IsTransientStatusCode(exception.StatusCode);
+        }
+
+        private static bool IsTransientStatusCode(HttpStatusCode? statusCode)
+        {
+            return statusCode switch
             {
                 null => true,
                 HttpStatusCode.RequestTimeout => true,
+                HttpStatusCode.InternalServerError => true,
+                HttpStatusCode.Locked => true,
                 HttpStatusCode.BadGateway => true,
                 HttpStatusCode.ServiceUnavailable => true,
                 HttpStatusCode.GatewayTimeout => true,

@@ -4,6 +4,7 @@
 using Cotton.Sync.Local;
 using Cotton.Sync.Remote;
 using Cotton.Sync.State;
+using Cotton.Sdk;
 using static Cotton.Sync.LocalUploadPolicy;
 using static Cotton.Sync.SyncFileStateEvaluator;
 using static Cotton.Sync.SyncPathOperations;
@@ -95,6 +96,14 @@ namespace Cotton.Sync
                 {
                     ReportUnavailable(context.Result, context.Options, relativePath, exception);
                 }
+                catch (HttpRequestException exception) when (RemoteSyncErrorClassifier.IsTransient(exception))
+                {
+                    ReportTransientFailure(context, relativePath);
+                }
+                catch (CottonApiException exception) when (RemoteSyncErrorClassifier.IsTransient(exception))
+                {
+                    ReportTransientFailure(context, relativePath);
+                }
             }
 
             progress.CompleteFile(progressStage, plannedTransferBytes);
@@ -105,6 +114,17 @@ namespace Cotton.Sync
                     fileCount,
                     context.CancellationToken)
                 .ConfigureAwait(false);
+        }
+
+        private static void ReportTransientFailure(SyncRunContext context, string relativePath)
+        {
+            context.Result.RecordDeferredLocalPath(relativePath);
+            SyncActivityReporter.ReportActivity(
+                context.Result,
+                context.Options,
+                SyncActivityKind.Skipped,
+                relativePath,
+                "Transient remote sync failure. The file will be retried in a later pass.");
         }
 
         private static void ReportSyncFileProgress(

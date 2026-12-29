@@ -232,14 +232,15 @@ namespace Cotton.Sync.Tests
                 remoteFiles,
                 stateStore);
 
-            Assert.ThrowsAsync<CottonApiException>(
-                async () => await firstRun.RunOnceAsync(Pair()));
+            SyncRunResult firstResult = await firstRun.RunOnceAsync(Pair());
 
             string localPath = Path.Combine(_root, relativePath);
             SyncStateEntry? failedEntry = await stateStore.GetAsync("pair-a", relativePath);
             string temporaryDirectory = Path.Combine(_root, ".cotton-sync", "tmp");
             Assert.Multiple(() =>
             {
+                Assert.That(firstResult.Activities.Select(activity => activity.Kind), Is.EqualTo(new[] { SyncActivityKind.Skipped }));
+                Assert.That(firstResult.DeferredLocalPaths, Is.EqualTo(new[] { relativePath }));
                 Assert.That(File.ReadAllText(localPath), Is.EqualTo("local-before-server-error"));
                 Assert.That(failedEntry, Is.Not.Null);
                 Assert.That(failedEntry!.LocalContentHash, Is.EqualTo(local.ContentHash));
@@ -279,8 +280,8 @@ namespace Cotton.Sync.Tests
             NodeFileManifestDto first = RemoteFile("offline/remote-first.txt", Hash(firstContent), sizeBytes: firstContent.Length);
             NodeFileManifestDto second = RemoteFile("offline/remote-second.txt", Hash(secondContent), sizeBytes: secondContent.Length);
             FakeRemoteFileSynchronizer remoteFiles = new FakeRemoteFileSynchronizer();
-            remoteFiles.DownloadFailureIds.Add(first.Id);
-            remoteFiles.DownloadFailureIds.Add(second.Id);
+            remoteFiles.PartialDownloadFailureIds.Add(first.Id);
+            remoteFiles.PartialDownloadFailureIds.Add(second.Id);
             remoteFiles.Downloads[first.Id] = firstContent;
             remoteFiles.Downloads[second.Id] = secondContent;
             SqliteSyncStateStore stateStore = new SqliteSyncStateStore(_databasePath);
@@ -290,10 +291,9 @@ namespace Cotton.Sync.Tests
                 remoteFiles,
                 stateStore);
 
-            Assert.ThrowsAsync<InvalidOperationException>(
-                async () => await firstRun.RunOnceAsync(Pair()));
+            SyncRunResult firstResult = await firstRun.RunOnceAsync(Pair());
 
-            remoteFiles.DownloadFailureIds.Clear();
+            remoteFiles.PartialDownloadFailureIds.Clear();
             SyncEngine secondRun = new(
                 new FakeLocalFileScanner(),
                 new FakeRemoteTreeCrawler(RemoteTree(first, second)),
@@ -305,6 +305,8 @@ namespace Cotton.Sync.Tests
 
             Assert.Multiple(() =>
             {
+                Assert.That(firstResult.Activities.Select(static activity => activity.Kind), Is.EqualTo(new[] { SyncActivityKind.Skipped, SyncActivityKind.Skipped }));
+                Assert.That(firstResult.DeferredLocalPaths, Is.EqualTo(new[] { first.Metadata["relativePath"], second.Metadata["relativePath"] }));
                 Assert.That(result.Activities.Select(static activity => activity.Kind), Is.EqualTo(new[] { SyncActivityKind.Downloaded, SyncActivityKind.Downloaded }));
                 Assert.That(File.ReadAllText(Path.Combine(_root, "offline", "remote-first.txt")), Is.EqualTo("first remote content"));
                 Assert.That(File.ReadAllText(Path.Combine(_root, "offline", "remote-second.txt")), Is.EqualTo("second remote content"));
@@ -312,6 +314,55 @@ namespace Cotton.Sync.Tests
                 Assert.That(firstEntry!.RemoteContentHash, Is.EqualTo(first.ContentHash));
                 Assert.That(secondEntry, Is.Not.Null);
                 Assert.That(secondEntry!.RemoteContentHash, Is.EqualTo(second.ContentHash));
+            });
+        }
+
+        [Test]
+        public async Task RunOnceAsync_ContinuesHealthyDownloadsAfterTransientDownloadFailure()
+        {
+            byte[] failedContent = Encoding.UTF8.GetBytes("failed remote content");
+            byte[] firstHealthyContent = Encoding.UTF8.GetBytes("first healthy remote content");
+            byte[] secondHealthyContent = Encoding.UTF8.GetBytes("second healthy remote content");
+            NodeFileManifestDto failed = RemoteFile("network/fails.txt", Hash(failedContent), sizeBytes: failedContent.Length);
+            NodeFileManifestDto firstHealthy = RemoteFile(
+                "network/first-ok.txt",
+                Hash(firstHealthyContent),
+                sizeBytes: firstHealthyContent.Length);
+            NodeFileManifestDto secondHealthy = RemoteFile(
+                "network/second-ok.txt",
+                Hash(secondHealthyContent),
+                sizeBytes: secondHealthyContent.Length);
+            FakeRemoteFileSynchronizer remoteFiles = new();
+            remoteFiles.PartialDownloadFailureIds.Add(failed.Id);
+            remoteFiles.Downloads[failed.Id] = failedContent;
+            remoteFiles.Downloads[firstHealthy.Id] = firstHealthyContent;
+            remoteFiles.Downloads[secondHealthy.Id] = secondHealthyContent;
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(),
+                RemoteTree(failed, firstHealthy, secondHealthy),
+                remoteFiles,
+                out SqliteSyncStateStore stateStore);
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            SyncStateEntry? failedEntry = await stateStore.GetAsync("pair-a", failed.Metadata["relativePath"]);
+            SyncStateEntry? firstHealthyEntry = await stateStore.GetAsync("pair-a", firstHealthy.Metadata["relativePath"]);
+            SyncStateEntry? secondHealthyEntry = await stateStore.GetAsync("pair-a", secondHealthy.Metadata["relativePath"]);
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.Activities.Select(static activity => activity.Kind), Is.EqualTo(new[]
+                {
+                    SyncActivityKind.Skipped,
+                    SyncActivityKind.Downloaded,
+                    SyncActivityKind.Downloaded,
+                }));
+                Assert.That(result.DeferredLocalPaths, Is.EqualTo(new[] { failed.Metadata["relativePath"] }));
+                Assert.That(File.Exists(Path.Combine(_root, "network", "fails.txt")), Is.False);
+                Assert.That(File.ReadAllText(Path.Combine(_root, "network", "first-ok.txt")), Is.EqualTo("first healthy remote content"));
+                Assert.That(File.ReadAllText(Path.Combine(_root, "network", "second-ok.txt")), Is.EqualTo("second healthy remote content"));
+                Assert.That(failedEntry, Is.Null);
+                Assert.That(firstHealthyEntry, Is.Not.Null);
+                Assert.That(secondHealthyEntry, Is.Not.Null);
             });
         }
 
