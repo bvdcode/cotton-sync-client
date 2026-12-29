@@ -57,5 +57,40 @@ namespace Cotton.Sync.Tests
                 Assert.That(File.ReadAllText(Path.Combine(_root, relativePath.Replace('/', Path.DirectorySeparatorChar))), Is.EqualTo(content));
             });
         }
+
+        [Test]
+        public async Task RunOnceAsync_RefreshesBaselineWhenOnlyLocalTimestampChanges()
+        {
+            const string relativePath = "Library/book.txt";
+            const string content = "same-content";
+            DateTime baselineTimestamp = new(2026, 6, 2, 13, 0, 0, DateTimeKind.Utc);
+            DateTime updatedTimestamp = new(2026, 6, 2, 14, 0, 0, DateTimeKind.Utc);
+            WriteFile(relativePath, content);
+            LocalFileSnapshot local = LocalFile(relativePath, content);
+            local.LastWriteUtc = updatedTimestamp;
+            NodeFileManifestDto remote = RemoteFile(relativePath, local.ContentHash, sizeBytes: local.SizeBytes);
+            FakeRemoteFileSynchronizer remoteFiles = new();
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(local),
+                RemoteTree(remote),
+                remoteFiles,
+                out SqliteSyncStateStore stateStore);
+            await InsertBaselineAsync(stateStore, relativePath, local.ContentHash, remote, local.SizeBytes);
+            SyncStateEntry? baseline = await stateStore.GetAsync("pair-a", relativePath);
+            Assert.That(baseline, Is.Not.Null);
+            baseline!.LocalLastWriteUtc = baselineTimestamp;
+            await stateStore.UpsertAsync(baseline);
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            SyncStateEntry? updated = await stateStore.GetAsync("pair-a", relativePath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(remoteFiles.Uploads, Is.Empty);
+                Assert.That(remoteFiles.Deletes, Is.Empty);
+                Assert.That(result.Activities, Is.Empty);
+                Assert.That(updated?.LocalLastWriteUtc, Is.EqualTo(updatedTimestamp));
+            });
+        }
     }
 }
