@@ -35,13 +35,21 @@ namespace Cotton.Sync.Desktop.Shell
         public async Task SyncAllAsync(
             CancellationToken cancellationToken = default,
             Guid? syncPairId = null,
-            RemoteDeletePlanApproval? approvedRemoteDeletePlan = null)
+            RemoteDeletePlanApproval? approvedRemoteDeletePlan = null,
+            bool restoreMissingLocalFiles = false)
         {
             if (!syncPairId.HasValue && approvedRemoteDeletePlan is not null)
             {
                 throw new ArgumentException(
                     "A sync pair is required when approving a remote delete plan.",
                     nameof(syncPairId));
+            }
+
+            if (restoreMissingLocalFiles && approvedRemoteDeletePlan is null)
+            {
+                throw new ArgumentException(
+                    "A remote delete plan is required when restoring missing local files.",
+                    nameof(approvedRemoteDeletePlan));
             }
 
             DesktopSyncApplicationHost host = RequireHost();
@@ -57,7 +65,12 @@ namespace Cotton.Sync.Desktop.Shell
 
                 SyncRunRequest request = SyncRunRequest.ForFull(
                     SyncRunCause.Manual,
-                    approvedRemoteDeletePlan);
+                    restoreMissingLocalFiles
+                        ? new RemoteDeletePlanApproval(
+                            approvedRemoteDeletePlan.DeleteCount,
+                            approvedRemoteDeletePlan.PlanFingerprint,
+                            restoreMissingLocalFiles: true)
+                        : approvedRemoteDeletePlan);
                 await host.App.SyncNowAsync(syncPairId.Value, request, cancellationToken).ConfigureAwait(false);
                 return;
             }

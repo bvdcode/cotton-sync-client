@@ -481,6 +481,23 @@
                 </StackPanel>
               </Button>
               <Button Classes="compact"
+                      ToolTip.Tip="{Binding RemoteMassDeleteKeepToolTip}"
+                      AutomationProperties.Name="{Binding RemoteMassDeleteKeepToolTip}"
+                      IsVisible="{Binding CanApproveRemoteMassDelete}"
+                      Command="{Binding KeepRemoteMassDeleteCommand}">
+                <StackPanel Orientation="Horizontal"
+                            Spacing="5">
+                  <materialIcons:MaterialIcon Kind="Download"
+                                              Width="14"
+                                              Height="14"
+                                              Foreground="{DynamicResource CottonPrimaryBrush}"
+                                              VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding RemoteMassDeleteKeepText}"
+                             FontSize="12"
+                             VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <Button Classes="compact"
                       ToolTip.Tip="Run synchronization again"
                       AutomationProperties.Name="Run synchronization again"
                       IsVisible="{Binding CanRetryActionRequired}"

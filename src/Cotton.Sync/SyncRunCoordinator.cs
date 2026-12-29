@@ -25,6 +25,7 @@ namespace Cotton.Sync
         ScopedVirtualFilesDirectoryDeleteExecutor scopedDirectoryDeleteExecutor,
         SyncDirectoryDeleteReconciler directoryDeleteReconciler,
         SyncPathTypeConflictResolver pathTypeConflictResolver,
+        MissingLocalItemRestorer missingLocalItemRestorer,
         ILogger logger)
     {
         public async Task<SyncRunContext> PrepareAsync(
@@ -153,6 +154,11 @@ namespace Cotton.Sync
                     context.FileStateByPath,
                     context.CancellationToken)
                 .ConfigureAwait(false);
+            if (context.Options.RestoreMissingLocalFiles)
+            {
+                await missingLocalItemRestorer.RestoreAsync(context).ConfigureAwait(false);
+            }
+
             // An explicitly removed source is already covered by the guarded subtree plan.
             if (context.ScopedDirectoryRename is { } rename
                 && !context.Options.Scope.LocalDeletedPaths.Contains(rename.SourceRootPath, StringComparer.OrdinalIgnoreCase))

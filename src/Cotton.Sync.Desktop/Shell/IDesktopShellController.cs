@@ -58,7 +58,8 @@ namespace Cotton.Sync.Desktop.Shell
         Task SyncAllAsync(
             CancellationToken cancellationToken = default,
             Guid? syncPairId = null,
-            RemoteDeletePlanApproval? approvedRemoteDeletePlan = null);
+            RemoteDeletePlanApproval? approvedRemoteDeletePlan = null,
+            bool restoreMissingLocalFiles = false);
 
         Task PauseAllAsync(CancellationToken cancellationToken = default);
 

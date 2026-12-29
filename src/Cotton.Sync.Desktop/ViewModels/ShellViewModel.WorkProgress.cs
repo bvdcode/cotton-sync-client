@@ -67,6 +67,7 @@ namespace Cotton.Sync.Desktop.ViewModels
             RaiseSyncStateProperties();
             SyncNowCommand.RaiseCanExecuteChanged();
             ApproveRemoteMassDeleteCommand.RaiseCanExecuteChanged();
+            KeepRemoteMassDeleteCommand.RaiseCanExecuteChanged();
             PauseCommand.RaiseCanExecuteChanged();
             ResumeCommand.RaiseCanExecuteChanged();
             PauseResumeCommand.RaiseCanExecuteChanged();

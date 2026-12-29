@@ -255,6 +255,7 @@ namespace Cotton.Sync.Desktop.ViewModels
             RemoteFolderUpCommand.RaiseCanExecuteChanged();
             SyncNowCommand.RaiseCanExecuteChanged();
             ApproveRemoteMassDeleteCommand.RaiseCanExecuteChanged();
+            KeepRemoteMassDeleteCommand.RaiseCanExecuteChanged();
             PauseCommand.RaiseCanExecuteChanged();
             ResumeCommand.RaiseCanExecuteChanged();
             PauseResumeCommand.RaiseCanExecuteChanged();
@@ -299,6 +300,7 @@ namespace Cotton.Sync.Desktop.ViewModels
             RaiseCurrentWorkProgressProperties();
             SyncNowCommand.RaiseCanExecuteChanged();
             ApproveRemoteMassDeleteCommand.RaiseCanExecuteChanged();
+            KeepRemoteMassDeleteCommand.RaiseCanExecuteChanged();
             PauseCommand.RaiseCanExecuteChanged();
             ResumeCommand.RaiseCanExecuteChanged();
             PauseResumeCommand.RaiseCanExecuteChanged();
@@ -306,6 +308,8 @@ namespace Cotton.Sync.Desktop.ViewModels
             OnPropertyChanged(nameof(CanApproveRemoteMassDelete));
             OnPropertyChanged(nameof(RemoteMassDeleteApprovalText));
             OnPropertyChanged(nameof(RemoteMassDeleteApprovalToolTip));
+            OnPropertyChanged(nameof(RemoteMassDeleteKeepText));
+            OnPropertyChanged(nameof(RemoteMassDeleteKeepToolTip));
             OnPropertyChanged(nameof(CanPauseSync));
             OnPropertyChanged(nameof(CanResumeSync));
             OnPropertyChanged(nameof(CanTogglePauseResumeSync));

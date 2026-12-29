@@ -183,6 +183,7 @@ namespace Cotton.Sync.App.Runners
                     : CoreSyncRunScope.ForLocalChangedPaths(request.LocalChangedPaths, request.LocalDeletedPaths, request.LocalRenames),
                 MinimumLocalUploadAge = BackgroundMinimumLocalUploadAge,
                 ApprovedRemoteDeletePlan = request.ApprovedRemoteDeletePlan,
+                RestoreMissingLocalFiles = request.ApprovedRemoteDeletePlan?.RestoreMissingLocalFiles == true,
                 RemoteChanges = request.RemoteChanges,
                 AllowInitialVirtualFilesStreaming = allowInitialVirtualFilesStreaming,
                 RestoreMissingRemoteOnlyPlaceholders = request.IsFull

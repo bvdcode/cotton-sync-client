@@ -126,7 +126,17 @@ namespace Cotton.Sync.Desktop.ViewModels
             }
         }
 
-        private async Task ApproveRemoteMassDeleteAsync()
+        private Task ApproveRemoteMassDeleteAsync()
+        {
+            return ResolveRemoteMassDeleteAsync(restoreMissingLocalFiles: false);
+        }
+
+        private Task KeepRemoteMassDeleteAsync()
+        {
+            return ResolveRemoteMassDeleteAsync(restoreMissingLocalFiles: true);
+        }
+
+        private async Task ResolveRemoteMassDeleteAsync(bool restoreMissingLocalFiles)
         {
             if (!TryResolveRemoteMassDeleteApproval(
                     out Guid syncPairId,
@@ -140,7 +150,10 @@ namespace Cotton.Sync.Desktop.ViewModels
             try
             {
                 await _controller
-                    .SyncAllAsync(syncPairId: syncPairId, approvedRemoteDeletePlan: approval)
+                    .SyncAllAsync(
+                        syncPairId: syncPairId,
+                        approvedRemoteDeletePlan: approval,
+                        restoreMissingLocalFiles: restoreMissingLocalFiles)
                     .ConfigureAwait(true);
                 if (!IsCurrentSessionRevision(sessionRevision)
                     || !CanApplySessionEvents
@@ -162,7 +175,12 @@ namespace Cotton.Sync.Desktop.ViewModels
                 GlobalStatus = "Checked for changes";
                 ActionRequiredMessage = string.Empty;
                 RefreshCurrentProgressText();
-                AddActivity("Sync", string.Empty, "Approved remote delete plan completed");
+                AddActivity(
+                    "Sync",
+                    string.Empty,
+                    restoreMissingLocalFiles
+                        ? "Cloud files restored locally"
+                        : "Approved remote delete plan completed");
             }
             catch (Exception exception) when (!IsCurrentSessionRevision(sessionRevision))
             {

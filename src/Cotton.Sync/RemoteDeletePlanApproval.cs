@@ -11,7 +11,7 @@ namespace Cotton.Sync
         /// <summary>
         /// Initializes a new instance of the <see cref="RemoteDeletePlanApproval" /> record.
         /// </summary>
-        public RemoteDeletePlanApproval(int deleteCount, string planFingerprint)
+        public RemoteDeletePlanApproval(int deleteCount, string planFingerprint, bool restoreMissingLocalFiles = false)
         {
             if (deleteCount <= 0)
             {
@@ -27,6 +27,7 @@ namespace Cotton.Sync
 
             DeleteCount = deleteCount;
             PlanFingerprint = planFingerprint;
+            RestoreMissingLocalFiles = restoreMissingLocalFiles;
         }
 
         /// <summary>
@@ -38,5 +39,11 @@ namespace Cotton.Sync
         /// Gets the SHA-256 fingerprint of the exact approved delete plan.
         /// </summary>
         public string PlanFingerprint { get; }
+
+        /// <summary>
+        /// Gets a value indicating whether this decision restores the missing local files
+        /// instead of deleting the remote plan.
+        /// </summary>
+        public bool RestoreMissingLocalFiles { get; }
     }
 }

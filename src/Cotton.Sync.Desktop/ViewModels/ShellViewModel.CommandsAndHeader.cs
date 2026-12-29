@@ -170,6 +170,8 @@ namespace Cotton.Sync.Desktop.ViewModels
 
         public AsyncRelayCommand ApproveRemoteMassDeleteCommand { get; }
 
+        public AsyncRelayCommand KeepRemoteMassDeleteCommand { get; }
+
         public AsyncRelayCommand SelfTestCommand { get; }
 
         public AsyncRelayCommand ExportDiagnosticsCommand { get; }
@@ -336,7 +338,10 @@ namespace Cotton.Sync.Desktop.ViewModels
                     OnPropertyChanged(nameof(CanApproveRemoteMassDelete));
                     OnPropertyChanged(nameof(RemoteMassDeleteApprovalText));
                     OnPropertyChanged(nameof(RemoteMassDeleteApprovalToolTip));
+                    OnPropertyChanged(nameof(RemoteMassDeleteKeepText));
+                    OnPropertyChanged(nameof(RemoteMassDeleteKeepToolTip));
                     ApproveRemoteMassDeleteCommand.RaiseCanExecuteChanged();
+                    KeepRemoteMassDeleteCommand.RaiseCanExecuteChanged();
                     OnPropertyChanged(nameof(StatusCardTitle));
                     OnPropertyChanged(nameof(StatusCardDetailText));
                     OnPropertyChanged(nameof(HasStatusCardDetail));

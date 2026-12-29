@@ -127,6 +127,8 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
 
             public RemoteDeletePlanApproval? LastApprovedRemoteDeletePlan { get; private set; }
 
+            public bool LastRestoreMissingLocalFiles { get; private set; }
+
             public int PauseAllCalls { get; private set; }
 
             public int ResumeAllCalls { get; private set; }
