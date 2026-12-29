@@ -59,6 +59,10 @@ namespace Cotton.Sync.Tests
 
             public HashSet<Guid> PreconditionFailedMoveIds { get; } = [];
 
+            public Dictionary<Guid, HttpStatusCode> DeleteFailureStatuses { get; } = [];
+
+            public Dictionary<Guid, HttpStatusCode> MoveFailureStatuses { get; } = [];
+
             public HashSet<string> LocalUnavailableUploadRelativePaths { get; } = new(StringComparer.OrdinalIgnoreCase);
 
             public string? EmptyLocalHashUploadContentHash { get; set; }
@@ -184,6 +188,14 @@ namespace Cotton.Sync.Tests
                         HttpStatusCode.PreconditionFailed);
                 }
 
+                if (MoveFailureStatuses.TryGetValue(existingRemoteFile.Id, out HttpStatusCode moveStatusCode))
+                {
+                    throw new HttpRequestException(
+                        "Remote move failed.",
+                        inner: null,
+                        moveStatusCode);
+                }
+
                 string normalizedPath = relativePath.Replace('\\', '/');
                 NodeFileManifestDto moved = new()
                 {
@@ -254,6 +266,14 @@ namespace Cotton.Sync.Tests
                         "Remote file changed before delete.",
                         inner: null,
                         HttpStatusCode.PreconditionFailed);
+                }
+
+                if (DeleteFailureStatuses.TryGetValue(nodeFileId, out HttpStatusCode deleteStatusCode))
+                {
+                    throw new HttpRequestException(
+                        "Remote delete failed.",
+                        inner: null,
+                        deleteStatusCode);
                 }
 
                 return Task.CompletedTask;
