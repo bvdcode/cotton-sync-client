@@ -266,6 +266,20 @@ namespace Cotton.Sync.Tests.Local
         }
 
         [Test]
+        public async Task ScanAsync_IncludesRegularHiddenFiles()
+        {
+            WriteFile(".hidden.txt", "hidden");
+            WriteFile(Path.Combine("Nested", ".config"), "config");
+            LocalFileScanner scanner = new LocalFileScanner();
+
+            IReadOnlyList<LocalFileSnapshot> files = await scanner.ScanAsync(_root);
+
+            Assert.That(
+                files.Select(static file => file.RelativePath),
+                Is.EqualTo(new[] { ".hidden.txt", "Nested/.config" }));
+        }
+
+        [Test]
         public async Task ScanTreeAsync_IgnoresTemporaryAndCottonWorkingDirectories()
         {
             Directory.CreateDirectory(FullPath("keep"));
