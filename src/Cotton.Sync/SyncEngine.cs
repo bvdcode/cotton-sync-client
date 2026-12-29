@@ -261,6 +261,7 @@ namespace Cotton.Sync
                 _scopedDirectoryDeleteExecutor,
                 _directoryDeleteReconciler,
                 new SyncPathTypeConflictResolver(_localWriter, _stateStore),
+                new MissingLocalItemRestorer(_stateStore, _directoryReconciler),
                 _logger);
         }
 

@@ -55,6 +55,12 @@ namespace Cotton.Sync
         public RemoteDeletePlanApproval? ApprovedRemoteDeletePlan { get; set; }
 
         /// <summary>
+        /// Gets or sets a value indicating whether a blocked local deletion plan should restore
+        /// the remote files into the local tree instead of deleting them remotely.
+        /// </summary>
+        public bool RestoreMissingLocalFiles { get; set; }
+
+        /// <summary>
         /// Gets or sets the maximum number of activities retained in the returned result.
         /// Live activity progress is still reported for every activity.
         /// </summary>

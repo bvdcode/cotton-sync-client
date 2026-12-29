@@ -273,6 +273,10 @@ namespace Cotton.Sync.Desktop.ViewModels
                 ApproveRemoteMassDeleteAsync,
                 () => CanApproveRemoteMassDelete,
                 HandleCommandError);
+            KeepRemoteMassDeleteCommand = new AsyncRelayCommand(
+                KeepRemoteMassDeleteAsync,
+                () => CanApproveRemoteMassDelete,
+                HandleCommandError);
             PauseCommand = new AsyncRelayCommand(PauseAsync, () => CanPauseSync, HandleCommandError);
             ResumeCommand = new AsyncRelayCommand(ResumeAsync, () => CanResumeSync, HandleCommandError);
             SignOutCommand = new AsyncRelayCommand(SignOutAsync, () => IsSignedIn, HandleCommandError);

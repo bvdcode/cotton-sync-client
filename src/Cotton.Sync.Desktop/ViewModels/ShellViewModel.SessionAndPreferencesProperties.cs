@@ -165,6 +165,14 @@ namespace Cotton.Sync.Desktop.ViewModels
             ? "Approve deletion of exactly " + approval.DeleteCount.ToString("N0", CultureInfo.InvariantCulture) + " cloud files"
             : "Approve the blocked cloud delete plan";
 
+        public string RemoteMassDeleteKeepText => TryResolveRemoteMassDeleteApproval(
+            out _,
+            out RemoteDeletePlanApproval approval)
+            ? "Keep " + approval.DeleteCount.ToString("N0", CultureInfo.InvariantCulture) + " files"
+            : "Keep files";
+
+        public string RemoteMassDeleteKeepToolTip => "Keep these files in the cloud and restore them on this computer";
+
         public bool HasNoRemoteFolders => RemoteFolders.Count == 0;
 
         public bool HasRemoteFolders => RemoteFolders.Count > 0;

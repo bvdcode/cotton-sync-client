@@ -97,7 +97,8 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
             public async Task SyncAllAsync(
                 CancellationToken cancellationToken = default,
                 Guid? syncPairId = null,
-                RemoteDeletePlanApproval? approvedRemoteDeletePlan = null)
+                RemoteDeletePlanApproval? approvedRemoteDeletePlan = null,
+                bool restoreMissingLocalFiles = false)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (SyncAllException is not null)
@@ -108,6 +109,7 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
                 SyncAllCalls++;
                 LastSyncAllPairId = syncPairId;
                 LastApprovedRemoteDeletePlan = approvedRemoteDeletePlan;
+                LastRestoreMissingLocalFiles = restoreMissingLocalFiles;
                 if (SyncAllCompletion is not null)
                 {
                     await SyncAllCompletion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);

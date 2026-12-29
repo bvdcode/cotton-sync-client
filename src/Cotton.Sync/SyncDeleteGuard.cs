@@ -25,7 +25,7 @@ namespace Cotton.Sync
             _confirmedRemoteDeletePaths = confirmedRemoteDeletePaths ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             _maximumLocalDeletes = options.MaximumLocalDeletesPerRun;
             _maximumRemoteDeletes = options.MaximumRemoteDeletesPerRun;
-            _approvedRemoteDeletePlan = options.ApprovedRemoteDeletePlan;
+            _approvedRemoteDeletePlan = options.RestoreMissingLocalFiles ? null : options.ApprovedRemoteDeletePlan;
             _plannedLocalDeletes = plannedLocalDeletes;
             _plannedRemoteDeletes = plannedRemoteDeleteItems.Count;
             _plannedRemoteDeleteFingerprint = RemoteDeletePlanFingerprint.Create(plannedRemoteDeleteItems);
