@@ -4,6 +4,7 @@
 using System.Text;
 using Cotton.Files;
 using Cotton.Sync.Local;
+using Cotton.Sync.Remote;
 using Cotton.Sync.State;
 
 namespace Cotton.Sync.Tests
@@ -76,6 +77,42 @@ namespace Cotton.Sync.Tests
                 Assert.That(result.RequiresUserAction, Is.False, result.ActionRequiredMessage);
                 Assert.That(result.Activities, Is.Empty);
                 Assert.That(File.ReadAllText(Path.Combine(_root, relativePath)), Is.EqualTo(content));
+            });
+        }
+
+        [Test]
+        public async Task RunOnceAsync_WhenBothSidesCreateDifferentFilesAtSamePathKeepsBothVersions()
+        {
+            const string relativePath = "Docs/new-file.txt";
+            const string localContent = "local new";
+            const string remoteContent = "remote new";
+            WriteFile(relativePath, localContent);
+            LocalFileSnapshot local = LocalFile(relativePath, localContent);
+            NodeFileManifestDto committedRemote = RemoteFile(
+                relativePath,
+                HashText(remoteContent),
+                sizeBytes: Encoding.UTF8.GetByteCount(remoteContent));
+            FakeRemoteFileSynchronizer remoteFiles = new();
+            remoteFiles.CreateConflictRelativePaths.Add(relativePath);
+            remoteFiles.Downloads[committedRemote.Id] = Encoding.UTF8.GetBytes(remoteContent);
+            FakeRemoteTreeCrawler remoteCrawler = new(EmptyRemoteTree(), RemoteTree(committedRemote));
+            SyncEngine engine = new(
+                new FakeLocalFileScanner(local),
+                remoteCrawler,
+                remoteFiles,
+                new SqliteSyncStateStore(_databasePath));
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            string[] conflictFiles = Directory.GetFiles(_root, "*Cotton conflict*", SearchOption.AllDirectories);
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.RequiresUserAction, Is.False, result.ActionRequiredMessage);
+                Assert.That(result.Activities.Select(activity => activity.Kind), Is.EqualTo(new[] { SyncActivityKind.Conflict }));
+                Assert.That(File.ReadAllText(Path.Combine(_root, relativePath)), Is.EqualTo(localContent));
+                Assert.That(conflictFiles, Has.Length.EqualTo(1));
+                Assert.That(File.ReadAllText(conflictFiles[0]), Is.EqualTo(remoteContent));
+                Assert.That(remoteFiles.Uploads, Is.Empty);
             });
         }
     }
