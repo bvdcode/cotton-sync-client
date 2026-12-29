@@ -11,5 +11,6 @@ namespace Cotton.Sync.App.Runners
         Stopped = 3,
         Failed = 4,
         Superseded = 5,
+        LocalFilesPending = 6,
     }
 }

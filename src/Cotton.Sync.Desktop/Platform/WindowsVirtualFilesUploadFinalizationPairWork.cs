@@ -64,14 +64,14 @@ namespace Cotton.Sync.Desktop.Platform
             CancellationToken cancellationToken)
         {
             ConcurrentDictionary<string, SyncActivityKind> activities = new(StringComparer.OrdinalIgnoreCase);
-            SyncActionRequiredException? syncFailure = null;
+            Exception? syncFailure = null;
             using (_activityPublisher.Subscribe(new DesktopObserver<AppSyncActivity>(CollectActivity)))
             {
                 try
                 {
                     await _inner.RunOnceAsync(syncPair, request, cancellationToken).ConfigureAwait(false);
                 }
-                catch (SyncActionRequiredException exception)
+                catch (Exception exception) when (exception is SyncActionRequiredException or LocalFilesPendingException)
                 {
                     System.Diagnostics.Trace.TraceWarning(
                         "Finishing completed Cloud Files transfers after a partial sync failure: {0}", exception);
@@ -159,7 +159,7 @@ namespace Cotton.Sync.Desktop.Platform
         }
 
         private static void ThrowIfFinalizationFailed(
-            List<string> failures, bool canResumeFromState, SyncActionRequiredException? syncFailure)
+            List<string> failures, bool canResumeFromState, Exception? syncFailure)
         {
             if (failures.Count > 0)
             {

@@ -175,6 +175,33 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         }
 
         [Test]
+        public async Task RunOnceAsync_PendingLocalFilesDoNotDelayFinalizationOfCompletedTransfers()
+        {
+            SyncPairSettings syncPair = CreateSyncPair(SyncPairMode.WindowsVirtualFiles);
+            InMemoryAppActivityPublisher activityPublisher = new();
+            LocalFilesPendingException pending = new(
+                "Docs/locked.txt",
+                SyncRunRequest.ForLocalChangedPaths(["Docs/locked.txt"]),
+                "The file is being used by another process.");
+            PublishingSyncPairWork inner = new(activityPublisher, "Docs/report.txt") { Failure = pending };
+            FakeSyncStateStore stateStore = new();
+            stateStore.UpsertFile(syncPair, "Docs/report.txt");
+            RecordingCloudFilesAdapter cloudFiles = new();
+            WindowsVirtualFilesUploadFinalizationPairWork work = new(inner, activityPublisher, stateStore, cloudFiles);
+
+            LocalFilesPendingException? failure = Assert.ThrowsAsync<LocalFilesPendingException>(
+                () => work.RunOnceAsync(syncPair, SyncRunRequest.Full));
+
+            SyncStateEntry? state = await stateStore.GetAsync(syncPair.Id.ToString("D"), "Docs/report.txt");
+            Assert.Multiple(() =>
+            {
+                Assert.That(failure, Is.SameAs(pending));
+                Assert.That(state!.PlaceholderIdentity, Is.Not.Empty);
+                Assert.That(cloudFiles.SyncRootInSyncPairs, Is.Empty);
+            });
+        }
+
+        [Test]
         public void RunOnceAsync_CancellationDoesNotFinalizeCompletedTransfers()
         {
             SyncPairSettings syncPair = CreateSyncPair(SyncPairMode.WindowsVirtualFiles);

@@ -273,6 +273,17 @@ namespace Cotton.Sync.App.Tests.Supervision
 
             public int SyncNowCallCount { get; private set; }
 
+            public int PendingPassesRemaining { get; set; }
+
+            public bool HasPendingLocalFiles => PendingPassesRemaining > 0;
+
+            public Task RetryPendingLocalFilesAsync(CancellationToken cancellationToken = default)
+            {
+                PendingPassesRemaining--;
+                _state = HasPendingLocalFiles ? SyncPairRunState.Waiting : SyncPairRunState.Idle;
+                return Task.CompletedTask;
+            }
+
             public SyncRunRequest? LastSyncRequest { get; private set; }
 
             public bool BlockSyncNow { get; set; }
@@ -335,7 +346,7 @@ namespace Cotton.Sync.App.Tests.Supervision
 
                 if (_state == SyncPairRunState.Syncing)
                 {
-                    _state = SyncPairRunState.Idle;
+                    _state = HasPendingLocalFiles ? SyncPairRunState.Waiting : SyncPairRunState.Idle;
                 }
             }
 
@@ -415,6 +426,8 @@ namespace Cotton.Sync.App.Tests.Supervision
 
             public Guid SyncPairId => _syncPair.Id;
 
+            public bool HasPendingLocalFiles => false;
+
             public SyncPairStatus Status => new(
                 _syncPair.Id,
                 _syncPair.DisplayName,
@@ -422,6 +435,11 @@ namespace Cotton.Sync.App.Tests.Supervision
                 null,
                 null,
                 DateTime.UtcNow);
+
+            public Task RetryPendingLocalFilesAsync(CancellationToken cancellationToken = default)
+            {
+                return Task.CompletedTask;
+            }
 
             public Task StartAsync(CancellationToken cancellationToken = default)
             {

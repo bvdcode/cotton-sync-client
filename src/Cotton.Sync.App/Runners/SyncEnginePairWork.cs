@@ -78,7 +78,11 @@ namespace Cotton.Sync.App.Runners
 
                 if (deferredRetryCount >= MaximumDeferredLocalRetries)
                 {
-                    throw new SyncActionRequiredException(CreateDeferredLocalFailureMessage(result));
+                    throw new LocalFilesPendingException(
+                        result.DeferredLocalPaths[0],
+                        SyncRunRequest.ForLocalChangedPaths(
+                            result.DeferredLocalPaths, [], localRenames: currentRequest.LocalRenames),
+                        CreateDeferredLocalFailureMessage(result));
                 }
 
                 currentRequest = SyncRunRequest.ForLocalChangedPaths(
