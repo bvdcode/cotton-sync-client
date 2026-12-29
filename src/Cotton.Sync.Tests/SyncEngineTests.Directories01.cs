@@ -199,6 +199,28 @@ namespace Cotton.Sync.Tests
         }
 
         [Test]
+        public async Task RunOnceAsync_RemovesEmptyDirectoryWhenLocalAndRemoteAreBothMissing()
+        {
+            RemoteDirectorySnapshot remoteDirectory = RemoteDirectory("Projects");
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(),
+                EmptyRemoteTree(),
+                new FakeRemoteFileSynchronizer(),
+                out SqliteSyncStateStore stateStore);
+            await InsertDirectoryBaselineAsync(stateStore, "Projects", remoteDirectory.Node);
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            IReadOnlyList<SyncStateEntry> state = await stateStore.LoadPairAsync("pair-a");
+            Assert.Multiple(() =>
+            {
+                Assert.That(state, Is.Empty);
+                Assert.That(result.RequiresUserAction, Is.False);
+                Assert.That(result.Activities, Is.Empty);
+            });
+        }
+
+        [Test]
         public async Task RunOnceAsync_SkipsLocalDirectoryDeleteWhenFolderIsNotEmpty()
         {
             WriteFile("Projects/keep.txt", "keep");
