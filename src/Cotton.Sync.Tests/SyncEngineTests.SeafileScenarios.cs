@@ -92,5 +92,79 @@ namespace Cotton.Sync.Tests
                 Assert.That(updated?.LocalLastWriteUtc, Is.EqualTo(updatedTimestamp));
             });
         }
+
+        [Test]
+        public async Task RunOnceAsync_SeafileCreateUpdateAndNestedCopySequencePreservesAllFiles()
+        {
+            const string primaryPath = "test/1.txt";
+            WriteFile(primaryPath, "111");
+            LocalFileSnapshot firstLocal = LocalFile(primaryPath, "111");
+            FakeRemoteFileSynchronizer remoteFiles = new();
+            SyncEngine firstRun = CreateEngine(
+                new FakeLocalFileScanner(firstLocal),
+                EmptyRemoteTree(),
+                remoteFiles,
+                out _);
+            await firstRun.RunOnceAsync(Pair());
+            NodeFileManifestDto firstRemote = remoteFiles.Uploads.Single().ReturnedFile;
+
+            WriteFile(primaryPath, "111222");
+            LocalFileSnapshot updatedLocal = LocalFile(primaryPath, "111222");
+            SyncEngine secondRun = CreateEngine(
+                new FakeLocalFileScanner(updatedLocal),
+                RemoteTree(firstRemote),
+                remoteFiles,
+                out SqliteSyncStateStore secondStateStore);
+            await secondRun.RunOnceAsync(Pair());
+            NodeFileManifestDto updatedRemote = remoteFiles.Uploads.Last().ReturnedFile;
+            SyncStateEntry? secondState = await secondStateStore.GetAsync("pair-a", primaryPath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(secondState?.RemoteContentHash, Is.EqualTo(updatedRemote.ContentHash));
+                Assert.That(secondState?.RemoteETag, Is.EqualTo(updatedRemote.ETag));
+            });
+
+            WriteFile("test/1/1.txt", "111");
+            WriteFile("test/1/2/2.txt", "222");
+            WriteFile("empty/test.md", "dddddddddddddddddddddd");
+            FakeLocalFileScanner finalScanner = new(
+                updatedLocal,
+                LocalFile("test/1/1.txt", "111"),
+                LocalFile("test/1/2/2.txt", "222"),
+                LocalFile("empty/test.md", "dddddddddddddddddddddd"));
+            finalScanner.Directories.Add(LocalDirectory("test"));
+            finalScanner.Directories.Add(LocalDirectory("test/1"));
+            finalScanner.Directories.Add(LocalDirectory("test/1/2"));
+            finalScanner.Directories.Add(LocalDirectory("empty"));
+            FakeRemoteDirectorySynchronizer remoteDirectories = new();
+            SyncEngine finalRun = CreateEngine(
+                finalScanner,
+                RemoteTree(updatedRemote),
+                remoteFiles,
+                out _,
+                remoteDirectories);
+
+            SyncRunResult result = await finalRun.RunOnceAsync(Pair());
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(remoteFiles.Uploads.Select(upload => upload.RelativePath), Is.EquivalentTo(new[]
+                {
+                    primaryPath,
+                    primaryPath,
+                    "test/1/1.txt",
+                    "test/1/2/2.txt",
+                    "empty/test.md",
+                }));
+                Assert.That(remoteDirectories.Creates.Select(create => create.Name), Is.EquivalentTo(new[]
+                {
+                    "test",
+                    "1",
+                    "2",
+                    "empty",
+                }));
+                Assert.That(result.RequiresUserAction, Is.False);
+            });
+        }
     }
 }
