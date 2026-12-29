@@ -71,5 +71,73 @@ namespace Cotton.Sync.Tests
                 Assert.That(File.ReadAllText(Path.Combine(_root, relativePath)), Is.EqualTo(newContent));
             });
         }
+
+        [Test]
+        public async Task RunOnceAsync_AfterHydratedRemoteUpdateLocalEditUploadsWithoutConflict()
+        {
+            const string relativePath = "Library/downloaded-then-edited.txt";
+            const string oldContent = "old content";
+            const string serverContent = "server content at a new size";
+            const string localEdit = "local edit after download";
+            Guid remoteFileId = Guid.NewGuid();
+            NodeFileManifestDto oldRemote = RemoteFile(
+                relativePath,
+                HashText(oldContent),
+                remoteFileId,
+                Encoding.UTF8.GetByteCount(oldContent));
+            NodeFileManifestDto currentRemote = RemoteFile(
+                relativePath,
+                HashText(serverContent),
+                remoteFileId,
+                Encoding.UTF8.GetByteCount(serverContent));
+            WriteFile(relativePath, oldContent);
+            LocalFileSnapshot local = LocalFile(relativePath, oldContent);
+            local.LastWriteUtc = oldRemote.UpdatedAt;
+            FakeLocalFileScanner scanner = new(local);
+            FakeRemoteFileSynchronizer remoteFiles = new();
+            remoteFiles.Downloads[remoteFileId] = Encoding.UTF8.GetBytes(serverContent);
+            SyncEngine engine = CreateEngine(
+                scanner,
+                RemoteTree(currentRemote),
+                remoteFiles,
+                out SqliteSyncStateStore stateStore,
+                remoteFilePlaceholderWriter: new FakeRemoteFilePlaceholderWriter());
+            await stateStore.InitializeAsync();
+            await stateStore.UpsertAsync(new SyncStateEntry
+            {
+                SyncPairId = "pair-a",
+                RelativePath = relativePath,
+                Kind = SyncEntryKind.File,
+                LocalContentHash = local.ContentHash,
+                LocalLastWriteUtc = local.LastWriteUtc,
+                LocalSizeBytes = local.SizeBytes,
+                RemoteNodeId = oldRemote.NodeId,
+                RemoteFileId = oldRemote.Id,
+                RemoteSizeBytes = oldRemote.SizeBytes,
+                RemoteContentHash = oldRemote.ContentHash,
+                RemoteETag = oldRemote.ETag,
+                PlaceholderIdentity = [0x43, 0x4F, 0x54, 0x54, 0x4F, 0x4E],
+                PlaceholderHydrationState = SyncPlaceholderHydrationState.Hydrated,
+                SyncedAtUtc = oldRemote.UpdatedAt,
+            });
+
+            SyncRunResult downloadResult = await engine.RunOnceAsync(Pair(SyncPairMaterializationMode.WindowsVirtualFiles));
+            WriteFile(relativePath, localEdit);
+            LocalFileSnapshot editedLocal = LocalFile(relativePath, localEdit);
+            editedLocal.LastWriteUtc = currentRemote.UpdatedAt.AddMinutes(1);
+            scanner.Files[0] = editedLocal;
+            remoteFiles.Downloads.Clear();
+
+            SyncRunResult uploadResult = await engine.RunOnceAsync(Pair(SyncPairMaterializationMode.WindowsVirtualFiles));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(downloadResult.Activities.Select(activity => activity.Kind), Is.EqualTo(new[] { SyncActivityKind.Downloaded }));
+                Assert.That(uploadResult.Activities.Select(activity => activity.Kind), Is.EqualTo(new[] { SyncActivityKind.Uploaded }));
+                Assert.That(remoteFiles.Uploads.Last().ExistingRemoteFile?.Id, Is.EqualTo(remoteFileId));
+                Assert.That(Directory.GetFiles(_root, "*Cotton conflict*", SearchOption.AllDirectories), Is.Empty);
+                Assert.That(File.ReadAllText(Path.Combine(_root, relativePath)), Is.EqualTo(localEdit));
+            });
+        }
     }
 }
