@@ -240,5 +240,56 @@ namespace Cotton.Sync.Tests
                 }));
             });
         }
+
+        [Test]
+        public async Task RunOnceAsync_RemoteFileTypeChangeWithMovedAndNewChildrenPreservesConflict()
+        {
+            const string directoryPath = "Shared/item";
+            const string sourceChildPath = directoryPath + "/old.txt";
+            const string movedChildPath = "Shared/old.txt";
+            const string newChildPath = directoryPath + "/new.txt";
+            WriteFile(movedChildPath, "child");
+            WriteFile(newChildPath, "new");
+            LocalFileSnapshot movedChild = LocalFile(movedChildPath, "child");
+            LocalFileSnapshot newChild = LocalFile(newChildPath, "new");
+            RemoteDirectorySnapshot baselineDirectory = RemoteDirectory(directoryPath);
+            NodeFileManifestDto baselineChild = RemoteFile(sourceChildPath, HashText("child"), sizeBytes: 5);
+            baselineChild.NodeId = baselineDirectory.Node.Id;
+            NodeFileManifestDto remoteFile = RemoteFile(directoryPath, HashText("remote"), sizeBytes: 6);
+            FakeRemoteFileSynchronizer remoteFiles = new()
+            {
+                Downloads = { [remoteFile.Id] = Encoding.UTF8.GetBytes("remote") },
+            };
+            FakeLocalFileScanner scanner = new(movedChild, newChild);
+            scanner.Directories.Add(LocalDirectory(directoryPath));
+            SyncEngine engine = CreateEngine(
+                scanner,
+                RemoteTree(remoteFile),
+                remoteFiles,
+                out SqliteSyncStateStore stateStore);
+            await InsertDirectoryBaselineAsync(stateStore, directoryPath, baselineDirectory.Node);
+            await InsertBaselineAsync(stateStore, sourceChildPath, baselineChild.ContentHash, baselineChild, baselineChild.SizeBytes);
+            SyncRunOptions options = new()
+            {
+                Scope = SyncRunScope.ForFull([new LocalPathRename(sourceChildPath, movedChildPath)]),
+            };
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair(), options);
+
+            string[] conflictDirectories = Directory.GetDirectories(_root, "*Cotton conflict*", SearchOption.AllDirectories);
+            Assert.Multiple(() =>
+            {
+                Assert.That(File.ReadAllText(Path.Combine(_root, directoryPath.Replace('/', Path.DirectorySeparatorChar))), Is.EqualTo("remote"));
+                Assert.That(conflictDirectories, Has.Length.EqualTo(1));
+                Assert.That(File.ReadAllText(Path.Combine(conflictDirectories[0], "new.txt")), Is.EqualTo("new"));
+                Assert.That(File.ReadAllText(Path.Combine(_root, movedChildPath.Replace('/', Path.DirectorySeparatorChar))), Is.EqualTo("child"));
+                Assert.That(result.Activities.Select(activity => activity.Kind), Is.EqualTo(new[]
+                {
+                    SyncActivityKind.Conflict,
+                    SyncActivityKind.Downloaded,
+                    SyncActivityKind.Uploaded,
+                }));
+            });
+        }
     }
 }
