@@ -11,12 +11,13 @@ namespace Cotton.Sync.Tests
 {
     public partial class SyncEngineTests
     {
-        [Test]
-        public async Task RunOnceAsync_WithWindowsVirtualFilesDownloadsRemoteChangeForHydratedFile()
+        [TestCase("new")]
+        [TestCase("new downloaded content")]
+        [TestCase("new server content with a larger size")]
+        public async Task RunOnceAsync_WithWindowsVirtualFilesDownloadsRemoteChangeForHydratedFile(string newContent)
         {
             const string relativePath = "Library/downloaded.txt";
             const string oldContent = "old downloaded content";
-            const string newContent = "new server content with a larger size";
             Guid remoteFileId = Guid.NewGuid();
             NodeFileManifestDto oldRemote = RemoteFile(
                 relativePath,
