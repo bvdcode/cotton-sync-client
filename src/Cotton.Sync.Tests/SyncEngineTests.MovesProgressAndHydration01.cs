@@ -57,6 +57,40 @@ namespace Cotton.Sync.Tests
         }
 
         [Test]
+        public async Task RunOnceAsync_MovesRemoteFileWhenOnlyLocalTimestampChanges()
+        {
+            const string oldPath = "Project/old-name.txt";
+            const string newPath = "Project/new-name.txt";
+            const string content = "same-content";
+            DateTime localTimestamp = new DateTime(2026, 6, 2, 14, 0, 0, DateTimeKind.Utc);
+            WriteFile(newPath, content);
+            LocalFileSnapshot local = LocalFile(newPath, content);
+            local.LastWriteUtc = localTimestamp;
+            NodeFileManifestDto oldRemote = RemoteFile(oldPath, local.ContentHash, sizeBytes: local.SizeBytes);
+            FakeRemoteFileSynchronizer remoteFiles = new FakeRemoteFileSynchronizer();
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(local),
+                RemoteTree(oldRemote),
+                remoteFiles,
+                out SqliteSyncStateStore stateStore);
+            await InsertBaselineAsync(stateStore, oldPath, local.ContentHash, oldRemote, local.SizeBytes);
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            SyncStateEntry? newEntry = await stateStore.GetAsync("pair-a", newPath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(remoteFiles.Moves.Select(move => move.RelativePath), Is.EqualTo(new[] { newPath }));
+                Assert.That(remoteFiles.Uploads, Is.Empty);
+                Assert.That(remoteFiles.Deletes, Is.Empty);
+                Assert.That(result.RequiresUserAction, Is.False);
+                Assert.That(newEntry, Is.Not.Null);
+                Assert.That(newEntry!.RemoteFileId, Is.EqualTo(oldRemote.Id));
+                Assert.That(newEntry.LocalLastWriteUtc, Is.EqualTo(localTimestamp));
+            });
+        }
+
+        [Test]
         public async Task RunOnceAsync_MovesRemoteFileForCaseOnlyLocalRenameOnWindowsPathKeys()
         {
             string oldPath = "Project/Report.txt";
