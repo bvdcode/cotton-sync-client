@@ -234,6 +234,53 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         }
 
         [Test]
+        public async Task RunOnceAsync_DoesNotDehydrateEditedPlaceholderUntilUploadBaselineMatches()
+        {
+            const string relativePath = "Docs/report.txt";
+            SyncPairSettings syncPair = CreateVirtualFilesPair();
+            FakeSyncStateStore stateStore = new FakeSyncStateStore();
+            SyncStateEntry state = CreatePlaceholderState(syncPair, relativePath);
+            state.LocalContentHash = "original-hash";
+            state.LocalSizeBytes = 12;
+            state.LocalLastWriteUtc = new DateTime(2026, 06, 16, 10, 05, 00, DateTimeKind.Utc);
+            stateStore.UpsertEntry(state);
+            RecordingSyncPairWork inner = new RecordingSyncPairWork();
+            WindowsVirtualFilesDehydrationPairWork firstWork = CreateWork(
+                inner,
+                stateStore,
+                new FakeCloudFilesAdapter { ContentMatchesForDehydration = false },
+                new FakeContentHasher("edited-hash"),
+                readDiskState: _ => CreateUnpinnedHydratedDiskState());
+
+            await firstWork.RunOnceAsync(syncPair, SyncRunRequest.ForLocalChangedPaths([relativePath]));
+
+            Assert.That(inner.Requests, Has.Count.EqualTo(1));
+
+            state.LocalContentHash = "edited-hash";
+            state.RemoteContentHash = "edited-hash";
+            stateStore.UpsertEntry(state);
+            FakeCloudFilesAdapter secondAdapter = new FakeCloudFilesAdapter();
+            WindowsVirtualFilesDehydrationPairWork secondWork = CreateWork(
+                inner,
+                stateStore,
+                secondAdapter,
+                new FakeContentHasher("edited-hash"),
+                readDiskState: _ => CreateUnpinnedHydratedDiskState());
+
+            await secondWork.RunOnceAsync(syncPair, SyncRunRequest.ForLocalChangedPaths([relativePath]));
+
+            SyncStateEntry updated = stateStore.GetRequired(syncPair.Id, relativePath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(secondAdapter.DehydratedPaths, Is.EqualTo(new[] { relativePath }));
+                Assert.That(inner.Requests, Has.Count.EqualTo(1));
+                Assert.That(updated.PlaceholderHydrationState, Is.EqualTo(SyncPlaceholderHydrationState.Dehydrated));
+                Assert.That(updated.LocalContentHash, Is.Null);
+                Assert.That(updated.LocalSizeBytes, Is.Null);
+            });
+        }
+
+        [Test]
         public async Task RunOnceAsync_PreservesEditedPathsOnMergedFullRequest()
         {
             SyncPairSettings syncPair = CreateVirtualFilesPair();
