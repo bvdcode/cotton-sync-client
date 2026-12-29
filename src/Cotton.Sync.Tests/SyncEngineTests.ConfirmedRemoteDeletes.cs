@@ -208,6 +208,63 @@ namespace Cotton.Sync.Tests
         }
 
         [Test]
+        public async Task RunOnceAsync_MetadataOnlyChangeIsExcludedFromAllFilesDeletionPlan()
+        {
+            const string changedPath = "Books/kept.txt";
+            string[] missingPaths = ["Books/removed-one.txt", "Music/removed-two.mp3"];
+            string[] relativePaths = [changedPath, .. missingPaths];
+            DateTime changedTimestamp = new(2026, 6, 2, 16, 0, 0, DateTimeKind.Utc);
+            LocalFileSnapshot changedLocal = LocalFile(changedPath, "kept-content");
+            changedLocal.LastWriteUtc = changedTimestamp;
+            NodeFileManifestDto[] remoteFiles = relativePaths
+                .Select(path => RemoteFile(path, HashText(path == changedPath ? "kept-content" : path),
+                    sizeBytes: path.Length))
+                .ToArray();
+            FakeRemoteFileSynchronizer synchronizer = new();
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(changedLocal),
+                RemoteTree(remoteFiles),
+                synchronizer,
+                out SqliteSyncStateStore stateStore);
+            foreach (NodeFileManifestDto remote in remoteFiles)
+            {
+                await InsertBaselineAsync(stateStore, remote.Metadata["relativePath"], remote.ContentHash!, remote,
+                    remote.SizeBytes);
+            }
+
+            SyncRunResult blocked = await engine.RunOnceAsync(Pair(), new SyncRunOptions
+            {
+                MaximumRemoteDeletesPerRun = 1,
+            });
+            const string marker = "Plan fingerprint ";
+            string[] fingerprints = blocked.Activities
+                .Select(activity => activity.Details)
+                .Where(value => value is not null && value.Contains(marker, StringComparison.Ordinal))
+                .Select(value => value!.Substring(value.IndexOf(marker, StringComparison.Ordinal) + marker.Length, 64))
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            Assert.That(fingerprints, Has.Length.EqualTo(1));
+
+            SyncRunResult approved = await engine.RunOnceAsync(Pair(), new SyncRunOptions
+            {
+                MaximumRemoteDeletesPerRun = 1,
+                ApprovedRemoteDeletePlan = new RemoteDeletePlanApproval(2, fingerprints[0]),
+            });
+
+            SyncStateEntry? changedEntry = await stateStore.GetAsync("pair-a", changedPath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(blocked.RequiresUserAction, Is.True);
+                Assert.That(synchronizer.Deletes.Select(delete => delete.NodeFileId),
+                    Is.EquivalentTo(remoteFiles.Where(file => missingPaths.Contains(file.Metadata["relativePath"])).Select(file => file.Id)));
+                Assert.That(approved.RequiresUserAction, Is.False);
+                Assert.That(changedEntry, Is.Not.Null);
+                Assert.That(changedEntry!.LocalLastWriteUtc, Is.EqualTo(changedTimestamp));
+                Assert.That(changedEntry.RemoteFileId, Is.EqualTo(remoteFiles[0].Id));
+            });
+        }
+
+        [Test]
         public async Task RunOnceAsync_ConfirmedDeletesPreserveLocalEditsAndDoNotAuthorizeOtherMissingFiles()
         {
             string[] paths = ["confirmed-a.txt", "confirmed-b.txt", "modified.txt", "unconfirmed-a.txt", "unconfirmed-b.txt"];
