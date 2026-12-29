@@ -89,6 +89,68 @@ namespace Cotton.Sync.App.Tests.LocalChanges
         }
 
         [Test]
+        public async Task StartAsync_PublishesChangedFileEvents()
+        {
+            Guid syncPairId = Guid.NewGuid();
+            string changedPath = Path.Combine(_root, "changed.txt");
+            File.WriteAllText(changedPath, "initial");
+            FileSystemLocalSyncRootWatcher watcher = new FileSystemLocalSyncRootWatcher(syncPairId, _root);
+            TaskCompletionSource<LocalSyncRootChange> observed = new TaskCompletionSource<LocalSyncRootChange>(TaskCreationOptions.RunContinuationsAsynchronously);
+            watcher.Changed += (_, change) =>
+            {
+                if (string.Equals(change.FullPath, changedPath, StringComparison.OrdinalIgnoreCase)
+                    && change.Kind == LocalSyncRootChangeKind.Changed)
+                {
+                    observed.TrySetResult(change);
+                }
+            };
+
+            await watcher.StartAsync();
+            File.AppendAllText(changedPath, "updated");
+
+            LocalSyncRootChange localChange = await observed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await watcher.DisposeAsync();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(localChange.SyncPairId, Is.EqualTo(syncPairId));
+                Assert.That(localChange.FullPath, Is.EqualTo(changedPath));
+                Assert.That(localChange.Kind, Is.EqualTo(LocalSyncRootChangeKind.Changed));
+            });
+        }
+
+        [Test]
+        public async Task StartAsync_PublishesDeletedFileEvents()
+        {
+            Guid syncPairId = Guid.NewGuid();
+            string deletedPath = Path.Combine(_root, "deleted.txt");
+            File.WriteAllText(deletedPath, "content");
+            FileSystemLocalSyncRootWatcher watcher = new FileSystemLocalSyncRootWatcher(syncPairId, _root);
+            TaskCompletionSource<LocalSyncRootChange> observed = new TaskCompletionSource<LocalSyncRootChange>(TaskCreationOptions.RunContinuationsAsynchronously);
+            watcher.Changed += (_, change) =>
+            {
+                if (string.Equals(change.FullPath, deletedPath, StringComparison.OrdinalIgnoreCase)
+                    && change.Kind == LocalSyncRootChangeKind.Deleted)
+                {
+                    observed.TrySetResult(change);
+                }
+            };
+
+            await watcher.StartAsync();
+            File.Delete(deletedPath);
+
+            LocalSyncRootChange localChange = await observed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await watcher.DisposeAsync();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(localChange.SyncPairId, Is.EqualTo(syncPairId));
+                Assert.That(localChange.FullPath, Is.EqualTo(deletedPath));
+                Assert.That(localChange.Kind, Is.EqualTo(LocalSyncRootChangeKind.Deleted));
+            });
+        }
+
+        [Test]
         public async Task StartAsync_IgnoresCottonTemporaryDownloadEvents()
         {
             Guid syncPairId = Guid.NewGuid();
