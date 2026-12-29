@@ -40,6 +40,48 @@ namespace Cotton.Sync.Tests
             });
         }
 
+        [Test]
+        public async Task RunOnceAsync_RemoteFileUpdateToEmptyContentDownloadsZeroByteFile()
+        {
+            const string relativePath = "Docs/report.txt";
+            const string baselineContent = "server-content";
+            Guid remoteFileId = Guid.NewGuid();
+            NodeFileManifestDto currentRemote = RemoteFile(
+                relativePath,
+                HashText(string.Empty),
+                remoteFileId,
+                sizeBytes: 0);
+            LocalFileSnapshot local = LocalFile(relativePath, baselineContent);
+            WriteFile(relativePath, baselineContent);
+            FakeRemoteFileSynchronizer remoteFiles = new();
+            remoteFiles.Downloads[remoteFileId] = [];
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(local),
+                RemoteTree(currentRemote),
+                remoteFiles,
+                out SqliteSyncStateStore stateStore);
+            NodeFileManifestDto baseline = RemoteFile(
+                relativePath,
+                HashText(baselineContent),
+                remoteFileId,
+                baselineContent.Length);
+            await InsertBaselineAsync(stateStore, relativePath, baseline.ContentHash, baseline, baseline.SizeBytes);
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            SyncStateEntry? state = await stateStore.GetAsync("pair-a", relativePath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.RequiresUserAction, Is.False);
+                Assert.That(remoteFiles.DownloadCalls, Is.EqualTo(new[] { remoteFileId }));
+                Assert.That(new FileInfo(Path.Combine(_root, relativePath)).Length, Is.Zero);
+                Assert.That(state?.RemoteContentHash, Is.EqualTo(currentRemote.ContentHash));
+                Assert.That(state?.LocalContentHash, Is.EqualTo(currentRemote.ContentHash));
+                Assert.That(state?.LocalSizeBytes, Is.Zero);
+                Assert.That(state?.RemoteSizeBytes, Is.Zero);
+            });
+        }
+
         [TestCase(SyncPlaceholderHydrationState.RemoteOnly, false)]
         [TestCase(SyncPlaceholderHydrationState.Dehydrated, false)]
         [TestCase(SyncPlaceholderHydrationState.RemoteOnly, true)]
