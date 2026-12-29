@@ -122,5 +122,50 @@ namespace Cotton.Sync.Tests
                 Assert.That(result.RequiresUserAction, Is.False);
             });
         }
+
+        [Test]
+        public async Task RunOnceAsync_ConvergesWhenLocalAndRemoteRenameToSamePath()
+        {
+            const string sourcePath = "Docs/original.txt";
+            const string targetPath = "Docs/renamed.txt";
+            const string content = "same rename";
+            WriteFile(targetPath, content);
+            LocalFileSnapshot local = LocalFile(targetPath, content);
+            Guid remoteId = Guid.NewGuid();
+            NodeFileManifestDto remote = RemoteFile(targetPath, local.ContentHash, remoteId, local.SizeBytes);
+            FakeRemoteFileSynchronizer remoteFiles = new();
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(local),
+                RemoteTree(remote),
+                remoteFiles,
+                out SqliteSyncStateStore stateStore);
+            NodeFileManifestDto baseline = RemoteFile(sourcePath, local.ContentHash, remoteId, local.SizeBytes);
+            await InsertBaselineAsync(stateStore, sourcePath, baseline.ContentHash, baseline, baseline.SizeBytes);
+
+            SyncRunResult result = await engine.RunOnceAsync(
+                Pair(),
+                new SyncRunOptions
+                {
+                    Scope = SyncRunScope.ForLocalChangedPaths(
+                        [sourcePath, targetPath],
+                        [],
+                        [new LocalPathRename(sourcePath, targetPath)]),
+                });
+
+            SyncStateEntry? state = await stateStore.GetAsync("pair-a", targetPath);
+            SyncStateEntry? sourceState = await stateStore.GetAsync("pair-a", sourcePath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(state?.RemoteFileId, Is.EqualTo(remoteId));
+                Assert.That(sourceState, Is.Null);
+                Assert.That(remoteFiles.Moves, Is.Empty);
+                Assert.That(remoteFiles.Uploads, Is.Empty);
+                Assert.That(remoteFiles.DownloadCalls, Is.Empty);
+                Assert.That(result.RequiresUserAction, Is.False);
+                Assert.That(result.Activities.Select(activity => activity.Kind),
+                    Is.Not.Contains(SyncActivityKind.Conflict));
+            });
+        }
+
     }
 }
