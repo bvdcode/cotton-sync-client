@@ -159,6 +159,55 @@ namespace Cotton.Sync.Tests
         }
 
         [Test]
+        public async Task RunOnceAsync_AllTrackedFilesDeletedLocallyRequiresApprovedRemoteDeletePlan()
+        {
+            string[] relativePaths = ["Books/one.txt", "Books/two.txt", "Music/track.mp3"];
+            NodeFileManifestDto[] remoteFiles = relativePaths
+                .Select(path => RemoteFile(path, HashText(path), sizeBytes: path.Length))
+                .ToArray();
+            FakeRemoteFileSynchronizer synchronizer = new();
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(),
+                RemoteTree(remoteFiles),
+                synchronizer,
+                out SqliteSyncStateStore stateStore);
+            foreach (NodeFileManifestDto remote in remoteFiles)
+            {
+                await InsertBaselineAsync(stateStore, remote.Metadata["relativePath"], remote.ContentHash!, remote,
+                    remote.SizeBytes);
+            }
+
+            SyncRunOptions blockedOptions = new() { MaximumRemoteDeletesPerRun = 1 };
+            SyncRunResult blocked = await engine.RunOnceAsync(Pair(), blockedOptions);
+            const string marker = "Plan fingerprint ";
+            string[] fingerprints = blocked.Activities
+                .Select(activity => activity.Details)
+                .Where(value => value is not null && value.Contains(marker, StringComparison.Ordinal))
+                .Select(value => value!.Substring(value.IndexOf(marker, StringComparison.Ordinal) + marker.Length, 64))
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            Assert.That(fingerprints, Has.Length.EqualTo(1));
+            string fingerprint = fingerprints[0];
+
+            SyncRunResult approved = await engine.RunOnceAsync(Pair(), new SyncRunOptions
+            {
+                MaximumRemoteDeletesPerRun = 1,
+                ApprovedRemoteDeletePlan = new RemoteDeletePlanApproval(relativePaths.Length, fingerprint),
+            });
+
+            IReadOnlyList<SyncStateEntry> remaining = await stateStore.LoadPairEntriesAsync("pair-a").ToListAsync();
+            Assert.Multiple(() =>
+            {
+                Assert.That(blocked.RequiresUserAction, Is.True);
+                Assert.That(synchronizer.Deletes, Has.Count.EqualTo(relativePaths.Length));
+                Assert.That(approved.RequiresUserAction, Is.False);
+                Assert.That(approved.Activities.Select(activity => activity.Kind),
+                    Is.All.EqualTo(SyncActivityKind.DeletedRemote));
+                Assert.That(remaining, Is.Empty);
+            });
+        }
+
+        [Test]
         public async Task RunOnceAsync_ConfirmedDeletesPreserveLocalEditsAndDoNotAuthorizeOtherMissingFiles()
         {
             string[] paths = ["confirmed-a.txt", "confirmed-b.txt", "modified.txt", "unconfirmed-a.txt", "unconfirmed-b.txt"];
