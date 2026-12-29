@@ -41,5 +41,37 @@ namespace Cotton.Sync.Tests
                 Assert.That(after.SyncedAtUtc, Is.EqualTo(before.SyncedAtUtc));
             });
         }
+
+        [Test]
+        public async Task RunOnceAsync_PhysicallyReplacedIdenticalFileDoesNotTransfer()
+        {
+            const string relativePath = "Docs/replaced.txt";
+            const string content = "same-content";
+            WriteFile(relativePath, content);
+            LocalFileSnapshot initial = LocalFile(relativePath, content);
+            NodeFileManifestDto remote = RemoteFile(relativePath, initial.ContentHash, sizeBytes: initial.SizeBytes);
+            FakeRemoteFileSynchronizer remoteFiles = new();
+            SyncEngine engine = CreateEngine(
+                new LocalFileScanner(),
+                RemoteTree(remote),
+                remoteFiles,
+                out SqliteSyncStateStore stateStore);
+            await InsertBaselineAsync(stateStore, relativePath, initial.ContentHash, remote, initial.SizeBytes);
+
+            string fullPath = Path.Combine(_root, relativePath.Replace('/', Path.DirectorySeparatorChar));
+            string replacementPath = fullPath + ".replacement";
+            File.WriteAllText(replacementPath, content);
+            File.Move(replacementPath, fullPath, overwrite: true);
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.Activities, Is.Empty);
+                Assert.That(remoteFiles.Uploads, Is.Empty);
+                Assert.That(remoteFiles.DownloadCalls, Is.Empty);
+                Assert.That(File.ReadAllText(fullPath), Is.EqualTo(content));
+            });
+        }
     }
 }
