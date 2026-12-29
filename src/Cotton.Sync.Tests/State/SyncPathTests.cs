@@ -44,6 +44,16 @@ namespace Cotton.Sync.Tests.State
             });
         }
 
+        [Test]
+        public void ToKey_FoldsCaseAndUnicodeEquivalentPaths()
+        {
+            string decomposed = "docs/Cafe\u0301.txt";
+
+            string key = SyncPath.ToKey(decomposed);
+
+            Assert.That(key, Is.EqualTo(SyncPath.ToKey("Docs/Caf\u00e9.TXT")));
+        }
+
         [TestCase("CON")]
         [TestCase("Docs/NUL.txt")]
         [TestCase("COM1.log")]
