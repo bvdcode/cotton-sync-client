@@ -94,5 +94,55 @@ namespace Cotton.Sync.Tests
                 Assert.That(retriedEntry, Is.Null);
             });
         }
+
+        [Test]
+        public async Task RunOnceAsync_DefersOfflineRenameAndDeleteTogetherAndRetriesBoth()
+        {
+            const string sourcePath = "offline/source.txt";
+            const string targetPath = "offline/renamed.txt";
+            const string deletedPath = "offline/deleted.txt";
+            LocalFileSnapshot local = LocalFile(targetPath, "renamed-content");
+            NodeFileManifestDto remoteSource = RemoteFile(sourcePath, HashText("renamed-content"));
+            NodeFileManifestDto remoteDeleted = RemoteFile(deletedPath, HashText("deleted-content"));
+            FakeRemoteFileSynchronizer remoteFiles = new FakeRemoteFileSynchronizer();
+            remoteFiles.MoveFailureStatuses[remoteSource.Id] = HttpStatusCode.ServiceUnavailable;
+            remoteFiles.DeleteFailureStatuses[remoteDeleted.Id] = HttpStatusCode.ServiceUnavailable;
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(local),
+                RemoteTree(remoteSource, remoteDeleted),
+                remoteFiles,
+                out SqliteSyncStateStore stateStore);
+            await InsertBaselineAsync(stateStore, sourcePath, remoteSource.ContentHash, remoteSource, localSizeBytes: local.SizeBytes);
+            await InsertBaselineAsync(stateStore, deletedPath, remoteDeleted.ContentHash, remoteDeleted);
+            SyncRunOptions options = new SyncRunOptions
+            {
+                Scope = SyncRunScope.ForLocalChangedPaths(
+                    [sourcePath, targetPath, deletedPath],
+                    [deletedPath],
+                    [new LocalPathRename(sourcePath, targetPath)]),
+            };
+
+            SyncRunResult deferred = await engine.RunOnceAsync(Pair(), options);
+
+            Assert.That(deferred.DeferredLocalPaths, Is.EquivalentTo(new[] { sourcePath, targetPath, deletedPath }));
+
+            remoteFiles.MoveFailureStatuses.Clear();
+            remoteFiles.DeleteFailureStatuses.Clear();
+            SyncRunResult retried = await engine.RunOnceAsync(Pair(), options);
+            SyncStateEntry? sourceEntry = await stateStore.GetAsync("pair-a", sourcePath);
+            SyncStateEntry? targetEntry = await stateStore.GetAsync("pair-a", targetPath);
+            SyncStateEntry? deletedEntry = await stateStore.GetAsync("pair-a", deletedPath);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(retried.DeferredLocalPaths, Is.Empty);
+                Assert.That(remoteFiles.Moves.Select(move => move.RelativePath).ToArray(), Is.EqualTo(new[] { targetPath }));
+                Assert.That(remoteFiles.Deletes, Has.Count.EqualTo(2));
+                Assert.That(remoteFiles.Deletes.Select(delete => delete.NodeFileId).ToArray(), Is.All.EqualTo(remoteDeleted.Id));
+                Assert.That(sourceEntry, Is.Null);
+                Assert.That(targetEntry?.RemoteFileId, Is.EqualTo(remoteSource.Id));
+                Assert.That(deletedEntry, Is.Null);
+            });
+        }
     }
 }
