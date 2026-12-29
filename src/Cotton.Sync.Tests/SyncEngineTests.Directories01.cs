@@ -188,6 +188,37 @@ namespace Cotton.Sync.Tests
         }
 
         [Test]
+        public async Task RunOnceAsync_WithWindowsVirtualFilesCreatesLocalFolderForRemoteOnlyEmptyDirectory()
+        {
+            RemoteDirectorySnapshot remoteDirectory = RemoteDirectory("Projects");
+            RemoteTreeSnapshot remoteTree = EmptyRemoteTree();
+            remoteTree.Directories.Add(remoteDirectory);
+            FakeRemoteFilePlaceholderWriter placeholderWriter = new();
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(),
+                remoteTree,
+                new FakeRemoteFileSynchronizer(),
+                out SqliteSyncStateStore stateStore,
+                remoteFilePlaceholderWriter: placeholderWriter);
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair(SyncPairMaterializationMode.WindowsVirtualFiles));
+
+            SyncStateEntry? entry = await stateStore.GetAsync("pair-a", "Projects");
+            Assert.Multiple(() =>
+            {
+                Assert.That(Directory.Exists(Path.Combine(_root, "Projects")), Is.True);
+                Assert.That(entry?.Kind, Is.EqualTo(SyncEntryKind.Directory));
+                Assert.That(entry?.RemoteNodeId, Is.EqualTo(remoteDirectory.Node.Id));
+                Assert.That(placeholderWriter.DirectoryRequests.Select(request => request.RelativePath),
+                    Is.EqualTo(new[] { "Projects" }));
+                Assert.That(placeholderWriter.Requests, Is.Empty);
+                Assert.That(result.RequiresUserAction, Is.False);
+                Assert.That(result.Activities.Select(activity => activity.Kind),
+                    Is.EqualTo(new[] { SyncActivityKind.Downloaded }));
+            });
+        }
+
+        [Test]
         public async Task RunOnceAsync_DeletesRemoteEmptyDirectoryWhenBaselineKnowsLocalDelete()
         {
             RemoteDirectorySnapshot remoteDirectory = RemoteDirectory("Projects");
