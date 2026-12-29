@@ -6,6 +6,7 @@ using Cotton.Sync.Local;
 using Cotton.Sync.Remote;
 using Cotton.Sync.State;
 using Cotton.Sync.VirtualFiles;
+using Microsoft.Extensions.Logging;
 using static Cotton.Sync.SyncBaselineFactory;
 using static Cotton.Sync.SyncFileStateEvaluator;
 
@@ -15,37 +16,22 @@ namespace Cotton.Sync
         ISyncStateStore stateStore,
         ILocalFileSyncWriter localWriter,
         SyncLocalContentHashResolver contentHashResolver,
-        IRemoteFilePlaceholderWriter? placeholderWriter)
+        IRemoteFilePlaceholderWriter? placeholderWriter,
+        ILogger logger)
     {
-        public async Task CoalesceAsync(
-            SyncPair syncPair,
-            SyncRunOptions options,
-            SyncRunResult result,
-            IDictionary<string, LocalFileSnapshot> localFilesByPath,
-            IDictionary<string, RemoteFileSnapshot> remoteFilesByPath,
-            IDictionary<string, SyncStateEntry> fileStateByPath,
-            CancellationToken cancellationToken)
+        public async Task CoalesceAsync(SyncRunContext context)
         {
             Dictionary<Guid, RemoteFileSnapshot> remoteFilesById =
-                RemoteDirectoryMovePlanner.BuildUniqueRemoteFilesById(remoteFilesByPath.Values);
+                RemoteDirectoryMovePlanner.BuildUniqueRemoteFilesById(context.RemoteFilesByPath.Values);
             List<RemoteFileMoveCandidate> candidates = FindCandidates(
-                localFilesByPath,
-                remoteFilesByPath,
-                fileStateByPath,
+                context.LocalFilesByPath,
+                context.RemoteFilesByPath,
+                context.FileStateByPath,
                 remoteFilesById);
             foreach (RemoteFileMoveCandidate candidate in candidates)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                await ApplyAsync(
-                        syncPair,
-                        options,
-                        result,
-                        candidate,
-                        localFilesByPath,
-                        remoteFilesByPath,
-                        fileStateByPath,
-                        cancellationToken)
-                    .ConfigureAwait(false);
+                context.CancellationToken.ThrowIfCancellationRequested();
+                await ApplyAsync(context, candidate).ConfigureAwait(false);
             }
         }
 
@@ -98,55 +84,56 @@ namespace Cotton.Sync
             return candidates;
         }
 
-        private async Task ApplyAsync(
-            SyncPair syncPair,
-            SyncRunOptions options,
-            SyncRunResult result,
-            RemoteFileMoveCandidate candidate,
-            IDictionary<string, LocalFileSnapshot> localFilesByPath,
-            IDictionary<string, RemoteFileSnapshot> remoteFilesByPath,
-            IDictionary<string, SyncStateEntry> fileStateByPath,
-            CancellationToken cancellationToken)
+        private async Task ApplyAsync(SyncRunContext context, RemoteFileMoveCandidate candidate)
         {
-            await contentHashResolver.EnsureForBaselineComparisonAsync(
-                    candidate.Local,
-                    candidate.State,
-                    options,
-                    cancellationToken)
-                .ConfigureAwait(false);
-            await localWriter.MoveFileAsync(
-                    syncPair.LocalRootPath,
-                    candidate.SourcePath,
-                    candidate.TargetPath,
-                    cancellationToken)
-                .ConfigureAwait(false);
+            try
+            {
+                await contentHashResolver.EnsureForBaselineComparisonAsync(
+                        candidate.Local,
+                        candidate.State,
+                        context.Options,
+                        context.CancellationToken)
+                    .ConfigureAwait(false);
+                await localWriter.MoveFileAsync(
+                        context.SyncPair.LocalRootPath,
+                        candidate.SourcePath,
+                        candidate.TargetPath,
+                        context.CancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (LocalFileUnavailableException exception)
+            {
+                BusyLocalItemDeferral.Defer(context.Result, context.Options, logger, candidate.SourcePath, exception);
+                context.Result.RecordDeferredLocalPath(candidate.TargetPath);
+                return;
+            }
 
             SyncStateEntry movedState = await BuildMovedStateAsync(
-                    syncPair,
+                    context.SyncPair,
                     candidate,
-                    cancellationToken)
+                    context.CancellationToken)
                 .ConfigureAwait(false);
             await SyncStateStorePathOperations.ReplaceEntryAsync(
                     stateStore,
-                    syncPair.SyncPairId,
+                    context.SyncPair.SyncPairId,
                     candidate.SourcePath,
                     movedState,
-                    cancellationToken)
+                    context.CancellationToken)
                 .ConfigureAwait(false);
 
             candidate.Local.RelativePath = candidate.TargetPath;
             candidate.Local.FullPath = Path.Combine(
-                syncPair.LocalRootPath,
+                context.SyncPair.LocalRootPath,
                 candidate.TargetPath.Replace('/', Path.DirectorySeparatorChar));
-            localFilesByPath.Remove(candidate.SourceKey);
-            localFilesByPath[candidate.TargetKey] = candidate.Local;
-            remoteFilesByPath.Remove(candidate.SourceKey);
-            remoteFilesByPath[candidate.TargetKey] = candidate.Remote;
-            fileStateByPath.Remove(candidate.SourceKey);
-            fileStateByPath[candidate.TargetKey] = movedState;
+            context.LocalFilesByPath.Remove(candidate.SourceKey);
+            context.LocalFilesByPath[candidate.TargetKey] = candidate.Local;
+            context.RemoteFilesByPath.Remove(candidate.SourceKey);
+            context.RemoteFilesByPath[candidate.TargetKey] = candidate.Remote;
+            context.FileStateByPath.Remove(candidate.SourceKey);
+            context.FileStateByPath[candidate.TargetKey] = movedState;
             SyncActivityReporter.ReportActivity(
-                result,
-                options,
+                context.Result,
+                context.Options,
                 SyncActivityKind.Moved,
                 candidate.TargetPath,
                 "Moved local file to follow the remote path.");

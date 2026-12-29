@@ -127,7 +127,8 @@ namespace Cotton.Sync
             _directoryDeleteReconciler = new SyncDirectoryDeleteReconciler(
                 _remoteDirectories,
                 _stateStore,
-                _localWriter);
+                _localWriter,
+                _logger);
             _contentHashResolver = new SyncLocalContentHashResolver(
                 _localContentHasher,
                 _localContentHashProgressHasher);
@@ -138,7 +139,8 @@ namespace Cotton.Sync
                 _stateStore,
                 _remoteDirectoryTreePopulationObserver,
                 _remoteFilePlaceholderWriter,
-                _contentHashResolver);
+                _contentHashResolver,
+                _logger);
             _remoteDirectoryDuplicateCoalescer = new RemoteDirectoryDuplicateCoalescer(
                 _localMetadataPathLookupScanner,
                 _remotePathLookupCrawler,
@@ -254,7 +256,8 @@ namespace Cotton.Sync
                     _stateStore,
                     _localWriter,
                     _contentHashResolver,
-                    _remoteFilePlaceholderWriter),
+                    _remoteFilePlaceholderWriter,
+                    _logger),
                 new ObservedDirectoryRenameCoordinator(_remoteDirectories, _stateStore,
                     _remoteFilePlaceholderWriter as ILocalPlaceholderDirectoryIdReader, _localMetadataPathLookupScanner,
                     _remotePathLookupCrawler, _directoryReconciler, _logger),
@@ -264,7 +267,7 @@ namespace Cotton.Sync
                 _localFileMoveCoordinator,
                 _scopedDirectoryDeleteExecutor,
                 _directoryDeleteReconciler,
-                new SyncPathTypeConflictResolver(_localWriter, _stateStore),
+                new SyncPathTypeConflictResolver(_localWriter, _stateStore, _logger),
                 new MissingLocalItemRestorer(_stateStore, _directoryReconciler),
                 _logger);
         }

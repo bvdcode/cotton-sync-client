@@ -4,6 +4,7 @@
 using Cotton.Sync.Local;
 using Cotton.Sync.Remote;
 using Cotton.Sync.State;
+using Microsoft.Extensions.Logging;
 using static Cotton.Sync.SyncPathOperations;
 
 namespace Cotton.Sync
@@ -11,7 +12,8 @@ namespace Cotton.Sync
     internal class SyncDirectoryDeleteReconciler(
         IRemoteDirectorySynchronizer? remoteDirectories,
         ISyncStateStore stateStore,
-        ILocalFileSyncWriter localWriter)
+        ILocalFileSyncWriter localWriter,
+        ILogger logger)
     {
         private static readonly StringComparer PathComparer = StringComparer.OrdinalIgnoreCase;
 
@@ -398,8 +400,17 @@ namespace Cotton.Sync
                 return;
             }
 
-            await localWriter.DeleteDirectoryAsync(syncPair.LocalRootPath, relativePath, cancellationToken)
-                .ConfigureAwait(false);
+            try
+            {
+                await localWriter.DeleteDirectoryAsync(syncPair.LocalRootPath, relativePath, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (LocalFileUnavailableException exception)
+            {
+                BusyLocalItemDeferral.Defer(result, options, logger, relativePath, exception);
+                return;
+            }
+
             await stateStore.DeleteAsync(syncPair.SyncPairId, relativePath, cancellationToken).ConfigureAwait(false);
             SyncActivityReporter.Record(
                 result,

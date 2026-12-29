@@ -3,13 +3,15 @@
 
 using Cotton.Sync.Local;
 using Cotton.Sync.State;
+using Microsoft.Extensions.Logging;
 using static Cotton.Sync.SyncPathOperations;
 
 namespace Cotton.Sync
 {
     internal class SyncPathTypeConflictResolver(
         ILocalFileSyncWriter localWriter,
-        ISyncStateStore stateStore)
+        ISyncStateStore stateStore,
+        ILogger logger)
     {
         public async Task ResolveAsync(SyncRunContext context)
         {
@@ -26,45 +28,11 @@ namespace Cotton.Sync
                     continue;
                 }
 
-                string relativePath = localDirectory.RelativePath;
-                bool hasLocalEntries = Directory.Exists(localDirectory.FullPath)
-                    && Directory.EnumerateFileSystemEntries(localDirectory.FullPath).Any();
-                if (hasLocalEntries)
-                {
-                    string conflictPath = localWriter.CreateConflictRelativePath(
-                        context.SyncPair.LocalRootPath,
-                        relativePath,
-                        DateTime.UtcNow);
-                    await localWriter.MoveDirectoryAsync(
-                            context.SyncPair.LocalRootPath,
-                            relativePath,
-                            conflictPath,
-                            context.CancellationToken)
-                        .ConfigureAwait(false);
-                    SyncActivityReporter.Record(
-                        context.Result,
-                        context.Options,
-                        SyncActivityKind.Conflict,
-                        relativePath,
-                        "Local folder was preserved as " + conflictPath + " before applying the remote file.");
-                }
-                else
-                {
-                    await localWriter.DeleteDirectoryAsync(
-                            context.SyncPair.LocalRootPath,
-                            relativePath,
-                            context.CancellationToken)
-                        .ConfigureAwait(false);
-                }
-
-                RemovePathSubtree(context.LocalDirectoriesByPath, key);
-                RemovePathSubtree(context.LocalFilesByPath, key);
-                RemovePathSubtree(context.DirectoryStateByPath, key);
-                RemovePathSubtree(context.FileStateByPath, key);
-                await stateStore.DeleteByPathPrefixAsync(
-                        context.SyncPair.SyncPairId,
-                        relativePath,
-                        context.CancellationToken)
+                await ResolveAsync(
+                        context,
+                        key,
+                        localDirectory.RelativePath,
+                        () => ReleaseDirectoryPathAsync(context, localDirectory))
                     .ConfigureAwait(false);
             }
         }
@@ -78,32 +46,95 @@ namespace Cotton.Sync
                     continue;
                 }
 
-                string relativePath = localFile.RelativePath;
-                string conflictPath = localWriter.CreateConflictRelativePath(
-                    context.SyncPair.LocalRootPath,
+                await ResolveAsync(
+                        context,
+                        key,
+                        localFile.RelativePath,
+                        () => ReleaseFilePathAsync(context, localFile))
+                    .ConfigureAwait(false);
+            }
+        }
+
+        private async Task ResolveAsync(
+            SyncRunContext context,
+            string key,
+            string relativePath,
+            Func<Task> releasePathAsync)
+        {
+            try
+            {
+                await releasePathAsync().ConfigureAwait(false);
+            }
+            catch (LocalFileUnavailableException exception)
+            {
+                HashSet<string> held = new(StringComparer.OrdinalIgnoreCase) { key };
+                BusyLocalItemDeferral.DeferSubtrees(context, logger, relativePath, held, exception);
+                return;
+            }
+
+            RemovePathSubtree(context.LocalDirectoriesByPath, key);
+            RemovePathSubtree(context.LocalFilesByPath, key);
+            RemovePathSubtree(context.DirectoryStateByPath, key);
+            RemovePathSubtree(context.FileStateByPath, key);
+            await stateStore.DeleteByPathPrefixAsync(
+                    context.SyncPair.SyncPairId,
                     relativePath,
-                    DateTime.UtcNow);
-                await localWriter.MoveFileAsync(
+                    context.CancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        private async Task ReleaseDirectoryPathAsync(SyncRunContext context, LocalDirectorySnapshot localDirectory)
+        {
+            string relativePath = localDirectory.RelativePath;
+            bool hasLocalEntries = Directory.Exists(localDirectory.FullPath)
+                && Directory.EnumerateFileSystemEntries(localDirectory.FullPath).Any();
+            if (!hasLocalEntries)
+            {
+                await localWriter.DeleteDirectoryAsync(
                         context.SyncPair.LocalRootPath,
                         relativePath,
-                        conflictPath,
                         context.CancellationToken)
                     .ConfigureAwait(false);
-                RemovePathSubtree(context.LocalFilesByPath, key);
-                RemovePathSubtree(context.FileStateByPath, key);
-                RemovePathSubtree(context.DirectoryStateByPath, key);
-                await stateStore.DeleteByPathPrefixAsync(
-                        context.SyncPair.SyncPairId,
-                        relativePath,
-                        context.CancellationToken)
-                    .ConfigureAwait(false);
-                SyncActivityReporter.Record(
-                    context.Result,
-                    context.Options,
-                    SyncActivityKind.Conflict,
-                    relativePath,
-                    "Local file was preserved as " + conflictPath + " before applying the remote folder.");
+                return;
             }
+
+            string conflictPath = localWriter.CreateConflictRelativePath(
+                context.SyncPair.LocalRootPath,
+                relativePath,
+                DateTime.UtcNow);
+            await localWriter.MoveDirectoryAsync(
+                    context.SyncPair.LocalRootPath,
+                    relativePath,
+                    conflictPath,
+                    context.CancellationToken)
+                .ConfigureAwait(false);
+            SyncActivityReporter.Record(
+                context.Result,
+                context.Options,
+                SyncActivityKind.Conflict,
+                relativePath,
+                "Local folder was preserved as " + conflictPath + " before applying the remote file.");
+        }
+
+        private async Task ReleaseFilePathAsync(SyncRunContext context, LocalFileSnapshot localFile)
+        {
+            string relativePath = localFile.RelativePath;
+            string conflictPath = localWriter.CreateConflictRelativePath(
+                context.SyncPair.LocalRootPath,
+                relativePath,
+                DateTime.UtcNow);
+            await localWriter.MoveFileAsync(
+                    context.SyncPair.LocalRootPath,
+                    relativePath,
+                    conflictPath,
+                    context.CancellationToken)
+                .ConfigureAwait(false);
+            SyncActivityReporter.Record(
+                context.Result,
+                context.Options,
+                SyncActivityKind.Conflict,
+                relativePath,
+                "Local file was preserved as " + conflictPath + " before applying the remote folder.");
         }
 
         private static void RemovePathSubtree<T>(IDictionary<string, T> entries, string directoryKey)

@@ -139,7 +139,7 @@ namespace Cotton.Sync.Tests.Local
             Directory.CreateDirectory(FullPath("Docs/Folder"));
             AtomicLocalFileSyncWriter writer = new();
 
-            Assert.ThrowsAsync<IOException>(() => writer.DeleteFileAsync(_root, "Docs/Folder", expectedLocalFile: null));
+            Assert.ThrowsAsync<LocalFileUnavailableException>(() => writer.DeleteFileAsync(_root, "Docs/Folder", expectedLocalFile: null));
             Assert.That(Directory.Exists(FullPath("Docs/Folder")), Is.True);
         }
 
@@ -210,7 +210,7 @@ namespace Cotton.Sync.Tests.Local
 
             Assert.That(
                 async () => await writer.MoveDirectoryAsync(_root, "Source", "Target"),
-                Throws.TypeOf<IOException>());
+                Throws.TypeOf<LocalFileUnavailableException>());
             Assert.Multiple(() =>
             {
                 Assert.That(ReadFile("Source/source.txt"), Is.EqualTo("source-content"));
@@ -265,7 +265,7 @@ namespace Cotton.Sync.Tests.Local
             WriteFile("Docs/file.txt", "keep");
             AtomicLocalFileSyncWriter writer = new();
 
-            Assert.ThrowsAsync<IOException>(() => writer.DeleteDirectoryAsync(_root, "Docs/file.txt"));
+            Assert.ThrowsAsync<LocalFileUnavailableException>(() => writer.DeleteDirectoryAsync(_root, "Docs/file.txt"));
             Assert.That(File.Exists(FullPath("Docs/file.txt")), Is.True);
         }
 

@@ -6,6 +6,8 @@ using Cotton.Sync.Local;
 using Cotton.Sync.Remote;
 using Cotton.Sync.State;
 using Cotton.Sync.VirtualFiles;
+using Microsoft.Extensions.Logging;
+using static Cotton.Sync.HeldSyncPaths;
 using static Cotton.Sync.SyncBaselineFactory;
 using static Cotton.Sync.SyncFileStateEvaluator;
 using static Cotton.Sync.SyncPathOperations;
@@ -18,52 +20,81 @@ namespace Cotton.Sync
         ISyncStateStore stateStore,
         IRemoteDirectoryTreePopulationObserver? directoryPopulationObserver,
         IRemoteFilePlaceholderWriter? placeholderWriter,
-        SyncLocalContentHashResolver contentHashResolver)
+        SyncLocalContentHashResolver contentHashResolver,
+        ILogger logger)
     {
-        public async Task CoalesceAsync(
-            SyncPair syncPair,
-            SyncRunOptions options,
-            SyncRunResult result,
-            IDictionary<string, LocalDirectorySnapshot> localDirectoriesByPath,
-            IReadOnlyDictionary<string, RemoteDirectorySnapshot> remoteDirectoriesByPath,
-            IDictionary<string, LocalFileSnapshot> localFilesByPath,
-            IReadOnlyDictionary<string, RemoteFileSnapshot> remoteFilesByPath,
-            IDictionary<string, SyncStateEntry> directoryStateByPath,
-            IDictionary<string, SyncStateEntry> fileStateByPath,
-            CancellationToken cancellationToken)
+        public async Task CoalesceAsync(SyncRunContext context)
         {
-            if (directoryStateByPath.Count == 0)
+            if (context.DirectoryStateByPath.Count == 0)
             {
                 return;
             }
 
             Dictionary<Guid, RemoteDirectorySnapshot> remoteDirectoriesById =
                 RemoteDirectoryMovePlanner.BuildUniqueRemoteDirectoriesById(
-                remoteDirectoriesByPath.Values);
+                context.RemoteDirectoriesByPath.Values);
             Dictionary<Guid, RemoteFileSnapshot> remoteFilesById =
-                RemoteDirectoryMovePlanner.BuildUniqueRemoteFilesById(remoteFilesByPath.Values);
+                RemoteDirectoryMovePlanner.BuildUniqueRemoteFilesById(context.RemoteFilesByPath.Values);
             List<RemoteDirectoryMoveCandidate> accepted = planner.FindRemoteDirectoryMoveCandidates(
-                localDirectoriesByPath,
-                localFilesByPath,
-                directoryStateByPath,
-                fileStateByPath,
+                context.LocalDirectoriesByPath,
+                context.LocalFilesByPath,
+                context.DirectoryStateByPath,
+                context.FileStateByPath,
                 remoteDirectoriesById,
                 remoteFilesById,
-                cancellationToken);
+                context.CancellationToken);
+            HashSet<string> held = new(StringComparer.OrdinalIgnoreCase);
             foreach (RemoteDirectoryMoveCandidate candidate in accepted)
             {
+                if (IsHeld(candidate.SourceKey, held)
+                    || !await TryMoveLocalDirectoryAsync(context, candidate, held).ConfigureAwait(false))
+                {
+                    continue;
+                }
+
                 await ApplyRemoteDirectoryMoveAsync(
-                    syncPair,
-                    options,
-                    result,
+                    context.SyncPair,
+                    context.Options,
+                    context.Result,
                     candidate,
-                    localDirectoriesByPath,
-                    localFilesByPath,
-                    directoryStateByPath,
-                    fileStateByPath,
+                    context.LocalDirectoriesByPath,
+                    context.LocalFilesByPath,
+                    context.DirectoryStateByPath,
+                    context.FileStateByPath,
                     remoteDirectoriesById,
                     remoteFilesById,
-                    cancellationToken).ConfigureAwait(false);
+                    context.CancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        private async Task<bool> TryMoveLocalDirectoryAsync(
+            SyncRunContext context,
+            RemoteDirectoryMoveCandidate candidate,
+            HashSet<string> held)
+        {
+            context.CancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                await EnsureRemoteDirectoryMoveLocalHashesAsync(
+                    context.SyncPair,
+                    context.Options,
+                    candidate,
+                    context.LocalFilesByPath,
+                    context.FileStateByPath,
+                    context.CancellationToken).ConfigureAwait(false);
+                await localWriter.MoveDirectoryAsync(
+                    context.SyncPair.LocalRootPath,
+                    candidate.SourcePath,
+                    candidate.TargetPath,
+                    context.CancellationToken).ConfigureAwait(false);
+                return true;
+            }
+            catch (LocalFileUnavailableException exception)
+            {
+                held.Add(candidate.SourceKey);
+                held.Add(candidate.TargetKey);
+                BusyLocalItemDeferral.DeferSubtrees(context, logger, candidate.SourcePath, held, exception);
+                return false;
             }
         }
 
@@ -80,19 +111,6 @@ namespace Cotton.Sync
             IReadOnlyDictionary<Guid, RemoteFileSnapshot> remoteFilesById,
             CancellationToken cancellationToken)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            await EnsureRemoteDirectoryMoveLocalHashesAsync(
-                syncPair,
-                options,
-                candidate,
-                localFilesByPath,
-                fileStateByPath,
-                cancellationToken).ConfigureAwait(false);
-            await localWriter.MoveDirectoryAsync(
-                syncPair.LocalRootPath,
-                candidate.SourcePath,
-                candidate.TargetPath,
-                cancellationToken).ConfigureAwait(false);
             RemoteDirectoryMovePlanner.MoveLocalDirectoryLookups(
                 syncPair.LocalRootPath,
                 candidate,
