@@ -4,14 +4,18 @@
 using Cotton.Files;
 using Cotton.Sync.Local;
 using Cotton.Sync.State;
+using Cotton.Sync.VirtualFiles;
 
 namespace Cotton.Sync.Tests
 {
     public partial class SyncEngineTests
     {
-        [TestCase(false)]
-        [TestCase(true)]
-        public async Task RunOnceAsync_ProcessesMultipleLocalRenamesWithoutLosingRemoteIdentity(bool fullReconcile)
+        [TestCase(false, SyncPairMaterializationMode.FullMirror)]
+        [TestCase(true, SyncPairMaterializationMode.FullMirror)]
+        [TestCase(false, SyncPairMaterializationMode.WindowsVirtualFiles)]
+        [TestCase(true, SyncPairMaterializationMode.WindowsVirtualFiles)]
+        public async Task RunOnceAsync_ProcessesMultipleLocalRenamesWithoutLosingRemoteIdentity(
+            bool fullReconcile, SyncPairMaterializationMode materializationMode)
         {
             const string firstSourcePath = "Inbox/first.txt";
             const string firstTargetPath = "Archive/first.txt";
@@ -51,7 +55,17 @@ namespace Cotton.Sync.Tests
                 options.Scope = SyncRunScope.ForFull(renames);
             }
 
-            SyncRunResult result = await engine.RunOnceAsync(Pair(), options);
+            SyncRunResult result = await engine.RunOnceAsync(Pair(materializationMode), options);
+
+            SyncActivityKind[] expectedActivities = materializationMode switch
+            {
+                SyncPairMaterializationMode.FullMirror =>
+                [SyncActivityKind.Moved, SyncActivityKind.Moved],
+                SyncPairMaterializationMode.WindowsVirtualFiles =>
+                [SyncActivityKind.Moved, SyncActivityKind.Moved,
+                    SyncActivityKind.Converged, SyncActivityKind.Converged],
+                _ => throw new ArgumentOutOfRangeException(nameof(materializationMode), materializationMode, null),
+            };
 
             SyncStateEntry? firstState = await stateStore.GetAsync("pair-a", firstTargetPath);
             SyncStateEntry? secondState = await stateStore.GetAsync("pair-a", secondTargetPath);
@@ -64,8 +78,7 @@ namespace Cotton.Sync.Tests
                 Assert.That(firstState?.RemoteFileId, Is.EqualTo(firstRemote.Id));
                 Assert.That(secondState?.RemoteFileId, Is.EqualTo(secondRemote.Id));
                 Assert.That(result.RequiresUserAction, Is.False);
-                Assert.That(result.Activities.Select(activity => activity.Kind),
-                    Is.EqualTo(new[] { SyncActivityKind.Moved, SyncActivityKind.Moved }));
+                Assert.That(result.Activities.Select(activity => activity.Kind), Is.EqualTo(expectedActivities));
             });
             Assert.That(await stateStore.GetAsync("pair-a", firstSourcePath), Is.Null);
             Assert.That(await stateStore.GetAsync("pair-a", secondSourcePath), Is.Null);
