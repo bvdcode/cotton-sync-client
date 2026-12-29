@@ -41,6 +41,18 @@ namespace Cotton.Sync.App.Tests.LocalChanges
         }
 
         [Test]
+        public void ShouldPublish_AllowsConflictLookalikeFileEvents()
+        {
+            string root = CreateRootPath();
+            LocalSyncRootChangeFilter filter = new LocalSyncRootChangeFilter(root);
+
+            bool shouldPublish = filter.ShouldPublish(
+                Path.Combine(root, "Documents", "report (Cotton conflict 20260803T200000Z).txt"));
+
+            Assert.That(shouldPublish, Is.True);
+        }
+
+        [Test]
         public void ShouldPublish_RejectsPathOutsideSyncRoot()
         {
             string root = CreateRootPath();
