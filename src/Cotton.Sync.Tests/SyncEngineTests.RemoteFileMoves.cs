@@ -347,6 +347,8 @@ namespace Cotton.Sync.Tests
                 out SqliteSyncStateStore stateStore, new FakeRemoteDirectorySynchronizer());
             NodeFileManifestDto baseline = RemoteFile(sourcePath, HashText(localContent), remoteId, local.SizeBytes);
             await InsertBaselineAsync(stateStore, sourcePath, baseline.ContentHash, baseline, baseline.SizeBytes);
+            RemoteDirectorySnapshot targetBaselineDirectory = RemoteDirectory(targetPath);
+            await InsertDirectoryBaselineAsync(stateStore, targetPath, targetBaselineDirectory.Node);
 
             SyncRunResult result = await engine.RunOnceAsync(Pair());
 
@@ -359,6 +361,7 @@ namespace Cotton.Sync.Tests
                 Assert.That(File.ReadAllText(Path.Combine(conflicts.Single(), "local-child.txt")), Is.EqualTo("local child"));
                 Assert.That(result.RequiresUserAction, Is.False);
                 Assert.That(state?.RemoteFileId, Is.EqualTo(remoteId));
+                Assert.That(state?.Kind, Is.EqualTo(SyncEntryKind.File));
                 Assert.That(remoteFiles.DownloadCalls, Is.EqualTo(new[] { remoteId }));
             });
             Assert.That(await stateStore.GetAsync("pair-a", sourcePath), Is.Null);
