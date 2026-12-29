@@ -10,8 +10,10 @@ namespace Cotton.Sync.Tests
 {
     public partial class SyncEngineTests
     {
-        [Test]
-        public async Task RunOnceAsync_DefersRemoteMoveDuringTransientOfflineFailureAndRetriesLater()
+        [TestCase(SyncPairMaterializationMode.FullMirror)]
+        [TestCase(SyncPairMaterializationMode.WindowsVirtualFiles)]
+        public async Task RunOnceAsync_DefersRemoteMoveDuringTransientOfflineFailureAndRetriesLater(
+            SyncPairMaterializationMode materializationMode)
         {
             const string sourcePath = "offline/source.txt";
             const string targetPath = "offline/renamed.txt";
@@ -33,7 +35,7 @@ namespace Cotton.Sync.Tests
                     [new LocalPathRename(sourcePath, targetPath)]),
             };
 
-            SyncRunResult deferred = await engine.RunOnceAsync(Pair(), options);
+            SyncRunResult deferred = await engine.RunOnceAsync(Pair(materializationMode), options);
 
             Assert.Multiple(() =>
             {
@@ -43,7 +45,7 @@ namespace Cotton.Sync.Tests
             Assert.That(await stateStore.GetAsync("pair-a", sourcePath), Is.Not.Null);
 
             remoteFiles.MoveFailureStatuses.Clear();
-            SyncRunResult retried = await engine.RunOnceAsync(Pair(), options);
+            SyncRunResult retried = await engine.RunOnceAsync(Pair(materializationMode), options);
             SyncStateEntry? sourceEntry = await stateStore.GetAsync("pair-a", sourcePath);
             SyncStateEntry? targetEntry = await stateStore.GetAsync("pair-a", targetPath);
 
@@ -57,8 +59,10 @@ namespace Cotton.Sync.Tests
             });
         }
 
-        [Test]
-        public async Task RunOnceAsync_DefersRemoteDeleteDuringTransientOfflineFailureAndRetriesLater()
+        [TestCase(SyncPairMaterializationMode.FullMirror)]
+        [TestCase(SyncPairMaterializationMode.WindowsVirtualFiles)]
+        public async Task RunOnceAsync_DefersRemoteDeleteDuringTransientOfflineFailureAndRetriesLater(
+            SyncPairMaterializationMode materializationMode)
         {
             const string relativePath = "offline/delete.txt";
             NodeFileManifestDto remote = RemoteFile(relativePath, HashText("remote-content"));
@@ -71,7 +75,7 @@ namespace Cotton.Sync.Tests
                 out SqliteSyncStateStore stateStore);
             await InsertBaselineAsync(stateStore, relativePath, remote.ContentHash, remote);
 
-            SyncRunResult deferred = await engine.RunOnceAsync(Pair());
+            SyncRunResult deferred = await engine.RunOnceAsync(Pair(materializationMode));
             SyncStateEntry? deferredEntry = await stateStore.GetAsync("pair-a", relativePath);
 
             Assert.Multiple(() =>
@@ -83,7 +87,7 @@ namespace Cotton.Sync.Tests
 
             remoteFiles.DeleteFailureStatuses.Clear();
             SyncRunResult retried = await engine.RunOnceAsync(
-                Pair(),
+                Pair(materializationMode),
                 new SyncRunOptions { Scope = SyncRunScope.ForLocalChangedPaths(deferred.DeferredLocalPaths) });
             SyncStateEntry? retriedEntry = await stateStore.GetAsync("pair-a", relativePath);
 
@@ -95,8 +99,10 @@ namespace Cotton.Sync.Tests
             });
         }
 
-        [Test]
-        public async Task RunOnceAsync_DefersOfflineRenameAndDeleteTogetherAndRetriesBoth()
+        [TestCase(SyncPairMaterializationMode.FullMirror)]
+        [TestCase(SyncPairMaterializationMode.WindowsVirtualFiles)]
+        public async Task RunOnceAsync_DefersOfflineRenameAndDeleteTogetherAndRetriesBoth(
+            SyncPairMaterializationMode materializationMode)
         {
             const string sourcePath = "offline/source.txt";
             const string targetPath = "offline/renamed.txt";
@@ -122,13 +128,13 @@ namespace Cotton.Sync.Tests
                     [new LocalPathRename(sourcePath, targetPath)]),
             };
 
-            SyncRunResult deferred = await engine.RunOnceAsync(Pair(), options);
+            SyncRunResult deferred = await engine.RunOnceAsync(Pair(materializationMode), options);
 
             Assert.That(deferred.DeferredLocalPaths, Is.EquivalentTo(new[] { sourcePath, targetPath, deletedPath }));
 
             remoteFiles.MoveFailureStatuses.Clear();
             remoteFiles.DeleteFailureStatuses.Clear();
-            SyncRunResult retried = await engine.RunOnceAsync(Pair(), options);
+            SyncRunResult retried = await engine.RunOnceAsync(Pair(materializationMode), options);
             SyncStateEntry? sourceEntry = await stateStore.GetAsync("pair-a", sourcePath);
             SyncStateEntry? targetEntry = await stateStore.GetAsync("pair-a", targetPath);
             SyncStateEntry? deletedEntry = await stateStore.GetAsync("pair-a", deletedPath);
