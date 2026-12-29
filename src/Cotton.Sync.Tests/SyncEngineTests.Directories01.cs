@@ -221,6 +221,46 @@ namespace Cotton.Sync.Tests
         }
 
         [Test]
+        public async Task RunOnceAsync_RemovesMissingDirectorySubtreeWhenLocalAndRemoteAreBothMissing()
+        {
+            RemoteDirectorySnapshot removedRoot = RemoteDirectory("Removed");
+            RemoteDirectorySnapshot removedChild = RemoteDirectory("Removed/Archive", removedRoot.Node.Id);
+            NodeFileManifestDto removedFile = RemoteFile("Removed/Archive/book.txt", HashText("book"));
+            RemoteDirectorySnapshot keptRoot = RemoteDirectory("Kept");
+            NodeFileManifestDto keptFile = RemoteFile("Kept/keep.txt", HashText("keep"));
+            RemoteTreeSnapshot remoteTree = RemoteTree(keptFile);
+            remoteTree.Directories.Add(keptRoot);
+            WriteFile("Kept/keep.txt", "keep");
+            FakeLocalFileScanner scanner = new(LocalFile("Kept/keep.txt", "keep"))
+            {
+                Directories =
+                {
+                    LocalDirectory("Kept"),
+                },
+            };
+            SyncEngine engine = CreateEngine(
+                scanner,
+                remoteTree,
+                new FakeRemoteFileSynchronizer(),
+                out SqliteSyncStateStore stateStore);
+            await InsertDirectoryBaselineAsync(stateStore, "Removed", removedRoot.Node);
+            await InsertDirectoryBaselineAsync(stateStore, "Removed/Archive", removedChild.Node);
+            await InsertBaselineAsync(stateStore, "Removed/Archive/book.txt", removedFile.ContentHash, removedFile);
+            await InsertDirectoryBaselineAsync(stateStore, "Kept", keptRoot.Node);
+            await InsertBaselineAsync(stateStore, "Kept/keep.txt", keptFile.ContentHash, keptFile);
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair());
+
+            IReadOnlyList<SyncStateEntry> state = await stateStore.LoadPairAsync("pair-a");
+            Assert.Multiple(() =>
+            {
+                Assert.That(state.Select(entry => entry.RelativePath), Is.EqualTo(new[] { "Kept", "Kept/keep.txt" }));
+                Assert.That(result.RequiresUserAction, Is.False);
+                Assert.That(result.Activities, Is.Empty);
+            });
+        }
+
+        [Test]
         public async Task RunOnceAsync_SkipsLocalDirectoryDeleteWhenFolderIsNotEmpty()
         {
             WriteFile("Projects/keep.txt", "keep");
