@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
+
+using System.Net;
+using Cotton.Files;
+using Cotton.Nodes;
+using Cotton.Sync.Local;
+using Cotton.Sync.State;
+
+namespace Cotton.Sync.Tests
+{
+    public partial class SyncEngineTests
+    {
+        [TestCase(HttpStatusCode.Forbidden)]
+        [TestCase(HttpStatusCode.InsufficientStorage)]
+        public async Task RunOnceAsync_RestoresLocalRenameWhenRemoteMoveIsRejected(HttpStatusCode statusCode)
+        {
+            const string sourcePath = "shared/source.txt";
+            const string targetPath = "own/renamed.txt";
+            const string content = "same-content";
+            WriteFile(targetPath, content);
+            LocalFileSnapshot local = LocalFile(targetPath, content);
+            NodeFileManifestDto remote = RemoteFile(sourcePath, HashText(content), sizeBytes: content.Length);
+            FakeRemoteFileSynchronizer remoteFiles = new();
+            remoteFiles.MoveFailureStatuses[remote.Id] = statusCode;
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(local),
+                RemoteTree(remote),
+                remoteFiles,
+                out SqliteSyncStateStore stateStore);
+            await InsertBaselineAsync(stateStore, sourcePath, remote.ContentHash, remote, local.SizeBytes);
+
+            SyncRunResult result = await engine.RunOnceAsync(
+                Pair(),
+                new SyncRunOptions
+                {
+                    Scope = SyncRunScope.ForLocalChangedPaths(
+                        [sourcePath, targetPath],
+                        [],
+                        [new LocalPathRename(sourcePath, targetPath)]),
+                });
+
+            string sourceFullPath = Path.Combine(_root, sourcePath.Replace('/', Path.DirectorySeparatorChar));
+            string targetFullPath = Path.Combine(_root, targetPath.Replace('/', Path.DirectorySeparatorChar));
+            Assert.Multiple(() =>
+            {
+                Assert.That(File.ReadAllText(sourceFullPath), Is.EqualTo(content));
+                Assert.That(File.Exists(targetFullPath), Is.False);
+                Assert.That(remoteFiles.Moves, Is.Empty);
+                Assert.That(result.DeferredLocalPaths, Is.EquivalentTo(new[] { sourcePath, targetPath }));
+                Assert.That(result.Activities.Single().Kind, Is.EqualTo(SyncActivityKind.Skipped));
+            });
+            Assert.That(await stateStore.GetAsync("pair-a", sourcePath), Is.Not.Null);
+            Assert.That(await stateStore.GetAsync("pair-a", targetPath), Is.Null);
+        }
+    }
+}

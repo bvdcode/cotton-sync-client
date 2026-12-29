@@ -6,6 +6,7 @@ using Cotton.Sdk;
 using Cotton.Sync.Local;
 using Cotton.Sync.Remote;
 using Cotton.Sync.State;
+using Microsoft.Extensions.Logging;
 using static Cotton.Sync.LocalUploadPolicy;
 using static Cotton.Sync.RemoteSyncErrorClassifier;
 using static Cotton.Sync.SyncBaselineFactory;
@@ -17,7 +18,9 @@ namespace Cotton.Sync
         SyncLocalContentHashResolver contentHashResolver,
         IRemoteFileSynchronizer remoteFiles,
         SyncRemoteFileTransfer fileTransfer,
-        ISyncStateStore stateStore)
+        ISyncStateStore stateStore,
+        ILocalFileSyncWriter localWriter,
+        ILogger logger)
     {
         public async Task CoalesceAsync(
             SyncPair syncPair,
@@ -301,6 +304,19 @@ namespace Cotton.Sync
 
                 return;
             }
+            catch (HttpRequestException exception) when (IsMoveRollbackFailure(exception))
+            {
+                await RestoreLocalMoveAfterRemoteFailureAsync(
+                        syncPair,
+                        options,
+                        result,
+                        sourcePath,
+                        targetPath,
+                        local,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                return;
+            }
             catch (HttpRequestException exception) when (IsTransient(exception))
             {
                 ReportTransientMoveFailure(result, options, sourcePath, targetPath);
@@ -335,6 +351,60 @@ namespace Cotton.Sync
             stateByPath.Remove(sourceKey);
             stateByPath[targetKey] = targetState;
             SyncActivityReporter.ReportActivity(result, options, SyncActivityKind.Moved, targetPath, "Moved from " + sourcePath + ".");
+        }
+
+        private async Task RestoreLocalMoveAfterRemoteFailureAsync(
+            SyncPair syncPair,
+            SyncRunOptions options,
+            SyncRunResult result,
+            string sourcePath,
+            string targetPath,
+            LocalFileSnapshot local,
+            CancellationToken cancellationToken)
+        {
+            if (!local.IsCloudFilesOnlineOnlyPlaceholder)
+            {
+                try
+                {
+                    await localWriter.MoveFileAsync(
+                            syncPair.LocalRootPath,
+                            targetPath,
+                            sourcePath,
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    logger.LogWarning(
+                        exception,
+                        "Could not restore local file move from {TargetPath} to {SourcePath} after remote rejection.",
+                        targetPath,
+                        sourcePath);
+                    result.RecordActionRequired(
+                        "The remote server rejected a file move and the local file could not be restored at "
+                        + sourcePath + ".");
+                    return;
+                }
+            }
+
+            result.RecordDeferredLocalPath(sourcePath);
+            result.RecordDeferredLocalPath(targetPath);
+            SyncActivityReporter.ReportActivity(
+                result,
+                options,
+                SyncActivityKind.Skipped,
+                targetPath,
+                "The remote server rejected the move. The local file was restored and will be re-scanned.");
+        }
+
+        private static bool IsMoveRollbackFailure(HttpRequestException exception)
+        {
+            return exception.StatusCode switch
+            {
+                System.Net.HttpStatusCode.Forbidden => true,
+                System.Net.HttpStatusCode.InsufficientStorage => true,
+                _ => false,
+            };
         }
 
         private static void ReportTransientMoveFailure(
