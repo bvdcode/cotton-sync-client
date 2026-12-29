@@ -67,5 +67,39 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 Directory.Delete(root, recursive: true);
             }
         }
+
+        [Test]
+        public async Task StartAsync_PublishesLastWriteTimeChanges()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "cotton-local-watcher-modtime", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            string changedPath = Path.Combine(root, "modtime.txt");
+            File.WriteAllText(changedPath, "content");
+            FileSystemLocalSyncRootWatcher watcher = new(Guid.NewGuid(), root);
+            TaskCompletionSource observed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            watcher.Changed += (_, change) =>
+            {
+                if (string.Equals(change.FullPath, changedPath, StringComparison.OrdinalIgnoreCase)
+                    && change.Kind == LocalSyncRootChangeKind.Changed)
+                {
+                    observed.TrySetResult();
+                }
+            };
+
+            try
+            {
+                await watcher.StartAsync();
+                File.SetLastWriteTimeUtc(changedPath, DateTime.UtcNow.AddMinutes(1));
+
+                await observed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+                Assert.That(observed.Task.IsCompletedSuccessfully, Is.True);
+            }
+            finally
+            {
+                await watcher.DisposeAsync();
+                Directory.Delete(root, recursive: true);
+            }
+        }
     }
 }
