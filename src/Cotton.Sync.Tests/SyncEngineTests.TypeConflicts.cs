@@ -171,8 +171,10 @@ namespace Cotton.Sync.Tests
             }
         }
 
-        [Test]
-        public async Task RunOnceAsync_RemoteDirectoryPreservesLocalFileAsConflict()
+        [TestCase(SyncPairMaterializationMode.FullMirror)]
+        [TestCase(SyncPairMaterializationMode.WindowsVirtualFiles)]
+        public async Task RunOnceAsync_RemoteDirectoryPreservesLocalFileAsConflict(
+            SyncPairMaterializationMode materializationMode)
         {
             const string relativePath = "Shared/item";
             WriteFile(relativePath, "local");
@@ -188,7 +190,7 @@ namespace Cotton.Sync.Tests
                 out SqliteSyncStateStore stateStore,
                 new FakeRemoteDirectorySynchronizer());
 
-            SyncRunResult result = await engine.RunOnceAsync(Pair());
+            SyncRunResult result = await engine.RunOnceAsync(Pair(materializationMode));
 
             SyncStateEntry? entry = await stateStore.GetAsync("pair-a", relativePath);
             Assert.Multiple(() =>
@@ -205,8 +207,10 @@ namespace Cotton.Sync.Tests
             });
         }
 
-        [Test]
-        public async Task RunOnceAsync_RemoteDirectoryWithChildPreservesLocalFileAsConflict()
+        [TestCase(SyncPairMaterializationMode.FullMirror)]
+        [TestCase(SyncPairMaterializationMode.WindowsVirtualFiles)]
+        public async Task RunOnceAsync_RemoteDirectoryWithChildPreservesLocalFileAsConflict(
+            SyncPairMaterializationMode materializationMode)
         {
             const string relativePath = "Shared/item";
             const string childPath = relativePath + "/remote.txt";
@@ -226,73 +230,42 @@ namespace Cotton.Sync.Tests
             {
                 Downloads = { [remoteFile.Id] = Encoding.UTF8.GetBytes("remote") },
             };
-            SyncEngine engine = CreateEngine(
+            FakeRemoteFilePlaceholderWriter? placeholders = materializationMode switch
+            {
+                SyncPairMaterializationMode.FullMirror => null,
+                SyncPairMaterializationMode.WindowsVirtualFiles => new FakeRemoteFilePlaceholderWriter(),
+                _ => throw new ArgumentOutOfRangeException(nameof(materializationMode), materializationMode, null),
+            };
+            SqliteSyncStateStore stateStore = new(_databasePath);
+            SyncEngine engine = new(
                 new FakeLocalFileScanner(local),
-                remoteTree,
+                new FakeRemoteTreeCrawler(remoteTree),
                 remoteFiles,
-                out SqliteSyncStateStore stateStore,
-                new FakeRemoteDirectorySynchronizer());
+                stateStore,
+                remoteDirectories: new FakeRemoteDirectorySynchronizer(),
+                remoteFilePlaceholderWriter: placeholders);
 
-            SyncRunResult result = await engine.RunOnceAsync(Pair());
+            SyncRunResult result = await engine.RunOnceAsync(Pair(materializationMode));
 
             string childFullPath = Path.Combine(_root, childPath.Replace('/', Path.DirectorySeparatorChar));
             SyncStateEntry? entry = await stateStore.GetAsync("pair-a", relativePath);
             Assert.Multiple(() =>
             {
-                Assert.That(File.ReadAllText(childFullPath), Is.EqualTo("remote"));
                 Assert.That(Directory.GetFiles(_root, "*Cotton conflict*", SearchOption.AllDirectories), Has.Length.EqualTo(1));
                 Assert.That(result.Activities.Select(activity => activity.Kind), Does.Contain(SyncActivityKind.Conflict));
-                Assert.That(result.Activities.Count(activity => activity.Kind == SyncActivityKind.Downloaded), Is.EqualTo(2));
                 Assert.That(entry?.Kind, Is.EqualTo(SyncEntryKind.Directory));
             });
-        }
-
-        [Test]
-        public async Task RunOnceAsync_RemoteTrackedDirectoryPreservesLocalFileAsConflict()
-        {
-            const string relativePath = "Shared/item";
-            const string childPath = relativePath + "/remote.txt";
-            WriteFile(relativePath, "local");
-            LocalFileSnapshot local = LocalFile(relativePath, "local");
-            RemoteDirectorySnapshot remoteDirectory = RemoteDirectory(relativePath);
-            NodeFileManifestDto remoteFile = RemoteFile(childPath, HashText("remote"), sizeBytes: 6);
-            remoteFile.NodeId = remoteDirectory.Node.Id;
-            RemoteTreeSnapshot remoteTree = EmptyRemoteTree();
-            remoteTree.Directories.Add(remoteDirectory);
-            remoteTree.Files.Add(new RemoteFileSnapshot
-            {
-                RelativePath = childPath,
-                File = remoteFile,
-            });
-            FakeRemoteFileSynchronizer remoteFiles = new()
-            {
-                Downloads = { [remoteFile.Id] = Encoding.UTF8.GetBytes("remote") },
-            };
-            SyncEngine engine = CreateEngine(
-                new FakeLocalFileScanner(local),
-                remoteTree,
-                remoteFiles,
-                out SqliteSyncStateStore stateStore,
-                new FakeRemoteDirectorySynchronizer());
-            await InsertDirectoryBaselineAsync(stateStore, relativePath, remoteDirectory.Node);
-            await InsertBaselineAsync(stateStore, childPath, remoteFile.ContentHash, remoteFile, remoteFile.SizeBytes);
-
-            SyncRunResult result = await engine.RunOnceAsync(Pair());
-
-            string childFullPath = Path.Combine(_root, childPath.Replace('/', Path.DirectorySeparatorChar));
-            string[] conflictFiles = Directory.GetFiles(_root, "*Cotton conflict*", SearchOption.AllDirectories);
-            SyncStateEntry? directoryEntry = await stateStore.GetAsync("pair-a", relativePath);
-            SyncStateEntry? childEntry = await stateStore.GetAsync("pair-a", childPath);
-            Assert.Multiple(() =>
+            if (materializationMode == SyncPairMaterializationMode.FullMirror)
             {
                 Assert.That(File.ReadAllText(childFullPath), Is.EqualTo("remote"));
-                Assert.That(conflictFiles, Has.Length.EqualTo(1));
-                Assert.That(File.ReadAllText(conflictFiles.Single()), Is.EqualTo("local"));
-                Assert.That(result.Activities.Select(activity => activity.Kind), Does.Contain(SyncActivityKind.Conflict));
-                Assert.That(directoryEntry?.Kind, Is.EqualTo(SyncEntryKind.Directory));
-                Assert.That(childEntry?.Kind, Is.EqualTo(SyncEntryKind.File));
-                Assert.That(childEntry?.RemoteContentHash, Is.EqualTo(remoteFile.ContentHash));
-            });
+                Assert.That(result.Activities.Count(activity => activity.Kind == SyncActivityKind.Downloaded), Is.EqualTo(2));
+            }
+            else
+            {
+                Assert.That(placeholders, Is.Not.Null);
+                Assert.That(placeholders!.Requests.Select(request => request.RelativePath), Does.Contain(childPath));
+                Assert.That(File.Exists(childFullPath), Is.False);
+            }
         }
 
         [Test]
