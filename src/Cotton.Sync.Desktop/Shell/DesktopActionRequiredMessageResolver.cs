@@ -250,8 +250,7 @@ namespace Cotton.Sync.Desktop.Shell
         {
             deleteCount = 0;
             if (string.IsNullOrWhiteSpace(message)
-                || (!message.Contains(RemoteMassDeleteGuardPrefix, StringComparison.OrdinalIgnoreCase)
-                    && !message.Contains("blocked a large remote delete plan", StringComparison.OrdinalIgnoreCase)))
+                || !message.Contains(RemoteMassDeleteGuardPrefix, StringComparison.OrdinalIgnoreCase))
             {
                 return false;
             }
@@ -328,37 +327,14 @@ namespace Cotton.Sync.Desktop.Shell
 
         private static string? NormalizeRemoteMassDeleteGuardMessage(string message)
         {
-            if (!message.Contains(RemoteMassDeleteGuardPrefix, StringComparison.OrdinalIgnoreCase)
-                || !message.Contains("pending deletes exceed limit", StringComparison.OrdinalIgnoreCase))
+            if (!TryGetRemoteMassDeleteCount(message, out int deleteCount))
             {
                 return null;
             }
 
-            string? details = ExtractRemoteMassDeleteGuardDetails(message);
-            string detailSuffix = string.IsNullOrWhiteSpace(details)
-                ? string.Empty
-                : " (" + details + ")";
             return DesktopUserMessageFormatter.Compact(
-                "Cotton Sync blocked a large remote delete plan"
-                + detailSuffix
-                + ". Check local files and Cotton Cloud, then explicitly approve the exact delete plan.");
-        }
-
-        private static string? ExtractRemoteMassDeleteGuardDetails(string message)
-        {
-            int markerIndex = message.IndexOf("pending deletes exceed limit", StringComparison.OrdinalIgnoreCase);
-            if (markerIndex < 0)
-            {
-                return null;
-            }
-
-            int detailStart = message.LastIndexOf('.', markerIndex);
-            int detailContentStart = detailStart >= 0 ? detailStart + 1 : 0;
-            int detailEnd = message.IndexOf('.', markerIndex);
-            string details = detailEnd > detailContentStart
-                ? message[detailContentStart..detailEnd].Trim()
-                : message[detailContentStart..].Trim();
-            return details;
+                deleteCount.ToString("N0", CultureInfo.InvariantCulture)
+                + " files are missing on this computer. Keep them to restore them from Cotton Cloud, or approve deleting them there too.");
         }
 
         private static string CreateLocalPermissionDeniedMessage(string? relativePath)

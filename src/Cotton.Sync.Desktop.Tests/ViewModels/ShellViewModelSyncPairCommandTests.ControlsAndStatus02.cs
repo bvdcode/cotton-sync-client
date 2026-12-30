@@ -213,8 +213,8 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
         {
             Guid syncPairId = Guid.NewGuid();
             const string expectedMessage =
-                "Cotton Sync blocked a large remote delete plan (2207 pending deletes exceed limit 100). "
-                + "Check local files and Cotton Cloud, then explicitly approve the exact delete plan.";
+                "2,207 files are missing on this computer. "
+                + "Keep them to restore them from Cotton Cloud, or approve deleting them there too.";
             FakeDesktopShellController controller = new FakeDesktopShellController(
                 CreateSignedInSnapshotWithNotifications(
                     enableNotifications: false,

@@ -42,8 +42,8 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             Assert.That(
                 message,
                 Is.EqualTo(
-                    "Cotton Sync blocked a large remote delete plan (2207 pending deletes exceed limit 100). "
-                    + "Check local files and Cotton Cloud, then explicitly approve the exact delete plan."));
+                    "2,207 files are missing on this computer. "
+                    + "Keep them to restore them from Cotton Cloud, or approve deleting them there too."));
         }
 
         [Test]
@@ -57,16 +57,13 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             Assert.That(
                 message,
                 Is.EqualTo(
-                    "Cotton Sync blocked a large remote delete plan (42 pending deletes exceed limit 10). "
-                    + "Check local files and Cotton Cloud, then explicitly approve the exact delete plan."));
+                    "42 files are missing on this computer. "
+                    + "Keep them to restore them from Cotton Cloud, or approve deleting them there too."));
         }
 
         [TestCase(
             "Remote delete blocked by mass-delete guard. 2207 pending deletes exceed limit 100.",
             2207)]
-        [TestCase(
-            "Cotton Sync blocked a large remote delete plan (42 pending deletes exceed limit 10). Check local files.",
-            42)]
         public void TryGetRemoteMassDeleteCount_ParsesGuardedPlan(string message, int expectedCount)
         {
             bool parsed = DesktopActionRequiredMessageResolver.TryGetRemoteMassDeleteCount(message, out int deleteCount);
