@@ -126,7 +126,7 @@ namespace Cotton.Sync.Tests
         }
 
         [Test]
-        public async Task RunOnceAsync_SeafileCreateUpdateAndNestedCopySequencePreservesAllFiles()
+        public async Task RunOnceAsync_CreateUpdateAndNestedCopySequencePreservesAllFiles()
         {
             const string primaryPath = "test/1.txt";
             WriteFile(primaryPath, "111");
