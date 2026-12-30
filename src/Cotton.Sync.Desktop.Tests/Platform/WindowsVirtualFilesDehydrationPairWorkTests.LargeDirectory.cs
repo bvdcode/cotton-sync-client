@@ -89,7 +89,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 Assert.That(await ReadStorageProviderStateAsync(directory), Is.EqualTo("3"));
                 Assert.That(stateStore.GetRequired(pair.Id, "Photos/photo-1499.bin").PlaceholderHydrationState,
                     Is.EqualTo(SyncPlaceholderHydrationState.Hydrated));
-                TestContext.Out.WriteLine($"Folder stayed pending while {fileCount - availableFileCount} files required hydration, then became available.");
+                await TestContext.Out.WriteLineAsync($"Folder stayed pending while {fileCount - availableFileCount} files required hydration, then became available.");
             }
             finally
             {

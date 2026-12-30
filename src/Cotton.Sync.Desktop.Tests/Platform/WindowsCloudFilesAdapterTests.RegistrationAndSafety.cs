@@ -42,7 +42,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             string root = Path.Combine(_tempDirectory, "root");
             string target = Path.GetFullPath(Path.Combine(root, "Projects", "report.txt"));
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.WriteAllText(target, "uploaded content");
+            await File.WriteAllTextAsync(target, "uploaded content");
             SyncPairSettings syncPair = CreateSyncPair(root);
             SyncStateEntry state = CreateUploadedFileState(syncPair, "Projects/report.txt");
 
@@ -80,7 +80,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             string root = Path.Combine(_tempDirectory, "root");
             string target = Path.GetFullPath(Path.Combine(root, "Projects", "report.txt"));
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.WriteAllText(target, "uploaded content");
+            await File.WriteAllTextAsync(target, "uploaded content");
             WindowsCloudFilesAdapter adapter = new WindowsCloudFilesAdapter(
                 CreatePolicy(),
                 nativeApi,
@@ -112,7 +112,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             string root = Path.Combine(_tempDirectory, "root");
             string target = Path.GetFullPath(Path.Combine(root, "Projects", "report.txt"));
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.WriteAllText(target, "uploaded content");
+            await File.WriteAllTextAsync(target, "uploaded content");
             SyncPairSettings syncPair = CreateSyncPair(root);
             SyncStateEntry state = CreateUploadedFileState(syncPair, "Projects/report.txt");
             state.RemoteFileManifestId = null;

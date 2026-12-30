@@ -9,27 +9,18 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cotton.Sync.Desktop.Platform
 {
-    internal class WindowsCloudFilesSyncPairDeletionHandler : ISyncPairDeletionHandler
+    internal class WindowsCloudFilesSyncPairDeletionHandler(
+        IWindowsCloudFilesAdapter cloudFiles,
+        ILogger<WindowsCloudFilesSyncPairDeletionHandler>? logger = null,
+        IWindowsVirtualFilesRootCleaner? rootCleaner = null,
+        IWindowsCloudFilesDiagnostics? diagnostics = null,
+        ISyncStateStore? syncStateStore = null) : ISyncPairDeletionHandler
     {
-        private readonly IWindowsCloudFilesAdapter _cloudFiles;
-        private readonly IWindowsCloudFilesDiagnostics _diagnostics;
-        private readonly ISyncStateStore? _syncStateStore;
-        private readonly IWindowsVirtualFilesRootCleaner? _rootCleaner;
-        private readonly ILogger<WindowsCloudFilesSyncPairDeletionHandler> _logger;
-
-        public WindowsCloudFilesSyncPairDeletionHandler(
-            IWindowsCloudFilesAdapter cloudFiles,
-            ILogger<WindowsCloudFilesSyncPairDeletionHandler>? logger = null,
-            IWindowsVirtualFilesRootCleaner? rootCleaner = null,
-            IWindowsCloudFilesDiagnostics? diagnostics = null,
-            ISyncStateStore? syncStateStore = null)
-        {
-            _cloudFiles = cloudFiles ?? throw new ArgumentNullException(nameof(cloudFiles));
-            _diagnostics = diagnostics ?? WindowsCloudFilesDiagnostics.Shared;
-            _syncStateStore = syncStateStore;
-            _rootCleaner = rootCleaner;
-            _logger = logger ?? NullLogger<WindowsCloudFilesSyncPairDeletionHandler>.Instance;
-        }
+        private readonly IWindowsCloudFilesAdapter _cloudFiles = cloudFiles ?? throw new ArgumentNullException(nameof(cloudFiles));
+        private readonly IWindowsCloudFilesDiagnostics _diagnostics = diagnostics ?? WindowsCloudFilesDiagnostics.Shared;
+        private readonly ISyncStateStore? _syncStateStore = syncStateStore;
+        private readonly IWindowsVirtualFilesRootCleaner? _rootCleaner = rootCleaner;
+        private readonly ILogger<WindowsCloudFilesSyncPairDeletionHandler> _logger = logger ?? NullLogger<WindowsCloudFilesSyncPairDeletionHandler>.Instance;
 
         public async Task BeforeDeleteAsync(SyncPairSettings syncPair, CancellationToken cancellationToken = default)
         {

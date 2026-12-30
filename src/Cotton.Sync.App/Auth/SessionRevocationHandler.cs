@@ -12,33 +12,20 @@ namespace Cotton.Sync.App.Auth
     /// <summary>
     /// Coordinates shutdown and local session cleanup when the server revokes the active session.
     /// </summary>
-    public class SessionRevocationHandler : ISessionRevocationHandler
+    public class SessionRevocationHandler(
+        IAuthFlow authFlow,
+        ILocalChangeSyncCoordinator localChanges,
+        IPeriodicSyncCoordinator periodicSync,
+        ISyncSupervisor supervisor,
+        ISessionRevocationPublisher? sessionRevocations = null,
+        ILogger<SessionRevocationHandler>? logger = null) : ISessionRevocationHandler
     {
-        private readonly IAuthFlow _authFlow;
-        private readonly ILocalChangeSyncCoordinator _localChanges;
-        private readonly ILogger<SessionRevocationHandler> _logger;
-        private readonly IPeriodicSyncCoordinator _periodicSync;
-        private readonly ISessionRevocationPublisher? _sessionRevocations;
-        private readonly ISyncSupervisor _supervisor;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="SessionRevocationHandler" /> class.
-        /// </summary>
-        public SessionRevocationHandler(
-            IAuthFlow authFlow,
-            ILocalChangeSyncCoordinator localChanges,
-            IPeriodicSyncCoordinator periodicSync,
-            ISyncSupervisor supervisor,
-            ISessionRevocationPublisher? sessionRevocations = null,
-            ILogger<SessionRevocationHandler>? logger = null)
-        {
-            _authFlow = authFlow ?? throw new ArgumentNullException(nameof(authFlow));
-            _localChanges = localChanges ?? throw new ArgumentNullException(nameof(localChanges));
-            _periodicSync = periodicSync ?? throw new ArgumentNullException(nameof(periodicSync));
-            _supervisor = supervisor ?? throw new ArgumentNullException(nameof(supervisor));
-            _sessionRevocations = sessionRevocations;
-            _logger = logger ?? NullLogger<SessionRevocationHandler>.Instance;
-        }
+        private readonly IAuthFlow _authFlow = authFlow ?? throw new ArgumentNullException(nameof(authFlow));
+        private readonly ILocalChangeSyncCoordinator _localChanges = localChanges ?? throw new ArgumentNullException(nameof(localChanges));
+        private readonly ILogger<SessionRevocationHandler> _logger = logger ?? NullLogger<SessionRevocationHandler>.Instance;
+        private readonly IPeriodicSyncCoordinator _periodicSync = periodicSync ?? throw new ArgumentNullException(nameof(periodicSync));
+        private readonly ISessionRevocationPublisher? _sessionRevocations = sessionRevocations;
+        private readonly ISyncSupervisor _supervisor = supervisor ?? throw new ArgumentNullException(nameof(supervisor));
 
         /// <inheritdoc />
         public async Task HandleSessionRevokedAsync(CancellationToken cancellationToken = default)

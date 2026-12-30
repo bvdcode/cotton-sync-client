@@ -19,7 +19,7 @@ namespace Cotton.Sync.Tests
             const string localPath = "binary/local.bin";
             string localFullPath = Path.Combine(_root, localPath.Replace('/', Path.DirectorySeparatorChar));
             Directory.CreateDirectory(Path.GetDirectoryName(localFullPath)!);
-            File.WriteAllBytes(localFullPath, localContent);
+            await File.WriteAllBytesAsync(localFullPath, localContent);
 
             LocalFileSnapshot local = new LocalFileSnapshot
             {

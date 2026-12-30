@@ -50,7 +50,7 @@ namespace Cotton.Sync.Desktop.Tests.Auth
                 Assert.That(handler.RefreshCount, Is.EqualTo(2));
                 Assert.That((await new FileCottonTokenStore(path).GetAsync())?.AccessToken,
                     Is.Not.EqualTo("expired-acceptance-token"));
-                TestContext.Out.WriteLine("Live Linux session: cancellation, eight concurrent 401 responses, rotation and restart passed.");
+                await TestContext.Out.WriteLineAsync("Live Linux session: cancellation, eight concurrent 401 responses, rotation and restart passed.");
             }
             finally
             {

@@ -27,29 +27,20 @@ using HeadlessSyncEngine = Cotton.Sync.SyncEngine;
 
 namespace Cotton.Sync.Desktop.Composition
 {
-    internal class DesktopSyncApplicationFactory : IDesktopSyncApplicationFactory
+    internal class DesktopSyncApplicationFactory(
+        DesktopAppPaths paths,
+        ILoggerFactory? loggerFactory = null,
+        IPlatformCommandService? browserAuthPlatformCommands = null,
+        Func<TransferBandwidth, HttpMessageHandler>? handlerFactory = null,
+        DesktopTokenStorage? tokenStorage = null) : IDesktopSyncApplicationFactory
     {
         private static readonly TimeSpan HttpRequestTimeout = TimeSpan.FromSeconds(30);
 
-        private readonly IPlatformCommandService? _browserAuthPlatformCommands;
-        private readonly Func<TransferBandwidth, HttpMessageHandler> _handlerFactory;
-        private readonly ILoggerFactory _loggerFactory;
-        private readonly DesktopAppPaths _paths;
-        private readonly DesktopTokenStorage _tokenStorage;
-
-        public DesktopSyncApplicationFactory(
-            DesktopAppPaths paths,
-            ILoggerFactory? loggerFactory = null,
-            IPlatformCommandService? browserAuthPlatformCommands = null,
-            Func<TransferBandwidth, HttpMessageHandler>? handlerFactory = null,
-            DesktopTokenStorage? tokenStorage = null)
-        {
-            _paths = paths ?? throw new ArgumentNullException(nameof(paths));
-            _tokenStorage = tokenStorage ?? new DesktopTokenStorage(paths.TokenStorePath);
-            _loggerFactory = loggerFactory ?? new DesktopTraceLoggerFactory();
-            _browserAuthPlatformCommands = browserAuthPlatformCommands;
-            _handlerFactory = handlerFactory ?? DesktopHttpClientFactory.CreateHandler;
-        }
+        private readonly IPlatformCommandService? _browserAuthPlatformCommands = browserAuthPlatformCommands;
+        private readonly Func<TransferBandwidth, HttpMessageHandler> _handlerFactory = handlerFactory ?? DesktopHttpClientFactory.CreateHandler;
+        private readonly ILoggerFactory _loggerFactory = loggerFactory ?? new DesktopTraceLoggerFactory();
+        private readonly DesktopAppPaths _paths = paths ?? throw new ArgumentNullException(nameof(paths));
+        private readonly DesktopTokenStorage _tokenStorage = tokenStorage ?? new DesktopTokenStorage(paths.TokenStorePath);
 
         public TransferBandwidth Bandwidth { get; } = new();
 

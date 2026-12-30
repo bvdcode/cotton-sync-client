@@ -5,14 +5,9 @@ using Cotton.Sync.App.Platform;
 
 namespace Cotton.Sync.Cli
 {
-    internal class SyncCliApprovalUrlWriter : IPlatformCommandService
+    internal class SyncCliApprovalUrlWriter(TextWriter output) : IPlatformCommandService
     {
-        private readonly TextWriter _output;
-
-        public SyncCliApprovalUrlWriter(TextWriter output)
-        {
-            _output = output ?? throw new ArgumentNullException(nameof(output));
-        }
+        private readonly TextWriter _output = output ?? throw new ArgumentNullException(nameof(output));
 
         public Task OpenFolderAsync(string localPath, CancellationToken cancellationToken = default)
         {

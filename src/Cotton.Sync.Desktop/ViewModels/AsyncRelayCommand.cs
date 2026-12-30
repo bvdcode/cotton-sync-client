@@ -9,11 +9,14 @@ namespace Cotton.Sync.Desktop.ViewModels
     /// <summary>
     /// Runs an asynchronous view-model command.
     /// </summary>
-    internal class AsyncRelayCommand : ICommand
+    internal class AsyncRelayCommand(
+        Func<object?, Task> execute,
+        Func<object?, bool>? canExecute = null,
+        Action<Exception>? onError = null) : ICommand
     {
-        private readonly Func<object?, Task> _execute;
-        private readonly Func<object?, bool>? _canExecute;
-        private readonly Action<Exception>? _onError;
+        private readonly Func<object?, Task> _execute = execute ?? throw new ArgumentNullException(nameof(execute));
+        private readonly Func<object?, bool>? _canExecute = canExecute;
+        private readonly Action<Exception>? _onError = onError;
         private bool _isRunning;
 
         /// <summary>
@@ -28,16 +31,6 @@ namespace Cotton.Sync.Desktop.ViewModels
                 canExecute is null ? null : _ => canExecute(),
                 onError)
         {
-        }
-
-        public AsyncRelayCommand(
-            Func<object?, Task> execute,
-            Func<object?, bool>? canExecute = null,
-            Action<Exception>? onError = null)
-        {
-            _execute = execute ?? throw new ArgumentNullException(nameof(execute));
-            _canExecute = canExecute;
-            _onError = onError;
         }
 
         /// <inheritdoc />

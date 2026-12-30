@@ -16,15 +16,10 @@ namespace Cotton.Sync.Cli.Tests
 {
     public partial class SyncCliCommandRunnerTests
     {
-        private class RemoteRootNotFoundServerHandler : HttpMessageHandler
+        private class RemoteRootNotFoundServerHandler(Guid remoteRootId) : HttpMessageHandler
         {
             private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-            private readonly Guid _remoteRootId;
-
-            public RemoteRootNotFoundServerHandler(Guid remoteRootId)
-            {
-                _remoteRootId = remoteRootId;
-            }
+            private readonly Guid _remoteRootId = remoteRootId;
 
             public List<HttpRequestSnapshot> Requests { get; } = [];
 

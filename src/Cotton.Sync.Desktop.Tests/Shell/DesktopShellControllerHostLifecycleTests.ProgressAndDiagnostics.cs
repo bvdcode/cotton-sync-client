@@ -181,7 +181,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 DateTime.UtcNow));
 
             string archivePath = await controller.ExportDiagnosticsAsync();
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             using JsonDocument document = JsonDocument.Parse(diagnosticsJson);
             JsonElement exportedPair = document.RootElement.GetProperty("syncPairs")[0];

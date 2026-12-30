@@ -115,7 +115,7 @@ namespace Cotton.Sync
         {
             Dictionary<Guid, OnlineOnlyPlaceholderMoveTarget?> destinations = IndexMoveTargets(context, reader, targets);
             List<OnlineOnlyPlaceholderMoveMatch> matches = [];
-            foreach (var group in sources.GroupBy(source => source.Remote.File.Id))
+            foreach (IGrouping<Guid, OnlineOnlyPlaceholderMoveSource> group in sources.GroupBy(source => source.Remote.File.Id))
             {
                 OnlineOnlyPlaceholderMoveSource source = group.First();
                 if (!destinations.TryGetValue(group.Key, out OnlineOnlyPlaceholderMoveTarget? candidate))

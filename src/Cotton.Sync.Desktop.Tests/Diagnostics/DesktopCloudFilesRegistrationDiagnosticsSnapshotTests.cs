@@ -56,14 +56,9 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
             };
         }
 
-        private class FakeStorageProviderSyncRootRegistrar : IWindowsStorageProviderSyncRootRegistrar
+        private class FakeStorageProviderSyncRootRegistrar(IEnumerable<Guid> registeredSyncPairIds) : IWindowsStorageProviderSyncRootRegistrar
         {
-            private readonly HashSet<Guid> _registeredSyncPairIds;
-
-            public FakeStorageProviderSyncRootRegistrar(IEnumerable<Guid> registeredSyncPairIds)
-            {
-                _registeredSyncPairIds = registeredSyncPairIds.ToHashSet();
-            }
+            private readonly HashSet<Guid> _registeredSyncPairIds = registeredSyncPairIds.ToHashSet();
 
             public bool IsSupported()
             {

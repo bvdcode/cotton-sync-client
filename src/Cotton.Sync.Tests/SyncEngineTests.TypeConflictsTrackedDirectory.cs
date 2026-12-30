@@ -70,7 +70,7 @@ namespace Cotton.Sync.Tests
             });
             if (materializationMode == SyncPairMaterializationMode.FullMirror)
             {
-                Assert.That(File.ReadAllText(childFullPath), Is.EqualTo("remote"));
+                Assert.That(await File.ReadAllTextAsync(childFullPath), Is.EqualTo("remote"));
             }
             else
             {

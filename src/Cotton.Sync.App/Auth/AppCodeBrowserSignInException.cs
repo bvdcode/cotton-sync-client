@@ -8,30 +8,20 @@ namespace Cotton.Sync.App.Auth
     /// <summary>
     /// Represents a terminal browser app-code sign-in failure.
     /// </summary>
-    public class AppCodeBrowserSignInException : InvalidOperationException
+    public class AppCodeBrowserSignInException(
+        AppCodePollStatus status,
+        string message,
+        string? error,
+        Exception? innerException = null) : InvalidOperationException(message, innerException)
     {
-        /// <summary>
-        /// Initializes a new instance of the <see cref="AppCodeBrowserSignInException" /> class.
-        /// </summary>
-        public AppCodeBrowserSignInException(
-            AppCodePollStatus status,
-            string message,
-            string? error,
-            Exception? innerException = null)
-            : base(message, innerException)
-        {
-            Status = status;
-            Error = error;
-        }
-
         /// <summary>
         /// Gets the terminal polling status.
         /// </summary>
-        public AppCodePollStatus Status { get; }
+        public AppCodePollStatus Status { get; } = status;
 
         /// <summary>
         /// Gets the server error code when one was returned.
         /// </summary>
-        public string? Error { get; }
+        public string? Error { get; } = error;
     }
 }

@@ -3,16 +3,10 @@
 
 namespace Cotton.Sync.App
 {
-    internal class ObservableSubscription<T> : IDisposable
+    internal class ObservableSubscription<T>(Action<IObserver<T>> unsubscribe, IObserver<T> observer) : IDisposable
     {
-        private readonly Action<IObserver<T>> _unsubscribe;
-        private IObserver<T>? _observer;
-
-        public ObservableSubscription(Action<IObserver<T>> unsubscribe, IObserver<T> observer)
-        {
-            _unsubscribe = unsubscribe ?? throw new ArgumentNullException(nameof(unsubscribe));
-            _observer = observer ?? throw new ArgumentNullException(nameof(observer));
-        }
+        private readonly Action<IObserver<T>> _unsubscribe = unsubscribe ?? throw new ArgumentNullException(nameof(unsubscribe));
+        private IObserver<T>? _observer = observer ?? throw new ArgumentNullException(nameof(observer));
 
         public void Dispose()
         {

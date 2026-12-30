@@ -6,7 +6,10 @@ using Cotton.Sync.State;
 
 namespace Cotton.Sync.Desktop.Platform
 {
-    internal class WindowsVirtualFilesRootCleaner : IWindowsVirtualFilesRootCleaner
+    internal class WindowsVirtualFilesRootCleaner(
+        WindowsVirtualFilesRootSafetyPolicy? rootSafety = null,
+        IWindowsCloudFilesAdapter? cloudFiles = null,
+        IEnumerable<string>? knownCloudFilesRelativePaths = null) : IWindowsVirtualFilesRootCleaner
     {
         private const int FileAttributeRecallOnOpen = 0x00040000;
         private const int FileAttributeUnpinned = 0x00100000;
@@ -25,21 +28,11 @@ namespace Cotton.Sync.Desktop.Platform
             IgnoreInaccessible = false,
         };
 
-        private readonly WindowsVirtualFilesRootSafetyPolicy _rootSafety;
-        private readonly IWindowsCloudFilesAdapter? _cloudFiles;
-        private readonly IReadOnlySet<string> _knownCloudFilesRelativePathKeys;
-
-        public WindowsVirtualFilesRootCleaner(
-            WindowsVirtualFilesRootSafetyPolicy? rootSafety = null,
-            IWindowsCloudFilesAdapter? cloudFiles = null,
-            IEnumerable<string>? knownCloudFilesRelativePaths = null)
-        {
-            _rootSafety = rootSafety ?? new WindowsVirtualFilesRootSafetyPolicy();
-            _cloudFiles = cloudFiles;
-            _knownCloudFilesRelativePathKeys = (knownCloudFilesRelativePaths ?? [])
+        private readonly WindowsVirtualFilesRootSafetyPolicy _rootSafety = rootSafety ?? new WindowsVirtualFilesRootSafetyPolicy();
+        private readonly IWindowsCloudFilesAdapter? _cloudFiles = cloudFiles;
+        private readonly IReadOnlySet<string> _knownCloudFilesRelativePathKeys = (knownCloudFilesRelativePaths ?? [])
                 .Select(SyncPath.ToKey)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        }
 
         public WindowsVirtualFilesRootCleanupDecision EvaluateBeforeUnregister(SyncPairSettings syncPair)
         {

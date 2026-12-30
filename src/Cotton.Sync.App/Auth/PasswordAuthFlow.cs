@@ -9,17 +9,9 @@ namespace Cotton.Sync.App.Auth
     /// <summary>
     /// Implements username/password desktop authentication through the Cotton SDK.
     /// </summary>
-    public class PasswordAuthFlow : IAuthFlow
+    public class PasswordAuthFlow(ICottonAuthClient authClient) : IAuthFlow
     {
-        private readonly ICottonAuthClient _authClient;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="PasswordAuthFlow" /> class.
-        /// </summary>
-        public PasswordAuthFlow(ICottonAuthClient authClient)
-        {
-            _authClient = authClient ?? throw new ArgumentNullException(nameof(authClient));
-        }
+        private readonly ICottonAuthClient _authClient = authClient ?? throw new ArgumentNullException(nameof(authClient));
 
         /// <inheritdoc />
         public async Task<AuthSession> SignInAsync(

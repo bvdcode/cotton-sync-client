@@ -364,14 +364,9 @@ namespace Cotton.Sync.Desktop.Tests.Updates
             };
         }
 
-        private class InlineProgress<T> : IProgress<T>
+        private class InlineProgress<T>(Action<T> report) : IProgress<T>
         {
-            private readonly Action<T> _report;
-
-            public InlineProgress(Action<T> report)
-            {
-                _report = report;
-            }
+            private readonly Action<T> _report = report;
 
             public void Report(T value)
             {
@@ -379,14 +374,9 @@ namespace Cotton.Sync.Desktop.Tests.Updates
             }
         }
 
-        private class StubHttpMessageHandler : HttpMessageHandler
+        private class StubHttpMessageHandler(Dictionary<string, byte[]> responses) : HttpMessageHandler
         {
-            private readonly Dictionary<string, byte[]> _responses;
-
-            public StubHttpMessageHandler(Dictionary<string, byte[]> responses)
-            {
-                _responses = responses;
-            }
+            private readonly Dictionary<string, byte[]> _responses = responses;
 
             protected override Task<HttpResponseMessage> SendAsync(
                 HttpRequestMessage request,
@@ -410,14 +400,9 @@ namespace Cotton.Sync.Desktop.Tests.Updates
             }
         }
 
-        private class SequenceHttpMessageHandler : HttpMessageHandler
+        private class SequenceHttpMessageHandler(params Func<HttpRequestMessage, HttpResponseMessage>[] responses) : HttpMessageHandler
         {
-            private readonly Queue<Func<HttpRequestMessage, HttpResponseMessage>> _responses;
-
-            public SequenceHttpMessageHandler(params Func<HttpRequestMessage, HttpResponseMessage>[] responses)
-            {
-                _responses = new Queue<Func<HttpRequestMessage, HttpResponseMessage>>(responses);
-            }
+            private readonly Queue<Func<HttpRequestMessage, HttpResponseMessage>> _responses = new Queue<Func<HttpRequestMessage, HttpResponseMessage>>(responses);
 
             public int RequestCount { get; private set; }
 

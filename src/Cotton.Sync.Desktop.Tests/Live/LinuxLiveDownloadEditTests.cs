@@ -46,7 +46,7 @@ namespace Cotton.Sync.Desktop.Tests.Live
                     editedHash = await LiveStressFiles.WriteAsync(secondPath, size, token);
                 }
                 File.SetLastWriteTimeUtc(secondPath, originalWriteTime);
-                TestContext.Progress.WriteLine($"Edited the receiving file during an active download; atomicSave={atomicSave}, size and timestamp retained.");
+                await TestContext.Progress.WriteLineAsync($"Edited the receiving file during an active download; atomicSave={atomicSave}, size and timestamp retained.");
             }
             finally
             {
@@ -72,10 +72,10 @@ namespace Cotton.Sync.Desktop.Tests.Live
                 }
                 if (observed.Count == 2 && observed.Values.ToHashSet(StringComparer.Ordinal).SetEquals([remoteHash, editedHash]))
                 {
-                    TestContext.Progress.WriteLine("The receiving client preserved both exact versions of the concurrent edit.");
+                    await TestContext.Progress.WriteLineAsync("The receiving client preserved both exact versions of the concurrent edit.");
                     await ResolveConflictAsync(session, observed, remoteHash, editedHash, token);
                     await session.ConvergeAsync(observed, token);
-                    TestContext.Progress.WriteLine("After keeping the local edit under a separate name, both exact versions synchronized to both clients.");
+                    await TestContext.Progress.WriteLineAsync("After keeping the local edit under a separate name, both exact versions synchronized to both clients.");
                     return;
                 }
                 await Task.Delay(TimeSpan.FromSeconds(2), token);

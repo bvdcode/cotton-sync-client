@@ -96,14 +96,9 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             }
         }
 
-        private class FakeWatcher : ILocalSyncRootWatcher
+        private class FakeWatcher(Guid syncPairId) : ILocalSyncRootWatcher
         {
-            private readonly Guid _syncPairId;
-
-            public FakeWatcher(Guid syncPairId)
-            {
-                _syncPairId = syncPairId;
-            }
+            private readonly Guid _syncPairId = syncPairId;
 
             public event EventHandler<LocalSyncRootChange>? Changed;
 

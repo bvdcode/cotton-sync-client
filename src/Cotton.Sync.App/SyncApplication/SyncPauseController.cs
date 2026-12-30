@@ -6,16 +6,10 @@ using Cotton.Sync.App.Supervision;
 
 namespace Cotton.Sync.App.SyncApplication
 {
-    internal class SyncPauseController
+    internal class SyncPauseController(IAppPreferencesStore preferences, ISyncSupervisor supervisor)
     {
-        private readonly IAppPreferencesStore _preferences;
-        private readonly ISyncSupervisor _supervisor;
-
-        public SyncPauseController(IAppPreferencesStore preferences, ISyncSupervisor supervisor)
-        {
-            _preferences = preferences ?? throw new ArgumentNullException(nameof(preferences));
-            _supervisor = supervisor ?? throw new ArgumentNullException(nameof(supervisor));
-        }
+        private readonly IAppPreferencesStore _preferences = preferences ?? throw new ArgumentNullException(nameof(preferences));
+        private readonly ISyncSupervisor _supervisor = supervisor ?? throw new ArgumentNullException(nameof(supervisor));
 
         public async Task<bool> LoadAsync(CancellationToken cancellationToken)
         {

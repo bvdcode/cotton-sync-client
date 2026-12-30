@@ -162,21 +162,14 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 
         private record SuppressedWrite(Guid SyncPairId, string LocalRootPath, string RelativePath);
 
-        private class PublishingSyncPairWork : ISyncPairWork
+        private class PublishingSyncPairWork(
+            IAppActivityPublisher activityPublisher,
+            string uploadedPath,
+            SyncActivityKind activityKind = SyncActivityKind.Uploaded) : ISyncPairWork
         {
-            private readonly IAppActivityPublisher _activityPublisher;
-            private readonly SyncActivityKind _activityKind;
-            private readonly string _uploadedPath;
-
-            public PublishingSyncPairWork(
-                IAppActivityPublisher activityPublisher,
-                string uploadedPath,
-                SyncActivityKind activityKind = SyncActivityKind.Uploaded)
-            {
-                _activityPublisher = activityPublisher;
-                _uploadedPath = uploadedPath;
-                _activityKind = activityKind;
-            }
+            private readonly IAppActivityPublisher _activityPublisher = activityPublisher;
+            private readonly SyncActivityKind _activityKind = activityKind;
+            private readonly string _uploadedPath = uploadedPath;
 
             public List<SyncRunRequest> Requests { get; } = [];
 

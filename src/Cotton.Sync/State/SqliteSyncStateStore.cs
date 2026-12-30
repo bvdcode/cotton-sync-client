@@ -343,10 +343,10 @@ namespace Cotton.Sync.State
             try
             {
                 await using SyncStateDbContext context = _contextFactory.Create();
-                await context.SyncEntries
-                    .Where(entry => entry.SyncPairId == syncPairId && entry.RelativePathKey == key)
-                    .ExecuteDeleteAsync(cancellationToken)
-                    .ConfigureAwait(false);
+                await RemoveEntriesAsync(
+                    context,
+                    entry => entry.SyncPairId == syncPairId && entry.RelativePathKey == key,
+                    cancellationToken).ConfigureAwait(false);
             }
             finally
             {
@@ -369,11 +369,13 @@ namespace Cotton.Sync.State
             try
             {
                 await using SyncStateDbContext context = _contextFactory.Create();
-                await context.SyncEntries
-                    .Where(entry => entry.SyncPairId == syncPairId
-                        && (entry.RelativePathKey == key || entry.RelativePathKey.StartsWith(childPrefix)))
-                    .ExecuteDeleteAsync(cancellationToken)
-                    .ConfigureAwait(false);
+                await using IDbContextTransaction transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+                await RemoveEntriesAsync(
+                    context,
+                    entry => entry.SyncPairId == syncPairId
+                        && (entry.RelativePathKey == key || entry.RelativePathKey.StartsWith(childPrefix)),
+                    cancellationToken).ConfigureAwait(false);
+                await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
             }
             finally
             {
@@ -393,14 +395,12 @@ namespace Cotton.Sync.State
                 await using (SyncStateDbContext context = _contextFactory.Create())
                 {
                     await using IDbContextTransaction transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-                    await context.SyncEntries
-                        .Where(entry => entry.SyncPairId == syncPairId)
-                        .ExecuteDeleteAsync(cancellationToken)
-                        .ConfigureAwait(false);
-                    await context.SyncChangeCursors
+                    await RemoveEntriesAsync(context, entry => entry.SyncPairId == syncPairId, cancellationToken).ConfigureAwait(false);
+                    context.SyncChangeCursors.RemoveRange(await context.SyncChangeCursors
                         .Where(cursor => cursor.SyncPairId == syncPairId)
-                        .ExecuteDeleteAsync(cancellationToken)
-                        .ConfigureAwait(false);
+                        .ToListAsync(cancellationToken)
+                        .ConfigureAwait(false));
+                    await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
                     await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
                 }
 
@@ -427,10 +427,7 @@ namespace Cotton.Sync.State
             {
                 await using SyncStateDbContext context = _contextFactory.Create();
                 await using IDbContextTransaction transaction = await context.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
-                await context.SyncEntries
-                    .Where(entry => entry.SyncPairId == syncPairId)
-                    .ExecuteDeleteAsync(cancellationToken)
-                    .ConfigureAwait(false);
+                await RemoveEntriesAsync(context, entry => entry.SyncPairId == syncPairId, cancellationToken).ConfigureAwait(false);
 
                 foreach (SyncStateEntry entry in entries)
                 {

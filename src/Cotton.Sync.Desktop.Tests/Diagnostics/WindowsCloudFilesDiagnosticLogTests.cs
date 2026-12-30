@@ -98,7 +98,7 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
             await Task.WhenAll(Enumerable.Range(0, 64).Select(index =>
                 Task.Run(() => diagnostics.Record("hydrate", "completed", relativePath: $"folder/{index}.mp4"))));
 
-            string[] lines = File.ReadAllLines(_path);
+            string[] lines = await File.ReadAllLinesAsync(_path);
             Assert.That(lines, Has.Length.EqualTo(64));
             for (int index = 0; index < 64; index++)
             {

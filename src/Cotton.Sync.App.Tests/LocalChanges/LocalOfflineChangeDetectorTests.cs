@@ -354,14 +354,9 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             }
         }
 
-        private class FakeProviderFileMarker : ILocalProviderFileMarker
+        private class FakeProviderFileMarker(bool isUnchanged) : ILocalProviderFileMarker
         {
-            private readonly bool _isUnchanged;
-
-            public FakeProviderFileMarker(bool isUnchanged)
-            {
-                _isUnchanged = isUnchanged;
-            }
+            private readonly bool _isUnchanged = isUnchanged;
 
             public List<string> InspectedPaths { get; } = [];
 

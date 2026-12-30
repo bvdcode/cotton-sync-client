@@ -104,7 +104,7 @@ namespace Cotton.Sync.Tests.Local
 
             await writer.WriteFileAsync(_root, "failed.txt", async (stream, token) =>
                 await stream.WriteAsync(Encoding.UTF8.GetBytes("recovered"), token));
-            Assert.That(File.ReadAllText(Path.Combine(_root, "failed.txt")), Is.EqualTo("recovered"));
+            Assert.That(await File.ReadAllTextAsync(Path.Combine(_root, "failed.txt")), Is.EqualTo("recovered"));
         }
     }
 }

@@ -87,7 +87,7 @@ namespace Cotton.Sync.Tests
             Assert.That((await stateStore.GetAsync("pair-a", targetPath + "/" + childPath))?.RemoteFileId, Is.EqualTo(file.Id));
             Assert.That(await stateStore.GetAsync("pair-a", sourcePath), Is.Null);
             Assert.That(await stateStore.GetAsync("pair-a", sourcePath + "/" + childPath), Is.Null);
-            Assert.That(File.ReadAllText(Path.Combine(_root, targetPath, childPath)), Is.EqualTo(localContent));
+            Assert.That(await File.ReadAllTextAsync(Path.Combine(_root, targetPath, childPath)), Is.EqualTo(localContent));
         }
 
         [Test]

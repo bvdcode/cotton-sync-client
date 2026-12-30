@@ -89,14 +89,9 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
             }
         }
 
-        private class FakeLocalFolderPicker : ILocalFolderPicker
+        private class FakeLocalFolderPicker(params string?[] selectedPaths) : ILocalFolderPicker
         {
-            private readonly Queue<string?> _selectedPaths;
-
-            public FakeLocalFolderPicker(params string?[] selectedPaths)
-            {
-                _selectedPaths = new Queue<string?>(selectedPaths);
-            }
+            private readonly Queue<string?> _selectedPaths = new Queue<string?>(selectedPaths);
 
             public int PickFolderCalls { get; private set; }
 

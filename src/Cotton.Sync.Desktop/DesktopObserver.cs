@@ -5,14 +5,9 @@ using System.Diagnostics;
 
 namespace Cotton.Sync.Desktop
 {
-    internal class DesktopObserver<T> : IObserver<T>
+    internal class DesktopObserver<T>(Action<T> onNext) : IObserver<T>
     {
-        private readonly Action<T> _onNext;
-
-        public DesktopObserver(Action<T> onNext)
-        {
-            _onNext = onNext ?? throw new ArgumentNullException(nameof(onNext));
-        }
+        private readonly Action<T> _onNext = onNext ?? throw new ArgumentNullException(nameof(onNext));
 
         public void OnCompleted()
         {

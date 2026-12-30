@@ -6,14 +6,9 @@ using Avalonia.Platform.Storage;
 
 namespace Cotton.Sync.Desktop.Platform
 {
-    internal class WindowLocalFolderPicker : ILocalFolderPicker
+    internal class WindowLocalFolderPicker(Window owner) : ILocalFolderPicker
     {
-        private readonly Window _owner;
-
-        public WindowLocalFolderPicker(Window owner)
-        {
-            _owner = owner ?? throw new ArgumentNullException(nameof(owner));
-        }
+        private readonly Window _owner = owner ?? throw new ArgumentNullException(nameof(owner));
 
         public async Task<string?> PickFolderAsync(CancellationToken cancellationToken = default)
         {

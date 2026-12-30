@@ -37,12 +37,12 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
         public async Task ExportAsync_CreatesArchiveWithDiagnosticsJsonAndLogs()
         {
             DesktopAppPaths paths = DesktopAppPaths.CreateForDataDirectory(_tempDirectory);
-            File.WriteAllText(paths.LogFilePath, "sync log");
+            await File.WriteAllTextAsync(paths.LogFilePath, "sync log");
             DesktopDiagnosticsExporter exporter = new DesktopDiagnosticsExporter();
 
             string archivePath = await exporter.ExportAsync(paths, CreateBundle(paths));
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             Assert.Multiple(() =>
             {
                 Assert.That(archive.GetEntry("diagnostics.json"), Is.Not.Null);
@@ -54,14 +54,14 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
         public async Task ExportAsync_DoesNotIncludeTokenStoreOrDatabases()
         {
             DesktopAppPaths paths = DesktopAppPaths.CreateForDataDirectory(_tempDirectory);
-            File.WriteAllText(paths.TokenStorePath, "secret-token");
-            File.WriteAllText(paths.AppDatabasePath, "app-db");
-            File.WriteAllText(paths.SyncStateDatabasePath, "sync-db");
+            await File.WriteAllTextAsync(paths.TokenStorePath, "secret-token");
+            await File.WriteAllTextAsync(paths.AppDatabasePath, "app-db");
+            await File.WriteAllTextAsync(paths.SyncStateDatabasePath, "sync-db");
             DesktopDiagnosticsExporter exporter = new DesktopDiagnosticsExporter();
 
             string archivePath = await exporter.ExportAsync(paths, CreateBundle(paths));
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string[] entryNames = archive.Entries.Select(static entry => entry.FullName).ToArray();
             Assert.Multiple(() =>
             {
@@ -75,7 +75,7 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
         public async Task ExportAsync_RedactsSecretsFromLogs()
         {
             DesktopAppPaths paths = DesktopAppPaths.CreateForDataDirectory(_tempDirectory);
-            File.WriteAllText(
+            await File.WriteAllTextAsync(
                 paths.LogFilePath,
                 """
                 Authorization: Bearer access-token
@@ -86,7 +86,7 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
 
             string archivePath = await exporter.ExportAsync(paths, CreateBundle(paths));
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string logContent = ReadEntry(archive, "logs/cotton-sync.log");
             Assert.Multiple(() =>
             {
@@ -115,7 +115,7 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
 
             string archivePath = await exporter.ExportAsync(paths, CreateBundle(paths));
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             using JsonDocument document = JsonDocument.Parse(diagnosticsJson);
             string? mode = document.RootElement
@@ -134,7 +134,7 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
 
             string archivePath = await exporter.ExportAsync(paths, CreateBundle(paths));
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             using JsonDocument document = JsonDocument.Parse(diagnosticsJson);
             JsonElement dataPaths = document.RootElement.GetProperty("dataPaths");
@@ -165,7 +165,7 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
 
             string archivePath = await exporter.ExportAsync(paths, CreateBundle(paths, [cloudFilesEvent]));
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             using JsonDocument document = JsonDocument.Parse(diagnosticsJson);
             JsonElement item = document.RootElement.GetProperty("cloudFilesEvents")[0];
@@ -206,7 +206,7 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
 
             string archivePath = await exporter.ExportAsync(paths, CreateBundle(paths, update: update));
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             using JsonDocument document = JsonDocument.Parse(diagnosticsJson);
             JsonElement updateJson = document.RootElement.GetProperty("update");
@@ -257,7 +257,7 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
                 paths,
                 CreateBundle(paths, cloudFilesRegistration: cloudFilesRegistration));
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             using JsonDocument document = JsonDocument.Parse(diagnosticsJson);
             JsonElement registration = document.RootElement.GetProperty("cloudFilesRegistration");
@@ -302,7 +302,7 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
             string archivePath = await exporter.ExportAsync(paths, CreateBundle(paths, events));
             stopwatch.Stop();
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             using JsonDocument document = JsonDocument.Parse(diagnosticsJson);
             JsonElement cloudFilesEvents = document.RootElement.GetProperty("cloudFilesEvents");

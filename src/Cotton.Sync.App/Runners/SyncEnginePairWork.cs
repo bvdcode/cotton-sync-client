@@ -16,32 +16,20 @@ namespace Cotton.Sync.App.Runners
     /// <summary>
     /// Runs sync pair work through the headless Cotton sync engine.
     /// </summary>
-    public class SyncEnginePairWork : ISyncPairWork
+    public class SyncEnginePairWork(
+        CoreSyncEngine syncEngine,
+        IAppActivityPublisher? activityPublisher = null,
+        IAppTransferProgressPublisher? progressPublisher = null,
+        IAppRunProgressPublisher? runProgressPublisher = null,
+        Func<TimeSpan, CancellationToken, Task>? delayAsync = null) : ISyncPairWork
     {
         private static readonly TimeSpan BackgroundMinimumLocalUploadAge = TimeSpan.FromSeconds(2);
         private const int MaximumDeferredLocalRetries = 3;
-        private readonly IAppActivityPublisher? _activityPublisher;
-        private readonly Func<TimeSpan, CancellationToken, Task> _delayAsync;
-        private readonly IAppTransferProgressPublisher? _progressPublisher;
-        private readonly IAppRunProgressPublisher? _runProgressPublisher;
-        private readonly CoreSyncEngine _syncEngine;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="SyncEnginePairWork" /> class.
-        /// </summary>
-        public SyncEnginePairWork(
-            CoreSyncEngine syncEngine,
-            IAppActivityPublisher? activityPublisher = null,
-            IAppTransferProgressPublisher? progressPublisher = null,
-            IAppRunProgressPublisher? runProgressPublisher = null,
-            Func<TimeSpan, CancellationToken, Task>? delayAsync = null)
-        {
-            _syncEngine = syncEngine ?? throw new ArgumentNullException(nameof(syncEngine));
-            _activityPublisher = activityPublisher;
-            _progressPublisher = progressPublisher;
-            _runProgressPublisher = runProgressPublisher;
-            _delayAsync = delayAsync ?? Task.Delay;
-        }
+        private readonly IAppActivityPublisher? _activityPublisher = activityPublisher;
+        private readonly Func<TimeSpan, CancellationToken, Task> _delayAsync = delayAsync ?? Task.Delay;
+        private readonly IAppTransferProgressPublisher? _progressPublisher = progressPublisher;
+        private readonly IAppRunProgressPublisher? _runProgressPublisher = runProgressPublisher;
+        private readonly CoreSyncEngine _syncEngine = syncEngine ?? throw new ArgumentNullException(nameof(syncEngine));
 
         /// <inheritdoc />
         public async Task RunOnceAsync(SyncPairSettings syncPair, CancellationToken cancellationToken = default)

@@ -5,18 +5,13 @@ using Microsoft.Extensions.Logging;
 
 namespace Cotton.Sync.Desktop.Diagnostics
 {
-    internal class DesktopTraceLoggerFactory : ILoggerFactory
+    internal class DesktopTraceLoggerFactory(LogLevel minimumLevel) : ILoggerFactory
     {
-        private readonly LogLevel _minimumLevel;
+        private readonly LogLevel _minimumLevel = minimumLevel;
 
         public DesktopTraceLoggerFactory()
             : this(DesktopTraceLogLevel.ResolveMinimumLevel())
         {
-        }
-
-        public DesktopTraceLoggerFactory(LogLevel minimumLevel)
-        {
-            _minimumLevel = minimumLevel;
         }
 
         public ILogger CreateLogger(string categoryName)

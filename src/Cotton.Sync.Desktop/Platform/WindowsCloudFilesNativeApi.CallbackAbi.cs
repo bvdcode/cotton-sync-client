@@ -181,17 +181,11 @@ namespace Cotton.Sync.Desktop.Platform
         private delegate void CfCallback(IntPtr callbackInfo, IntPtr callbackParameters);
 
         [StructLayout(LayoutKind.Sequential)]
-        private readonly struct CfCallbackRegistration
+        private readonly struct CfCallbackRegistration(WindowsCloudFilesNativeApi.CfCallbackType type, IntPtr callback)
         {
-            public CfCallbackRegistration(CfCallbackType type, IntPtr callback)
-            {
-                Type = type;
-                Callback = callback;
-            }
+            public readonly CfCallbackType Type = type;
 
-            public readonly CfCallbackType Type;
-
-            public readonly IntPtr Callback;
+            public readonly IntPtr Callback = callback;
         }
 
         [StructLayout(LayoutKind.Sequential)]

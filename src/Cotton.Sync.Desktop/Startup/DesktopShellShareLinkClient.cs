@@ -12,27 +12,19 @@ using Cotton.Sync.App.ShellIntegration;
 
 namespace Cotton.Sync.Desktop.Startup
 {
-    internal class DesktopShellShareLinkClient : IDesktopShellShareLinkClient
+    internal class DesktopShellShareLinkClient(
+        HttpClient httpClient,
+        ICottonTokenStore tokenStore,
+        ICottonAuthClient authClient,
+        Uri serverUrl) : IDesktopShellShareLinkClient
     {
         private const int DefaultExpireAfterMinutes = 1440;
         private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-        private readonly HttpClient _httpClient;
-        private readonly ICottonTokenStore _tokenStore;
-        private readonly ICottonAuthClient _authClient;
-        private readonly Uri _serverUrl;
-
-        public DesktopShellShareLinkClient(
-            HttpClient httpClient,
-            ICottonTokenStore tokenStore,
-            ICottonAuthClient authClient,
-            Uri serverUrl)
-        {
-            _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
-            _tokenStore = tokenStore ?? throw new ArgumentNullException(nameof(tokenStore));
-            _authClient = authClient ?? throw new ArgumentNullException(nameof(authClient));
-            _serverUrl = serverUrl ?? throw new ArgumentNullException(nameof(serverUrl));
-        }
+        private readonly HttpClient _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+        private readonly ICottonTokenStore _tokenStore = tokenStore ?? throw new ArgumentNullException(nameof(tokenStore));
+        private readonly ICottonAuthClient _authClient = authClient ?? throw new ArgumentNullException(nameof(authClient));
+        private readonly Uri _serverUrl = serverUrl ?? throw new ArgumentNullException(nameof(serverUrl));
 
         public async Task<DesktopShellShareLinkResult> CreateShareLinkAsync(
             ShellShareLinkTarget target,

@@ -17,7 +17,7 @@ namespace Cotton.Sync.Cli.Tests
             Directory.CreateDirectory(localRoot);
             const string relativePath = "hello.txt";
             byte[] content = Encoding.UTF8.GetBytes("hello from sync cli");
-            File.WriteAllBytes(Path.Combine(localRoot, relativePath), content);
+            await File.WriteAllBytesAsync(Path.Combine(localRoot, relativePath), content);
             Guid remoteRootId = Guid.Parse("11111111-1111-1111-1111-111111111111");
             SyncOnceUploadServerHandler handler = new(
                 remoteRootId,

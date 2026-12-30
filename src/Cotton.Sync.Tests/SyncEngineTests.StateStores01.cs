@@ -33,14 +33,9 @@ namespace Cotton.Sync.Tests
             NodeFileManifestDto ExistingRemoteFile,
             NodeFileManifestDto ReturnedFile);
 
-        private abstract class DelegatingStateStore : ISyncStateStore
+        private abstract class DelegatingStateStore(ISyncStateStore inner) : ISyncStateStore
         {
-            private readonly ISyncStateStore _inner;
-
-            protected DelegatingStateStore(ISyncStateStore inner)
-            {
-                _inner = inner;
-            }
+            private readonly ISyncStateStore _inner = inner;
 
             public virtual Task InitializeAsync(CancellationToken cancellationToken = default)
             {
@@ -122,26 +117,16 @@ namespace Cotton.Sync.Tests
             }
         }
 
-        private class FailingUpsertStateStore : DelegatingStateStore
+        private class FailingUpsertStateStore(ISyncStateStore inner) : DelegatingStateStore(inner)
         {
-            public FailingUpsertStateStore(ISyncStateStore inner)
-                : base(inner)
-            {
-            }
-
             public override Task UpsertAsync(SyncStateEntry entry, CancellationToken cancellationToken = default)
             {
                 throw new InvalidOperationException("State write failed.");
             }
         }
 
-        private class FailingDeleteStateStore : DelegatingStateStore
+        private class FailingDeleteStateStore(ISyncStateStore inner) : DelegatingStateStore(inner)
         {
-            public FailingDeleteStateStore(ISyncStateStore inner)
-                : base(inner)
-            {
-            }
-
             public override Task DeleteAsync(string syncPairId, string relativePath, CancellationToken cancellationToken = default)
             {
                 throw new InvalidOperationException("State delete failed.");
@@ -153,13 +138,8 @@ namespace Cotton.Sync.Tests
             }
         }
 
-        private class FailingReplacePairStateStore : DelegatingStateStore
+        private class FailingReplacePairStateStore(ISyncStateStore inner) : DelegatingStateStore(inner)
         {
-            public FailingReplacePairStateStore(ISyncStateStore inner)
-                : base(inner)
-            {
-            }
-
             public override Task ReplacePairAsync(
                 string syncPairId,
                 IReadOnlyCollection<SyncStateEntry> entries,
@@ -178,13 +158,8 @@ namespace Cotton.Sync.Tests
             }
         }
 
-        private class StreamingOnlyStateStore : DelegatingStateStore
+        private class StreamingOnlyStateStore(ISyncStateStore inner) : DelegatingStateStore(inner)
         {
-            public StreamingOnlyStateStore(ISyncStateStore inner)
-                : base(inner)
-            {
-            }
-
             public int LoadPairEntriesCallCount { get; private set; }
 
             public int LoadEntriesByPathKeysCallCount { get; private set; }

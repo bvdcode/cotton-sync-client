@@ -46,7 +46,7 @@ namespace Cotton.Sync.App.Tests.Runners
             SyncRunRequest original = SyncRunRequest.ForLocalChangedPaths(
                 ["renamed.txt", "deleted.txt"], ["deleted.txt"], localRenames: [rename]);
 
-            Assert.That(async () => await runner.SyncNowAsync(original), Throws.InstanceOf<IOException>());
+            await Assert.ThatAsync(async () => await runner.SyncNowAsync(original), Throws.InstanceOf<IOException>());
 
             Assert.Multiple(() =>
             {

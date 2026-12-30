@@ -41,24 +41,16 @@ namespace Cotton.Sync.Desktop.Startup
 {
     internal static partial class DesktopWindowsVirtualFilesSmokeRunner
     {
-        private class SessionRestoreApplicationFactory : IDesktopSyncApplicationFactory
+        private class SessionRestoreApplicationFactory(
+            SyncApplicationService app,
+DesktopWindowsVirtualFilesSmokeRunner.SessionRestoreMemoryTokenStore tokenStore,
+            InMemoryAppStatusPublisher statusPublisher,
+            Uri expectedServerUrl) : IDesktopSyncApplicationFactory
         {
-            private readonly SyncApplicationService _app;
-            private readonly Uri _expectedServerUrl;
-            private readonly InMemoryAppStatusPublisher _statusPublisher;
-            private readonly SessionRestoreMemoryTokenStore _tokenStore;
-
-            public SessionRestoreApplicationFactory(
-                SyncApplicationService app,
-                SessionRestoreMemoryTokenStore tokenStore,
-                InMemoryAppStatusPublisher statusPublisher,
-                Uri expectedServerUrl)
-            {
-                _app = app ?? throw new ArgumentNullException(nameof(app));
-                _tokenStore = tokenStore ?? throw new ArgumentNullException(nameof(tokenStore));
-                _statusPublisher = statusPublisher ?? throw new ArgumentNullException(nameof(statusPublisher));
-                _expectedServerUrl = expectedServerUrl ?? throw new ArgumentNullException(nameof(expectedServerUrl));
-            }
+            private readonly SyncApplicationService _app = app ?? throw new ArgumentNullException(nameof(app));
+            private readonly Uri _expectedServerUrl = expectedServerUrl ?? throw new ArgumentNullException(nameof(expectedServerUrl));
+            private readonly InMemoryAppStatusPublisher _statusPublisher = statusPublisher ?? throw new ArgumentNullException(nameof(statusPublisher));
+            private readonly SessionRestoreMemoryTokenStore _tokenStore = tokenStore ?? throw new ArgumentNullException(nameof(tokenStore));
 
             public TransferBandwidth Bandwidth { get; } = new();
 

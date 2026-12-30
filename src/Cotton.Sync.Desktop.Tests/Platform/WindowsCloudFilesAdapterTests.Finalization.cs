@@ -27,7 +27,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             string root = Path.Combine(_tempDirectory, "root");
             string filePath = Path.GetFullPath(Path.Combine(root, "Projects", "report.txt"));
             Directory.CreateDirectory(Path.GetDirectoryName(filePath)!);
-            File.WriteAllText(filePath, "local");
+            await File.WriteAllTextAsync(filePath, "local");
             SyncPairSettings syncPair = CreateSyncPair(root);
             SyncStateEntry state = CreateUploadedFileState(syncPair, "Projects/report.txt");
 

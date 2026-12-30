@@ -75,7 +75,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
 
             await watcher.StartAsync();
             string changedPath = Path.Combine(_root, "file.txt");
-            File.WriteAllText(changedPath, "content");
+            await File.WriteAllTextAsync(changedPath, "content");
 
             LocalSyncRootChange localChange = await observed.Task.WaitAsync(TestTimeouts.Completion);
             await watcher.DisposeAsync();
@@ -93,7 +93,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
         {
             Guid syncPairId = Guid.NewGuid();
             string changedPath = Path.Combine(_root, "changed.txt");
-            File.WriteAllText(changedPath, "initial");
+            await File.WriteAllTextAsync(changedPath, "initial");
             FileSystemLocalSyncRootWatcher watcher = new FileSystemLocalSyncRootWatcher(syncPairId, _root);
             TaskCompletionSource<LocalSyncRootChange> observed = new TaskCompletionSource<LocalSyncRootChange>(TaskCreationOptions.RunContinuationsAsynchronously);
             watcher.Changed += (_, change) =>
@@ -106,7 +106,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             };
 
             await watcher.StartAsync();
-            File.AppendAllText(changedPath, "updated");
+            await File.AppendAllTextAsync(changedPath, "updated");
 
             LocalSyncRootChange localChange = await observed.Task.WaitAsync(TestTimeouts.Completion);
             await watcher.DisposeAsync();
@@ -124,7 +124,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
         {
             Guid syncPairId = Guid.NewGuid();
             string deletedPath = Path.Combine(_root, "deleted.txt");
-            File.WriteAllText(deletedPath, "content");
+            await File.WriteAllTextAsync(deletedPath, "content");
             FileSystemLocalSyncRootWatcher watcher = new FileSystemLocalSyncRootWatcher(syncPairId, _root);
             TaskCompletionSource<LocalSyncRootChange> observed = new TaskCompletionSource<LocalSyncRootChange>(TaskCreationOptions.RunContinuationsAsynchronously);
             watcher.Changed += (_, change) =>
@@ -161,7 +161,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             await watcher.StartAsync();
             string temporaryDirectory = Path.Combine(_root, ".cotton-sync", "tmp");
             Directory.CreateDirectory(temporaryDirectory);
-            File.WriteAllText(Path.Combine(temporaryDirectory, "download.download"), "partial");
+            await File.WriteAllTextAsync(Path.Combine(temporaryDirectory, "download.download"), "partial");
 
             await Task.Delay(TimeSpan.FromMilliseconds(350));
             await watcher.DisposeAsync();
@@ -175,7 +175,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             Guid syncPairId = Guid.NewGuid();
             string oldPath = Path.Combine(_root, "old-name.txt");
             string newPath = Path.Combine(_root, "new-name.txt");
-            File.WriteAllText(oldPath, "content");
+            await File.WriteAllTextAsync(oldPath, "content");
             FileSystemLocalSyncRootWatcher watcher = new FileSystemLocalSyncRootWatcher(syncPairId, _root);
             TaskCompletionSource<LocalSyncRootChange> observed = new TaskCompletionSource<LocalSyncRootChange>(TaskCreationOptions.RunContinuationsAsynchronously);
             watcher.Changed += (_, change) =>
@@ -215,7 +215,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             string targetPath = Path.Combine(directoryPath, "Budget.xlsx");
             string temporaryPath = targetPath + ".111111.tmp";
             string lockPath = Path.Combine(directoryPath, "~$Budget.xlsx");
-            File.WriteAllText(targetPath, "initial");
+            await File.WriteAllTextAsync(targetPath, "initial");
             FileSystemLocalSyncRootWatcher watcher = new FileSystemLocalSyncRootWatcher(syncPairId, _root);
             List<LocalSyncRootChange> observed = [];
             TaskCompletionSource targetObserved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -235,8 +235,8 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             await watcher.StartAsync();
             try
             {
-                File.WriteAllText(lockPath, "lock");
-                File.WriteAllText(temporaryPath, "updated");
+                await File.WriteAllTextAsync(lockPath, "lock");
+                await File.WriteAllTextAsync(temporaryPath, "updated");
                 File.Replace(temporaryPath, targetPath, destinationBackupFileName: null, ignoreMetadataErrors: true);
                 await targetObserved.Task.WaitAsync(TestTimeouts.Completion);
                 await Task.Delay(TimeSpan.FromMilliseconds(300));
@@ -287,7 +287,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             Directory.CreateDirectory(targetDirectory);
             string oldPath = Path.Combine(sourceDirectory, "old-name.txt");
             string newPath = Path.Combine(targetDirectory, "new-name.txt");
-            File.WriteAllText(oldPath, "content");
+            await File.WriteAllTextAsync(oldPath, "content");
             FileSystemLocalSyncRootWatcher watcher = new FileSystemLocalSyncRootWatcher(syncPairId, _root);
             List<LocalSyncRootChange> observed = [];
             TaskCompletionSource targetObserved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -392,7 +392,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             await watcher.StartAsync();
 
             watcher.HandleError(new IOException("Watcher buffer overflow."));
-            File.WriteAllText(changedPath, "content");
+            await File.WriteAllTextAsync(changedPath, "content");
 
             LocalSyncRootChange fileChange = await observedFileChange.Task.WaitAsync(TestTimeouts.Completion);
             await watcher.DisposeAsync();

@@ -84,14 +84,9 @@ namespace Cotton.Sync.Desktop.Startup
             }
         }
 
-        private class DelegateSyncPairWork : ISyncPairWork
+        private class DelegateSyncPairWork(Func<SyncPairSettings, SyncRunRequest, CancellationToken, Task> run) : ISyncPairWork
         {
-            private readonly Func<SyncPairSettings, SyncRunRequest, CancellationToken, Task> _run;
-
-            public DelegateSyncPairWork(Func<SyncPairSettings, SyncRunRequest, CancellationToken, Task> run)
-            {
-                _run = run ?? throw new ArgumentNullException(nameof(run));
-            }
+            private readonly Func<SyncPairSettings, SyncRunRequest, CancellationToken, Task> _run = run ?? throw new ArgumentNullException(nameof(run));
 
             public Task RunOnceAsync(SyncPairSettings syncPair, CancellationToken cancellationToken = default)
             {
@@ -129,14 +124,9 @@ namespace Cotton.Sync.Desktop.Startup
             }
         }
 
-        private class FailOnInnerSyncPairWork : ISyncPairWork
+        private class FailOnInnerSyncPairWork(string message) : ISyncPairWork
         {
-            private readonly string _message;
-
-            public FailOnInnerSyncPairWork(string message)
-            {
-                _message = message;
-            }
+            private readonly string _message = message;
 
             public int RunCalls { get; private set; }
 

@@ -95,14 +95,9 @@ namespace Cotton.Sync.Desktop.Tests.Startup
             }
         }
 
-        private class FakeDesktopShellShareLinkClient : IDesktopShellShareLinkClient
+        private class FakeDesktopShellShareLinkClient(DesktopShellShareLinkResult result) : IDesktopShellShareLinkClient
         {
-            private readonly DesktopShellShareLinkResult _result;
-
-            public FakeDesktopShellShareLinkClient(DesktopShellShareLinkResult result)
-            {
-                _result = result;
-            }
+            private readonly DesktopShellShareLinkResult _result = result;
 
             public Task<DesktopShellShareLinkResult> CreateShareLinkAsync(
                 ShellShareLinkTarget target,

@@ -203,7 +203,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             DesktopShellController controller = CreateController(paths, factory);
 
             await controller.LoadAsync();
-            controller.Dispose();
+            await controller.DisposeAsync();
 
             Assert.Multiple(() =>
             {

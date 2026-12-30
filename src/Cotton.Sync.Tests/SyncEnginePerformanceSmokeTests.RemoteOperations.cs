@@ -86,14 +86,9 @@ namespace Cotton.Sync.Tests
                 }
             }
 
-            private class PopulationLease : IDisposable
+            private class PopulationLease(SyncEnginePerformanceSmokeTests.CountingRemoteFilePlaceholderWriter owner) : IDisposable
             {
-                private CountingRemoteFilePlaceholderWriter? _owner;
-
-                public PopulationLease(CountingRemoteFilePlaceholderWriter owner)
-                {
-                    _owner = owner;
-                }
+                private CountingRemoteFilePlaceholderWriter? _owner = owner;
 
                 public void Dispose()
                 {

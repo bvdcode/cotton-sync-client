@@ -31,14 +31,9 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             }
         }
 
-        private class FakeStorageProviderSyncRootRegistrar : IWindowsStorageProviderSyncRootRegistrar
+        private class FakeStorageProviderSyncRootRegistrar(List<string> operationLog) : IWindowsStorageProviderSyncRootRegistrar
         {
-            private readonly List<string> _operationLog;
-
-            public FakeStorageProviderSyncRootRegistrar(List<string> operationLog)
-            {
-                _operationLog = operationLog;
-            }
+            private readonly List<string> _operationLog = operationLog;
 
             public List<WindowsStorageProviderSyncRootRegistration> Registrations { get; } = [];
 

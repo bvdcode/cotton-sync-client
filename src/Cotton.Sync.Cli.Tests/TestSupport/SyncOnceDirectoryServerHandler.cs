@@ -9,25 +9,18 @@ using Cotton.Nodes;
 
 namespace Cotton.Sync.Cli.Tests.TestSupport
 {
-    internal class SyncOnceDirectoryServerHandler : HttpMessageHandler
+    internal class SyncOnceDirectoryServerHandler(
+        Guid remoteRootId,
+        string expectedRelativePath,
+        bool throwTimeoutOnChildren = false,
+        int childrenTimeoutsBeforeSuccess = 0) : HttpMessageHandler
     {
         private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-        private readonly string _expectedRelativePath;
-        private readonly Guid _remoteRootId;
-        private int _childrenTimeoutsRemaining;
-
-        public SyncOnceDirectoryServerHandler(
-            Guid remoteRootId,
-            string expectedRelativePath,
-            bool throwTimeoutOnChildren = false,
-            int childrenTimeoutsBeforeSuccess = 0)
-        {
-            _remoteRootId = remoteRootId;
-            _expectedRelativePath = expectedRelativePath;
-            _childrenTimeoutsRemaining = throwTimeoutOnChildren
+        private readonly string _expectedRelativePath = expectedRelativePath;
+        private readonly Guid _remoteRootId = remoteRootId;
+        private int _childrenTimeoutsRemaining = throwTimeoutOnChildren
                 ? int.MaxValue
                 : childrenTimeoutsBeforeSuccess;
-        }
 
         public Guid CreatedDirectoryId { get; } = Guid.Parse("55555555-5555-5555-5555-555555555555");
 

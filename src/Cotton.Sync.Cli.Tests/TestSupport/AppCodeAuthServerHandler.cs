@@ -8,23 +8,16 @@ using Cotton.Auth;
 
 namespace Cotton.Sync.Cli.Tests.TestSupport
 {
-    internal class AppCodeAuthServerHandler : HttpMessageHandler
+    internal class AppCodeAuthServerHandler(
+        bool deny = false,
+        bool alwaysPending = false,
+        Exception? startException = null) : HttpMessageHandler
     {
         private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-        private readonly bool _alwaysPending;
-        private readonly bool _deny;
-        private readonly Exception? _startException;
+        private readonly bool _alwaysPending = alwaysPending;
+        private readonly bool _deny = deny;
+        private readonly Exception? _startException = startException;
         private int _pollCount;
-
-        public AppCodeAuthServerHandler(
-            bool deny = false,
-            bool alwaysPending = false,
-            Exception? startException = null)
-        {
-            _deny = deny;
-            _alwaysPending = alwaysPending;
-            _startException = startException;
-        }
 
         public List<HttpRequestSnapshot> Requests { get; } = [];
 

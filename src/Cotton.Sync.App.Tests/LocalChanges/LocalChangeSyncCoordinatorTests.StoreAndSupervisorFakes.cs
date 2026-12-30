@@ -13,14 +13,9 @@ namespace Cotton.Sync.App.Tests.LocalChanges
 {
     public partial class LocalChangeSyncCoordinatorTests
     {
-        private class FakeSyncPairSettingsStore : ISyncPairSettingsStore
+        private class FakeSyncPairSettingsStore(IReadOnlyList<SyncPairSettings> syncPairs) : ISyncPairSettingsStore
         {
-            private readonly IReadOnlyList<SyncPairSettings> _syncPairs;
-
-            public FakeSyncPairSettingsStore(IReadOnlyList<SyncPairSettings> syncPairs)
-            {
-                _syncPairs = syncPairs;
-            }
+            private readonly IReadOnlyList<SyncPairSettings> _syncPairs = syncPairs;
 
             public Task DeleteAsync(Guid syncPairId, CancellationToken cancellationToken = default)
             {

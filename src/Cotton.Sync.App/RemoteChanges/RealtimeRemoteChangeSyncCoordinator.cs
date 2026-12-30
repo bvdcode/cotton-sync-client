@@ -132,22 +132,28 @@ namespace Cotton.Sync.App.RemoteChanges
         private async Task StopCoreAsync(CancellationToken cancellationToken)
         {
             List<PendingRemoteSyncRequest> pendingSyncs;
+            List<Task> cancellations = [];
             CancellationTokenSource? lifetime;
             lock (_pendingGate)
             {
                 lifetime = _lifetime;
                 _lifetime = null;
-                lifetime?.Cancel();
+                if (lifetime is not null)
+                {
+                    cancellations.Add(lifetime.CancelAsync());
+                }
+
                 pendingSyncs = _pendingRequests.ToList();
                 foreach (PendingRemoteSyncRequest pendingSync in pendingSyncs)
                 {
-                    pendingSync.Cancellation.Cancel();
+                    cancellations.Add(pendingSync.Cancellation.CancelAsync());
                 }
 
                 _pendingSync = null;
                 _pendingRequests.Clear();
             }
 
+            await Task.WhenAll(cancellations).ConfigureAwait(false);
             if (_connectionTask is not null)
             {
                 await _connectionTask.WaitAsync(cancellationToken).ConfigureAwait(false);

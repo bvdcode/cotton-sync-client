@@ -215,14 +215,9 @@ namespace Cotton.Sync.Desktop.Startup
             }
         }
 
-        private class SingleSyncPairSettingsStore : ISyncPairSettingsStore
+        private class SingleSyncPairSettingsStore(SyncPairSettings syncPair) : ISyncPairSettingsStore
         {
-            private SyncPairSettings? _syncPair;
-
-            public SingleSyncPairSettingsStore(SyncPairSettings syncPair)
-            {
-                _syncPair = syncPair ?? throw new ArgumentNullException(nameof(syncPair));
-            }
+            private SyncPairSettings? _syncPair = syncPair ?? throw new ArgumentNullException(nameof(syncPair));
 
             public Task InitializeAsync(CancellationToken cancellationToken = default)
             {

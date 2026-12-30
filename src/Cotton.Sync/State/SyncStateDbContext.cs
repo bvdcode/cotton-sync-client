@@ -9,16 +9,8 @@ namespace Cotton.Sync.State
     /// <summary>
     /// Entity Framework context for local synchronization state.
     /// </summary>
-    public class SyncStateDbContext : AuditedDbContext
+    public class SyncStateDbContext(DbContextOptions<SyncStateDbContext> options) : AuditedDbContext(options)
     {
-        /// <summary>
-        /// Initializes a new instance of the <see cref="SyncStateDbContext" /> class.
-        /// </summary>
-        public SyncStateDbContext(DbContextOptions<SyncStateDbContext> options)
-            : base(options)
-        {
-        }
-
         /// <summary>
         /// Gets persisted synchronization baseline entries.
         /// </summary>

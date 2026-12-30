@@ -6,26 +6,16 @@ namespace Cotton.Sync
     /// <summary>
     /// Represents a sync path collision that cannot be reconciled safely on case-insensitive file systems.
     /// </summary>
-    public class SyncPathCollisionException : Exception
+    public class SyncPathCollisionException(string firstPath, string secondPath) : Exception($"Case-insensitive path collision detected between '{firstPath}' and '{secondPath}'.")
     {
-        /// <summary>
-        /// Initializes a new instance of the <see cref="SyncPathCollisionException" /> class.
-        /// </summary>
-        public SyncPathCollisionException(string firstPath, string secondPath)
-            : base($"Case-insensitive path collision detected between '{firstPath}' and '{secondPath}'.")
-        {
-            FirstPath = firstPath;
-            SecondPath = secondPath;
-        }
-
         /// <summary>
         /// Gets the first colliding relative path.
         /// </summary>
-        public string FirstPath { get; }
+        public string FirstPath { get; } = firstPath;
 
         /// <summary>
         /// Gets the second colliding relative path.
         /// </summary>
-        public string SecondPath { get; }
+        public string SecondPath { get; } = secondPath;
     }
 }

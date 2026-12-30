@@ -169,7 +169,7 @@ namespace Cotton.Sync.Cli.Tests
         {
             string localRoot = Path.Combine(_tempDirectory, "missing-remote-root-local");
             Directory.CreateDirectory(localRoot);
-            File.WriteAllText(Path.Combine(localRoot, "file.txt"), "content");
+            await File.WriteAllTextAsync(Path.Combine(localRoot, "file.txt"), "content");
             string databasePath = Path.Combine(_tempDirectory, "missing-remote-root-state.db");
             Guid remoteRootId = Guid.Parse("11111111-1111-1111-1111-111111111111");
             RemoteRootNotFoundServerHandler handler = new RemoteRootNotFoundServerHandler(remoteRootId);

@@ -217,7 +217,7 @@ namespace Cotton.Sync.Tests
                 return Task.FromResult(moved);
             }
 
-            public Task DownloadFileAsync(Guid nodeFileId, Stream destination, CancellationToken cancellationToken = default)
+            public async Task DownloadFileAsync(Guid nodeFileId, Stream destination, CancellationToken cancellationToken = default)
             {
                 DownloadCalls.Add(nodeFileId);
                 BeforeDownload?.Invoke(nodeFileId);
@@ -238,14 +238,14 @@ namespace Cotton.Sync.Tests
                 if (PartialDownloadFailureIds.Contains(nodeFileId))
                 {
                     int partialLength = Math.Max(1, bytes.Length / 2);
-                    destination.Write(bytes, 0, partialLength);
+                    await destination.WriteAsync(bytes.AsMemory(0, partialLength), cancellationToken);
                     throw new CottonApiException(
                         HttpStatusCode.ServiceUnavailable,
                         "{\"message\":\"Download interrupted.\"}",
                         "Cotton API download failed with status 503 (ServiceUnavailable).");
                 }
 
-                return destination.WriteAsync(bytes, cancellationToken).AsTask();
+                await destination.WriteAsync(bytes, cancellationToken);
             }
 
             public Task DeleteFileAsync(

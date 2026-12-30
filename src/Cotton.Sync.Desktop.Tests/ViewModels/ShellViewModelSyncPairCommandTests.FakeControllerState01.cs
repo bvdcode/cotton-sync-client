@@ -19,14 +19,9 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
 {
     public partial class ShellViewModelSyncPairCommandTests
     {
-        private partial class FakeDesktopShellController : IDesktopShellController
+        private partial class FakeDesktopShellController(DesktopShellSnapshot snapshot) : IDesktopShellController
         {
-            private readonly DesktopShellSnapshot _snapshot;
-
-            public FakeDesktopShellController(DesktopShellSnapshot snapshot)
-            {
-                _snapshot = snapshot;
-            }
+            private readonly DesktopShellSnapshot _snapshot = snapshot;
 
             public event EventHandler<DesktopSyncStatusSnapshot>? StatusChanged;
 

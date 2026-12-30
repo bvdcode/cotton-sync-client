@@ -3,7 +3,7 @@
 
 namespace Cotton.Sync.Desktop.Network
 {
-    internal class AdaptiveTransferRate
+    internal class AdaptiveTransferRate(double initialRate)
     {
         private const double MinimumRate = 32 * 1024;
         private const double MaximumRate = 1024d * 1024 * 1024;
@@ -15,7 +15,7 @@ namespace Cotton.Sync.Desktop.Network
         private static readonly TimeSpan ProbeInterval = TimeSpan.FromSeconds(1.5);
         private static readonly TimeSpan CongestionCooldown = TimeSpan.FromSeconds(6);
         private static readonly TimeSpan IdlePeriod = TimeSpan.FromSeconds(3);
-        private readonly double _initialRate;
+        private readonly double _initialRate = initialRate;
         private TimeSpan _activeTime;
         private TimeSpan _lastData;
         private TimeSpan _nextAdjustment;
@@ -24,13 +24,7 @@ namespace Cotton.Sync.Desktop.Network
         private int _slowResponses;
         private bool _waitedForBudget;
 
-        public AdaptiveTransferRate(double initialRate)
-        {
-            _initialRate = initialRate;
-            BytesPerSecond = initialRate;
-        }
-
-        public double BytesPerSecond { get; private set; }
+        public double BytesPerSecond { get; private set; } = initialRate;
 
         public void RecordTransfer(TimeSpan started, TimeSpan now, int bytes, bool waitedForBudget = false)
         {

@@ -8,28 +8,20 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cotton.Sync.Desktop.Platform
 {
-    internal class WindowsCloudFilesSyncRootConnectionCoordinator : ISyncCoreLifecycleComponent
+    internal class WindowsCloudFilesSyncRootConnectionCoordinator(
+        ISyncPairSettingsStore syncPairs,
+        IWindowsCloudFilesAdapter cloudFiles,
+        IWindowsCloudFilesCallbackHandler callbackHandler,
+        ILogger<WindowsCloudFilesSyncRootConnectionCoordinator>? logger = null) : ISyncCoreLifecycleComponent
     {
         public string Name => "Windows Cloud Files connection coordinator";
 
         private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
-        private readonly IWindowsCloudFilesAdapter _cloudFiles;
-        private readonly IWindowsCloudFilesCallbackHandler _callbackHandler;
-        private readonly ILogger<WindowsCloudFilesSyncRootConnectionCoordinator> _logger;
-        private readonly ISyncPairSettingsStore _syncPairs;
+        private readonly IWindowsCloudFilesAdapter _cloudFiles = cloudFiles ?? throw new ArgumentNullException(nameof(cloudFiles));
+        private readonly IWindowsCloudFilesCallbackHandler _callbackHandler = callbackHandler ?? throw new ArgumentNullException(nameof(callbackHandler));
+        private readonly ILogger<WindowsCloudFilesSyncRootConnectionCoordinator> _logger = logger ?? NullLogger<WindowsCloudFilesSyncRootConnectionCoordinator>.Instance;
+        private readonly ISyncPairSettingsStore _syncPairs = syncPairs ?? throw new ArgumentNullException(nameof(syncPairs));
         private readonly Dictionary<Guid, WindowsCloudFilesConnection> _connections = [];
-
-        public WindowsCloudFilesSyncRootConnectionCoordinator(
-            ISyncPairSettingsStore syncPairs,
-            IWindowsCloudFilesAdapter cloudFiles,
-            IWindowsCloudFilesCallbackHandler callbackHandler,
-            ILogger<WindowsCloudFilesSyncRootConnectionCoordinator>? logger = null)
-        {
-            _syncPairs = syncPairs ?? throw new ArgumentNullException(nameof(syncPairs));
-            _cloudFiles = cloudFiles ?? throw new ArgumentNullException(nameof(cloudFiles));
-            _callbackHandler = callbackHandler ?? throw new ArgumentNullException(nameof(callbackHandler));
-            _logger = logger ?? NullLogger<WindowsCloudFilesSyncRootConnectionCoordinator>.Instance;
-        }
 
         public async Task StartAsync(CancellationToken cancellationToken = default)
         {

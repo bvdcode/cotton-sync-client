@@ -170,7 +170,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
 
             public async ValueTask DisposeAsync()
             {
-                _cancellation.Cancel();
+                await _cancellation.CancelAsync();
                 _listener.Close();
                 try
                 {
@@ -219,14 +219,9 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             }
         }
 
-        private class ThrowingAutostartService : IAutostartService
+        private class ThrowingAutostartService(Exception exception) : IAutostartService
         {
-            private readonly Exception _exception;
-
-            public ThrowingAutostartService(Exception exception)
-            {
-                _exception = exception;
-            }
+            private readonly Exception _exception = exception;
 
             public bool IsSupported => true;
 
@@ -254,21 +249,14 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             }
         }
 
-        private class FakeUpdateService : IDesktopUpdateService
+        private class FakeUpdateService(
+            DesktopUpdateCheckResult checkResult,
+            DesktopUpdateDownloadResult? downloadResult = null,
+            Exception? checkException = null) : IDesktopUpdateService
         {
-            private readonly DesktopUpdateCheckResult _checkResult;
-            private readonly DesktopUpdateDownloadResult? _downloadResult;
-            private readonly Exception? _checkException;
-
-            public FakeUpdateService(
-                DesktopUpdateCheckResult checkResult,
-                DesktopUpdateDownloadResult? downloadResult = null,
-                Exception? checkException = null)
-            {
-                _checkResult = checkResult;
-                _downloadResult = downloadResult;
-                _checkException = checkException;
-            }
+            private readonly DesktopUpdateCheckResult _checkResult = checkResult;
+            private readonly DesktopUpdateDownloadResult? _downloadResult = downloadResult;
+            private readonly Exception? _checkException = checkException;
 
             public int CheckCalls { get; private set; }
 

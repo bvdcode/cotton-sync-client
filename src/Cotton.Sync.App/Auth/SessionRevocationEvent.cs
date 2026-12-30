@@ -8,19 +8,11 @@ namespace Cotton.Sync.App.Auth
     /// <summary>
     /// Describes a server-driven authentication session revocation event.
     /// </summary>
-    public class SessionRevocationEvent
+    public class SessionRevocationEvent(DateTime occurredAtUtc)
     {
-        /// <summary>
-        /// Initializes a new instance of the <see cref="SessionRevocationEvent" /> class.
-        /// </summary>
-        public SessionRevocationEvent(DateTime occurredAtUtc)
-        {
-            OccurredAtUtc = UtcDateTime.Normalize(occurredAtUtc);
-        }
-
         /// <summary>
         /// Gets the UTC timestamp when the revocation was handled locally.
         /// </summary>
-        public DateTime OccurredAtUtc { get; }
+        public DateTime OccurredAtUtc { get; } = UtcDateTime.Normalize(occurredAtUtc);
     }
 }

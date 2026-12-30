@@ -10,14 +10,9 @@ namespace Cotton.Sync.App.Runners
     /// <summary>
     /// Converts durable remote change-feed items into bounded sync requests.
     /// </summary>
-    internal class RemoteChangeScopedSyncPlanner
+    internal class RemoteChangeScopedSyncPlanner(ISyncStateStore stateStore)
     {
-        private readonly ISyncStateStore _stateStore;
-
-        public RemoteChangeScopedSyncPlanner(ISyncStateStore stateStore)
-        {
-            _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
-        }
+        private readonly ISyncStateStore _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
 
         public async Task<RemoteChangeScopedSyncPlan> CreatePlanAsync(
             SyncPairSettings syncPair,

@@ -277,14 +277,9 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             }
         }
 
-        private class FakeSyncStateStore : ISyncStateStore
+        private class FakeSyncStateStore(params SyncStateEntry[] entries) : ISyncStateStore
         {
-            private readonly List<SyncStateEntry> _entries;
-
-            public FakeSyncStateStore(params SyncStateEntry[] entries)
-            {
-                _entries = [.. entries];
-            }
+            private readonly List<SyncStateEntry> _entries = [.. entries];
 
             public int LoadPairEntriesCallCount { get; private set; }
 

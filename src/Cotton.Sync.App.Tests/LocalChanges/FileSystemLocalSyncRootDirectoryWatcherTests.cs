@@ -47,8 +47,8 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             Directory.CreateDirectory(nestedDirectoryPath);
             string nestedFilePath = Path.Combine(nestedDirectoryPath, "file.txt");
             string siblingFilePath = Path.Combine(createdPath, "sibling.txt");
-            File.WriteAllText(nestedFilePath, "nested-content");
-            File.WriteAllText(siblingFilePath, "sibling-content");
+            await File.WriteAllTextAsync(nestedFilePath, "nested-content");
+            await File.WriteAllTextAsync(siblingFilePath, "sibling-content");
 
             LocalSyncRootChange localChange = await observed.Task.WaitAsync(TestTimeouts.Completion);
             await watcher.DisposeAsync();
@@ -71,8 +71,8 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             Directory.CreateDirectory(deletedPath);
             string nestedDirectoryPath = Path.Combine(deletedPath, "level-one", "level-two");
             Directory.CreateDirectory(nestedDirectoryPath);
-            File.WriteAllText(Path.Combine(nestedDirectoryPath, "file.txt"), "nested-content");
-            File.WriteAllText(Path.Combine(deletedPath, "sibling.txt"), "sibling-content");
+            await File.WriteAllTextAsync(Path.Combine(nestedDirectoryPath, "file.txt"), "nested-content");
+            await File.WriteAllTextAsync(Path.Combine(deletedPath, "sibling.txt"), "sibling-content");
             FileSystemLocalSyncRootWatcher watcher = new(syncPairId, _root);
             TaskCompletionSource<LocalSyncRootChange> observed = new(TaskCreationOptions.RunContinuationsAsynchronously);
             watcher.Changed += (_, change) =>
@@ -141,9 +141,9 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             string newPath = Path.Combine(_root, "new-directory");
             string nestedFilePath = Path.Combine(oldPath, "level-one", "level-two", "file.txt");
             Directory.CreateDirectory(Path.GetDirectoryName(nestedFilePath)!);
-            File.WriteAllText(nestedFilePath, "nested-content");
+            await File.WriteAllTextAsync(nestedFilePath, "nested-content");
             string siblingFilePath = Path.Combine(oldPath, "sibling.txt");
-            File.WriteAllText(siblingFilePath, "sibling-content");
+            await File.WriteAllTextAsync(siblingFilePath, "sibling-content");
             FileSystemLocalSyncRootWatcher watcher = new(syncPairId, _root);
             TaskCompletionSource<LocalSyncRootChange> observed = new(TaskCreationOptions.RunContinuationsAsynchronously);
             watcher.Changed += (_, change) =>

@@ -12,21 +12,12 @@ namespace Cotton.Sync.App.SyncPairs
     /// <summary>
     /// Checks remote sync roots through the Cotton SDK.
     /// </summary>
-    public class SdkRemoteSyncRootProbe : IRemoteSyncRootProbe
+    public class SdkRemoteSyncRootProbe(
+        ICottonNodeClient nodes,
+        ILogger<SdkRemoteSyncRootProbe>? logger = null) : IRemoteSyncRootProbe
     {
-        private readonly ILogger<SdkRemoteSyncRootProbe> _logger;
-        private readonly ICottonNodeClient _nodes;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="SdkRemoteSyncRootProbe" /> class.
-        /// </summary>
-        public SdkRemoteSyncRootProbe(
-            ICottonNodeClient nodes,
-            ILogger<SdkRemoteSyncRootProbe>? logger = null)
-        {
-            _nodes = nodes ?? throw new ArgumentNullException(nameof(nodes));
-            _logger = logger ?? NullLogger<SdkRemoteSyncRootProbe>.Instance;
-        }
+        private readonly ILogger<SdkRemoteSyncRootProbe> _logger = logger ?? NullLogger<SdkRemoteSyncRootProbe>.Instance;
+        private readonly ICottonNodeClient _nodes = nodes ?? throw new ArgumentNullException(nameof(nodes));
 
         /// <inheritdoc />
         public async Task<bool> ExistsAsync(Guid remoteRootNodeId, CancellationToken cancellationToken = default)

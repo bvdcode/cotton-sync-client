@@ -39,16 +39,11 @@ namespace Cotton.Sync.Desktop.Startup
 {
     internal static partial class DesktopWindowsVirtualFilesSmokeRunner
     {
-        private class RecordingRemoteDirectorySynchronizer : IRemoteDirectorySynchronizer
+        private class RecordingRemoteDirectorySynchronizer(Guid rootNodeId) : IRemoteDirectorySynchronizer
         {
             private readonly Dictionary<(Guid ParentNodeId, string Name), NodeDto> _children = [];
 
-            public RecordingRemoteDirectorySynchronizer(Guid rootNodeId)
-            {
-                RootNodeId = rootNodeId;
-            }
-
-            public Guid RootNodeId { get; }
+            public Guid RootNodeId { get; } = rootNodeId;
 
             public List<CreateDirectoryCall> Creates { get; } = [];
 
@@ -254,14 +249,9 @@ namespace Cotton.Sync.Desktop.Startup
                     "Steady-state repeat smoke must not create or refresh placeholders.");
             }
 
-            private class PopulationLease : IDisposable
+            private class PopulationLease(DesktopWindowsVirtualFilesSmokeRunner.GuardRemoteFilePlaceholderWriter owner) : IDisposable
             {
-                private GuardRemoteFilePlaceholderWriter? _owner;
-
-                public PopulationLease(GuardRemoteFilePlaceholderWriter owner)
-                {
-                    _owner = owner;
-                }
+                private GuardRemoteFilePlaceholderWriter? _owner = owner;
 
                 public void Dispose()
                 {
@@ -274,16 +264,10 @@ namespace Cotton.Sync.Desktop.Startup
             }
         }
 
-        private class LargeStateFirstRemoteCrawler : IRemoteTreeStreamingCrawler
+        private class LargeStateFirstRemoteCrawler(Guid rootNodeId, IReadOnlyList<RemoteFileSnapshot> files) : IRemoteTreeStreamingCrawler
         {
-            private readonly Guid _rootNodeId;
-            private readonly IReadOnlyList<RemoteFileSnapshot> _files;
-
-            public LargeStateFirstRemoteCrawler(Guid rootNodeId, IReadOnlyList<RemoteFileSnapshot> files)
-            {
-                _rootNodeId = rootNodeId;
-                _files = files;
-            }
+            private readonly Guid _rootNodeId = rootNodeId;
+            private readonly IReadOnlyList<RemoteFileSnapshot> _files = files;
 
             public int SnapshotCrawlCalls { get; private set; }
 
@@ -332,21 +316,14 @@ namespace Cotton.Sync.Desktop.Startup
             }
         }
 
-        private class InitialStreamingLoggingRemoteCrawler : IRemoteTreeStreamingCrawler
+        private class InitialStreamingLoggingRemoteCrawler(
+            Guid rootNodeId,
+            RemoteDirectorySnapshot directory,
+            IReadOnlyList<RemoteFileSnapshot> files) : IRemoteTreeStreamingCrawler
         {
-            private readonly Guid _rootNodeId;
-            private readonly RemoteDirectorySnapshot _directory;
-            private readonly IReadOnlyList<RemoteFileSnapshot> _files;
-
-            public InitialStreamingLoggingRemoteCrawler(
-                Guid rootNodeId,
-                RemoteDirectorySnapshot directory,
-                IReadOnlyList<RemoteFileSnapshot> files)
-            {
-                _rootNodeId = rootNodeId;
-                _directory = directory;
-                _files = files;
-            }
+            private readonly Guid _rootNodeId = rootNodeId;
+            private readonly RemoteDirectorySnapshot _directory = directory;
+            private readonly IReadOnlyList<RemoteFileSnapshot> _files = files;
 
             public Task<RemoteTreeSnapshot> CrawlAsync(Guid rootNodeId, CancellationToken cancellationToken = default)
             {

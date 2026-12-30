@@ -12,8 +12,8 @@ namespace Cotton.Sync.Tests.Local
         {
             string root = Path.Combine(Path.GetTempPath(), "cotton-local-scan-cancel", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
-            File.WriteAllText(Path.Combine(root, "first.txt"), "first");
-            File.WriteAllText(Path.Combine(root, "second.txt"), "second");
+            await File.WriteAllTextAsync(Path.Combine(root, "first.txt"), "first");
+            await File.WriteAllTextAsync(Path.Combine(root, "second.txt"), "second");
             using CancellationTokenSource cancellation = new();
             CancelAfterFirstFileProgress progress = new(cancellation);
 

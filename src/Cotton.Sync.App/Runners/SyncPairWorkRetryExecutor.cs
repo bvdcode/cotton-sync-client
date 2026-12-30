@@ -11,27 +11,18 @@ using Microsoft.Extensions.Logging;
 
 namespace Cotton.Sync.App.Runners
 {
-    internal class SyncPairWorkRetryExecutor
+    internal class SyncPairWorkRetryExecutor(
+        SyncPairSettings syncPair,
+        ISyncPairWork work,
+        SyncPairRunnerRetryOptions options,
+        Action<SyncPairRunState, string?> setState,
+        ILogger logger)
     {
-        private readonly ILogger _logger;
-        private readonly SyncPairRunnerRetryOptions _options;
-        private readonly SyncPairSettings _syncPair;
-        private readonly Action<SyncPairRunState, string?> _setState;
-        private readonly ISyncPairWork _work;
-
-        public SyncPairWorkRetryExecutor(
-            SyncPairSettings syncPair,
-            ISyncPairWork work,
-            SyncPairRunnerRetryOptions options,
-            Action<SyncPairRunState, string?> setState,
-            ILogger logger)
-        {
-            _syncPair = syncPair ?? throw new ArgumentNullException(nameof(syncPair));
-            _work = work ?? throw new ArgumentNullException(nameof(work));
-            _options = options ?? throw new ArgumentNullException(nameof(options));
-            _setState = setState ?? throw new ArgumentNullException(nameof(setState));
-            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        }
+        private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        private readonly SyncPairRunnerRetryOptions _options = options ?? throw new ArgumentNullException(nameof(options));
+        private readonly SyncPairSettings _syncPair = syncPair ?? throw new ArgumentNullException(nameof(syncPair));
+        private readonly Action<SyncPairRunState, string?> _setState = setState ?? throw new ArgumentNullException(nameof(setState));
+        private readonly ISyncPairWork _work = work ?? throw new ArgumentNullException(nameof(work));
 
         public async Task RunAsync(SyncRunRequest request, CancellationToken cancellationToken)
         {

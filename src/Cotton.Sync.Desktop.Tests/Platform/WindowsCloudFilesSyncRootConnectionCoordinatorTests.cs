@@ -122,14 +122,9 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             };
         }
 
-        private class FakeSyncPairSettingsStore : ISyncPairSettingsStore
+        private class FakeSyncPairSettingsStore(IReadOnlyList<SyncPairSettings> syncPairs) : ISyncPairSettingsStore
         {
-            private readonly IReadOnlyList<SyncPairSettings> _syncPairs;
-
-            public FakeSyncPairSettingsStore(IReadOnlyList<SyncPairSettings> syncPairs)
-            {
-                _syncPairs = syncPairs;
-            }
+            private readonly IReadOnlyList<SyncPairSettings> _syncPairs = syncPairs;
 
             public int InitializeCallCount { get; private set; }
 

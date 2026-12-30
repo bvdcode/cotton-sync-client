@@ -110,12 +110,12 @@ namespace Cotton.Sync.Desktop.Tests.Auth
             int probes = 0;
             using CancellationTokenSource cancellation = new();
             DesktopTokenStorage storage = new(TokenPath, [new StorageTestProtector("first"), new StorageTestProtector("second")],
-                (provider, token) =>
+                async (provider, token) =>
                 {
                     probes++;
-                    cancellation.Cancel();
+                    await cancellation.CancelAsync();
                     token.ThrowIfCancellationRequested();
-                    return Verified(provider, token);
+                    return await Verified(provider, token);
                 });
 
             Assert.ThrowsAsync<OperationCanceledException>(async () => await storage.SelectAsync(cancellation.Token));

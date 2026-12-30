@@ -164,14 +164,9 @@ namespace Cotton.Sync.App.Tests.SyncApplication
             }
         }
 
-        private class FakeSyncPairPrerequisiteValidator : ISyncPairPrerequisiteValidator
+        private class FakeSyncPairPrerequisiteValidator(IReadOnlyList<SyncPairValidationError> errors) : ISyncPairPrerequisiteValidator
         {
-            private readonly IReadOnlyList<SyncPairValidationError> _errors;
-
-            public FakeSyncPairPrerequisiteValidator(IReadOnlyList<SyncPairValidationError> errors)
-            {
-                _errors = errors;
-            }
+            private readonly IReadOnlyList<SyncPairValidationError> _errors = errors;
 
             public int CallCount { get; private set; }
 

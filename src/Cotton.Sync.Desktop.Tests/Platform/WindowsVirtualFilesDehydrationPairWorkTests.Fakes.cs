@@ -45,16 +45,11 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             }
         }
 
-        private class FakeContentHasher : ILocalFileContentHasher
+        private class FakeContentHasher(string hash) : ILocalFileContentHasher
         {
-            private readonly string _hash;
+            private readonly string _hash = hash;
 
             public int Calls { get; private set; }
-
-            public FakeContentHasher(string hash)
-            {
-                _hash = hash;
-            }
 
             public Task<string> ComputeContentHashAsync(
                 LocalFileSnapshot localFile,

@@ -78,7 +78,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             {
                 foreach (WindowsCloudFilesDiagnosticEvent item in diagnostics.Snapshot())
                 {
-                    TestContext.Out.WriteLine($"{item.Operation} {item.Status}: {item.Details}");
+                    await TestContext.Out.WriteLineAsync($"{item.Operation} {item.Status}: {item.Details}");
                 }
                 nativeApi.UnregisterSyncRoot(root);
                 registrar.Unregister(pairId, root);

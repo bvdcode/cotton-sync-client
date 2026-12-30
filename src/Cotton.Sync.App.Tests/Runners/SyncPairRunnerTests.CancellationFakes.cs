@@ -69,16 +69,11 @@ namespace Cotton.Sync.App.Tests.Runners
             }
         }
 
-        private class CancellationSideEffectSyncPairWork : ISyncPairWork
+        private class CancellationSideEffectSyncPairWork(Exception sideEffect) : ISyncPairWork
         {
             private readonly TaskCompletionSource _cancellationObserved = CreateCompletionSource();
             private readonly TaskCompletionSource _runStarted = CreateCompletionSource();
-            private readonly Exception _sideEffect;
-
-            public CancellationSideEffectSyncPairWork(Exception sideEffect)
-            {
-                _sideEffect = sideEffect;
-            }
+            private readonly Exception _sideEffect = sideEffect;
 
             public int RunCount { get; private set; }
 

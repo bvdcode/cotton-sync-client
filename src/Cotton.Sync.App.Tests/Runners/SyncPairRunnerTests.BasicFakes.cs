@@ -96,15 +96,10 @@ namespace Cotton.Sync.App.Tests.Runners
             }
         }
 
-        private class ReleasingLockedFileSyncPairWork : ISyncPairWork
+        private class ReleasingLockedFileSyncPairWork(Action releaseLock) : ISyncPairWork
         {
-            private readonly Action _releaseLock;
+            private readonly Action _releaseLock = releaseLock;
             private readonly LocalFileScanner _scanner = new();
-
-            public ReleasingLockedFileSyncPairWork(Action releaseLock)
-            {
-                _releaseLock = releaseLock;
-            }
 
             public int RunCount { get; private set; }
 
@@ -136,17 +131,11 @@ namespace Cotton.Sync.App.Tests.Runners
             }
         }
 
-        private class RestoringMissingRootSyncPairWork : ISyncPairWork
+        private class RestoringMissingRootSyncPairWork(string root, Action restoreRoot) : ISyncPairWork
         {
-            private readonly string _root;
-            private readonly Action _restoreRoot;
+            private readonly string _root = root;
+            private readonly Action _restoreRoot = restoreRoot;
             private readonly LocalFileScanner _scanner = new();
-
-            public RestoringMissingRootSyncPairWork(string root, Action restoreRoot)
-            {
-                _root = root;
-                _restoreRoot = restoreRoot;
-            }
 
             public int RunCount { get; private set; }
 

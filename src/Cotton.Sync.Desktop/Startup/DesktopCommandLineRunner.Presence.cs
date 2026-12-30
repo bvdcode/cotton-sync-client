@@ -95,9 +95,9 @@ namespace Cotton.Sync.Desktop.Startup
                 snapshot = CaptureAbsent(firstLocalRoot, secondLocalRoot, relativePath);
                 if (snapshot.Passed)
                 {
-                    output.WriteLine(FormatCheck(true, label)
+                    await output.WriteLineAsync(FormatCheck(true, label)
                         + " path=" + relativePath
-                        + ", attempts=" + attempts.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                        + ", attempts=" + attempts.ToString(System.Globalization.CultureInfo.InvariantCulture)).ConfigureAwait(false);
                     return 0;
                 }
 
@@ -110,10 +110,10 @@ namespace Cotton.Sync.Desktop.Startup
             }
             while (true);
 
-            output.WriteLine(FormatCheck(false, label)
+            await output.WriteLineAsync(FormatCheck(false, label)
                 + " path=" + relativePath
                 + ", attempts=" + attempts.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + ", " + snapshot.Details);
+                + ", " + snapshot.Details).ConfigureAwait(false);
             return 1;
         }
 

@@ -8,16 +8,10 @@ using CoreSyncActivityKind = Cotton.Sync.SyncActivityKind;
 
 namespace Cotton.Sync.App.Runners
 {
-    internal class AppActivityProgressReporter : IProgress<CoreSyncActivity>
+    internal class AppActivityProgressReporter(Guid syncPairId, IAppActivityPublisher publisher) : IProgress<CoreSyncActivity>
     {
-        private readonly IAppActivityPublisher _publisher;
-        private readonly Guid _syncPairId;
-
-        public AppActivityProgressReporter(Guid syncPairId, IAppActivityPublisher publisher)
-        {
-            _syncPairId = syncPairId;
-            _publisher = publisher ?? throw new ArgumentNullException(nameof(publisher));
-        }
+        private readonly IAppActivityPublisher _publisher = publisher ?? throw new ArgumentNullException(nameof(publisher));
+        private readonly Guid _syncPairId = syncPairId;
 
         public void Report(CoreSyncActivity value)
         {

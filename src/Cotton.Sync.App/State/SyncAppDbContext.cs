@@ -8,13 +8,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Cotton.Sync.App.State
 {
-    internal class SyncAppDbContext : AuditedDbContext
+    internal class SyncAppDbContext(DbContextOptions<SyncAppDbContext> options) : AuditedDbContext(options)
     {
-        public SyncAppDbContext(DbContextOptions<SyncAppDbContext> options)
-            : base(options)
-        {
-        }
-
         public DbSet<AppPreferencesEntity> AppPreferences => Set<AppPreferencesEntity>();
 
         public DbSet<SyncPairSettingsEntity> SyncPairSettings => Set<SyncPairSettingsEntity>();

@@ -54,7 +54,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 syncPairId,
                 _rootPath,
                 Snapshot(relativePath, fullPath));
-            File.WriteAllText(fullPath, "user changed recovery content");
+            await File.WriteAllTextAsync(fullPath, "user changed recovery content");
             bool changed = await marker.IsUnchangedAsync(
                 syncPairId,
                 _rootPath,
@@ -107,7 +107,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 hash,
                 new FileInfo(fullPath).Length);
             File.Delete(fullPath);
-            File.WriteAllText(fullPath, "remote recovery content");
+            await File.WriteAllTextAsync(fullPath, "remote recovery content");
 
             bool unchanged = await marker.IsUnchangedAsync(
                 syncPairId,

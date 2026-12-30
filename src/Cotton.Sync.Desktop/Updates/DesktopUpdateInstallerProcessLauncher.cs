@@ -6,14 +6,9 @@ using System.Globalization;
 
 namespace Cotton.Sync.Desktop.Updates
 {
-    internal class DesktopUpdateInstallerProcessLauncher : IDesktopUpdateInstallerProcessLauncher
+    internal class DesktopUpdateInstallerProcessLauncher(TimeSpan earlyFailureProbeTimeout) : IDesktopUpdateInstallerProcessLauncher
     {
-        private readonly TimeSpan _earlyFailureProbeTimeout;
-
-        public DesktopUpdateInstallerProcessLauncher(TimeSpan earlyFailureProbeTimeout)
-        {
-            _earlyFailureProbeTimeout = earlyFailureProbeTimeout;
-        }
+        private readonly TimeSpan _earlyFailureProbeTimeout = earlyFailureProbeTimeout;
 
         public DesktopUpdateInstallResult Start(ProcessStartInfo startInfo)
         {

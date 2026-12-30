@@ -5,17 +5,12 @@ using System.Security.Cryptography;
 
 namespace Cotton.Sync
 {
-    internal class VerifyingDownloadStream : Stream
+    internal class VerifyingDownloadStream(Stream inner) : Stream
     {
         private readonly IncrementalHash _hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        private readonly Stream _inner;
+        private readonly Stream _inner = inner ?? throw new ArgumentNullException(nameof(inner));
         private long _bytesWritten;
         private bool _verified;
-
-        public VerifyingDownloadStream(Stream inner)
-        {
-            _inner = inner ?? throw new ArgumentNullException(nameof(inner));
-        }
 
         public override bool CanRead => false;
 

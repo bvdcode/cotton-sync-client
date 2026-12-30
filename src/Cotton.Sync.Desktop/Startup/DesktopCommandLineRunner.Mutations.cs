@@ -165,9 +165,9 @@ namespace Cotton.Sync.Desktop.Startup
             if (!File.Exists(FullPath(startupOptions.LocalRoot!, LocalRenamedPath))
                 || !File.Exists(FullPath(startupOptions.SecondLocalRoot!, LocalRenamedPath)))
             {
-                output.WriteLine(FormatCheck(false, "Desktop local delete propagated to the second client.")
+                await output.WriteLineAsync(FormatCheck(false, "Desktop local delete propagated to the second client.")
                     + " path=" + LocalRenamedPath
-                    + ", prerequisite=missing");
+                    + ", prerequisite=missing").ConfigureAwait(false);
                 return 1;
             }
 
@@ -194,9 +194,9 @@ namespace Cotton.Sync.Desktop.Startup
             if (!File.Exists(FullPath(startupOptions.LocalRoot!, RemoteRenamedPath))
                 || !File.Exists(FullPath(startupOptions.SecondLocalRoot!, RemoteRenamedPath)))
             {
-                output.WriteLine(FormatCheck(false, "Desktop remote-origin delete propagated to the first client.")
+                await output.WriteLineAsync(FormatCheck(false, "Desktop remote-origin delete propagated to the first client.")
                     + " path=" + RemoteRenamedPath
-                    + ", prerequisite=missing");
+                    + ", prerequisite=missing").ConfigureAwait(false);
                 return 1;
             }
 
@@ -272,12 +272,12 @@ namespace Cotton.Sync.Desktop.Startup
                 return 0;
             }
 
-            output.WriteLine(
+            await output.WriteLineAsync(
                 FormatCheck(false, label)
                 + " path=" + relativePath
                 + ", prerequisite="
                 + (source.Exists ? "unreadable" : "missing")
-                + (source.Details.Length == 0 ? string.Empty : ", details=" + source.Details));
+                + (source.Details.Length == 0 ? string.Empty : ", details=" + source.Details)).ConfigureAwait(false);
             return 1;
         }
 

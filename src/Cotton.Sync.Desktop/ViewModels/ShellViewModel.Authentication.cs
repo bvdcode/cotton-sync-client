@@ -139,12 +139,14 @@ namespace Cotton.Sync.Desktop.ViewModels
             }
         }
 
-        private Task CancelBrowserSignInAsync()
+        private async Task CancelBrowserSignInAsync()
         {
-            _browserSignInCancellation?.Cancel();
             BrowserSignInStatus = "Cancelling browser sign-in.";
             GlobalStatus = "Cancelling sign-in";
-            return Task.CompletedTask;
+            if (_browserSignInCancellation is not null)
+            {
+                await _browserSignInCancellation.CancelAsync().ConfigureAwait(true);
+            }
         }
 
         private void ApplySignedInSession(AuthSession session, string activityDetails)

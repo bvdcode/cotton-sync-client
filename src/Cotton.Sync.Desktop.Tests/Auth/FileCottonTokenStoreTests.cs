@@ -85,7 +85,7 @@ namespace Cotton.Sync.Desktop.Tests.Auth
                     RefreshToken = "refresh-token",
                 });
 
-                string persisted = File.ReadAllText(path);
+                string persisted = await File.ReadAllTextAsync(path);
                 TokenPairDto? loaded = await new FileCottonTokenStore(path, protector).GetAsync();
 
                 Assert.Multiple(() =>
@@ -196,7 +196,7 @@ namespace Cotton.Sync.Desktop.Tests.Auth
             try
             {
                 string path = Path.Combine(directory, "tokens.json");
-                File.WriteAllText(path, """{"accessToken":"access-token"}""");
+                await File.WriteAllTextAsync(path, """{"accessToken":"access-token"}""");
                 FileCottonTokenStore store = CreateStore(path);
 
                 TokenPairDto? loaded = await store.GetAsync();
@@ -288,14 +288,9 @@ namespace Cotton.Sync.Desktop.Tests.Auth
             }
         }
 
-        private class ReversingTokenPayloadProtector : ITokenPayloadProtector
+        private class ReversingTokenPayloadProtector(string scheme) : ITokenPayloadProtector
         {
-            public ReversingTokenPayloadProtector(string scheme)
-            {
-                Scheme = scheme;
-            }
-
-            public string Scheme { get; }
+            public string Scheme { get; } = scheme;
 
             public Task<byte[]> ProtectAsync(byte[] plaintext, CancellationToken cancellationToken = default)
             {
@@ -317,14 +312,9 @@ namespace Cotton.Sync.Desktop.Tests.Auth
             }
         }
 
-        private class ThrowingTokenPayloadProtector : ITokenPayloadProtector
+        private class ThrowingTokenPayloadProtector(string scheme) : ITokenPayloadProtector
         {
-            public ThrowingTokenPayloadProtector(string scheme)
-            {
-                Scheme = scheme;
-            }
-
-            public string Scheme { get; }
+            public string Scheme { get; } = scheme;
 
             public Task<byte[]> ProtectAsync(byte[] plaintext, CancellationToken cancellationToken = default)
             {
@@ -337,17 +327,12 @@ namespace Cotton.Sync.Desktop.Tests.Auth
             }
         }
 
-        private class RecordingDeletableTokenPayloadProtector : ITokenPayloadProtector, IDeletableTokenPayloadProtector
+        private class RecordingDeletableTokenPayloadProtector(string scheme) : ITokenPayloadProtector, IDeletableTokenPayloadProtector
         {
             private readonly Dictionary<string, byte[]> _payloads = [];
             private int _nextId;
 
-            public RecordingDeletableTokenPayloadProtector(string scheme)
-            {
-                Scheme = scheme;
-            }
-
-            public string Scheme { get; }
+            public string Scheme { get; } = scheme;
 
             public IReadOnlyList<string> StoredPayloadIds => _payloads.Keys.Order().ToList();
 

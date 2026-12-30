@@ -9,31 +9,21 @@ using Microsoft.Extensions.Logging;
 
 namespace Cotton.Sync.App.SyncApplication
 {
-    internal class SyncCoreComponentHost
+    internal class SyncCoreComponentHost(
+        ISyncSupervisor supervisor,
+        ILocalChangeSyncCoordinator localChanges,
+        IRemoteChangeSyncCoordinator remoteChanges,
+        IPeriodicSyncCoordinator periodicSync,
+        IReadOnlyList<ISyncCoreLifecycleComponent> lifecycleComponents,
+        ILogger logger)
     {
-        private readonly ILocalChangeSyncCoordinator _localChanges;
-        private readonly ILogger _logger;
-        private readonly IPeriodicSyncCoordinator _periodicSync;
-        private readonly IRemoteChangeSyncCoordinator _remoteChanges;
-        private readonly IReadOnlyList<ISyncCoreLifecycleComponent> _lifecycleComponents;
-        private readonly ISyncSupervisor _supervisor;
-
-        public SyncCoreComponentHost(
-            ISyncSupervisor supervisor,
-            ILocalChangeSyncCoordinator localChanges,
-            IRemoteChangeSyncCoordinator remoteChanges,
-            IPeriodicSyncCoordinator periodicSync,
-            IReadOnlyList<ISyncCoreLifecycleComponent> lifecycleComponents,
-            ILogger logger)
-        {
-            _supervisor = supervisor ?? throw new ArgumentNullException(nameof(supervisor));
-            _localChanges = localChanges ?? throw new ArgumentNullException(nameof(localChanges));
-            _remoteChanges = remoteChanges ?? throw new ArgumentNullException(nameof(remoteChanges));
-            _periodicSync = periodicSync ?? throw new ArgumentNullException(nameof(periodicSync));
-            _lifecycleComponents = lifecycleComponents
+        private readonly ILocalChangeSyncCoordinator _localChanges = localChanges ?? throw new ArgumentNullException(nameof(localChanges));
+        private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        private readonly IPeriodicSyncCoordinator _periodicSync = periodicSync ?? throw new ArgumentNullException(nameof(periodicSync));
+        private readonly IRemoteChangeSyncCoordinator _remoteChanges = remoteChanges ?? throw new ArgumentNullException(nameof(remoteChanges));
+        private readonly IReadOnlyList<ISyncCoreLifecycleComponent> _lifecycleComponents = lifecycleComponents
                 ?? throw new ArgumentNullException(nameof(lifecycleComponents));
-            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        }
+        private readonly ISyncSupervisor _supervisor = supervisor ?? throw new ArgumentNullException(nameof(supervisor));
 
         public async Task StartAsync(bool isGloballyPaused, CancellationToken cancellationToken)
         {

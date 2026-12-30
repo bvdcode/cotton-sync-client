@@ -72,7 +72,7 @@ namespace Cotton.Sync.App.Tests.Runners
             string root = Path.Combine(Path.GetTempPath(), "cotton-sync-runner-tests", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
             string filePath = Path.Combine(root, "locked.txt");
-            File.WriteAllText(filePath, "locked");
+            await File.WriteAllTextAsync(filePath, "locked");
             FileStream? locked = new(filePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
             LocalFileUnavailableException unavailable = new LocalFileUnavailableException(
                 "locked.txt",
@@ -112,7 +112,7 @@ namespace Cotton.Sync.App.Tests.Runners
                         Has.None.Contains("Sync pair runner failed"));
                 });
 
-                locked.Dispose();
+                await locked.DisposeAsync();
                 locked = null;
                 await sync.WaitAsync(TestTimeouts.Completion);
 
@@ -126,7 +126,10 @@ namespace Cotton.Sync.App.Tests.Runners
             }
             finally
             {
-                locked?.Dispose();
+                if (locked is not null)
+                {
+                    await locked.DisposeAsync();
+                }
                 Directory.Delete(root, recursive: true);
             }
         }
@@ -138,7 +141,7 @@ namespace Cotton.Sync.App.Tests.Runners
             string root = Path.Combine(Path.GetTempPath(), "cotton-sync-runner-tests", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
             string filePath = Path.Combine(root, "open-in-excel.xlsx");
-            File.WriteAllText(filePath, "workbook");
+            await File.WriteAllTextAsync(filePath, "workbook");
             FileStream? openWorkbook = new(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             LocalFileUnavailableException unavailable = new(
                 "open-in-excel.xlsx",
@@ -175,7 +178,7 @@ namespace Cotton.Sync.App.Tests.Runners
                     Assert.That(work.RunCount, Is.EqualTo(1));
                 });
 
-                openWorkbook.Dispose();
+                await openWorkbook.DisposeAsync();
                 openWorkbook = null;
                 await sync.WaitAsync(TestTimeouts.Completion);
 
@@ -188,7 +191,10 @@ namespace Cotton.Sync.App.Tests.Runners
             }
             finally
             {
-                openWorkbook?.Dispose();
+                if (openWorkbook is not null)
+                {
+                    await openWorkbook.DisposeAsync();
+                }
                 Directory.Delete(root, recursive: true);
             }
         }
@@ -199,7 +205,7 @@ namespace Cotton.Sync.App.Tests.Runners
             string root = Path.Combine(Path.GetTempPath(), "cotton-sync-runner-tests", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
             string filePath = Path.Combine(root, "locked.txt");
-            File.WriteAllText(filePath, "locked");
+            await File.WriteAllTextAsync(filePath, "locked");
             FileStream? locked = new(filePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
             LocalFileUnavailableException unavailable = new LocalFileUnavailableException(
                 "locked.txt",
@@ -240,7 +246,7 @@ namespace Cotton.Sync.App.Tests.Runners
             }
             finally
             {
-                locked.Dispose();
+                await locked.DisposeAsync();
                 Directory.Delete(root, recursive: true);
             }
         }
@@ -251,7 +257,7 @@ namespace Cotton.Sync.App.Tests.Runners
             string root = Path.Combine(Path.GetTempPath(), "cotton-sync-runner-tests", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
             string filePath = Path.Combine(root, "locked.txt");
-            File.WriteAllText(filePath, "locked");
+            await File.WriteAllTextAsync(filePath, "locked");
             FileStream? locked = new(filePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
             ReleasingLockedFileSyncPairWork work = new ReleasingLockedFileSyncPairWork(() =>
             {
@@ -273,7 +279,10 @@ namespace Cotton.Sync.App.Tests.Runners
             }
             finally
             {
-                locked?.Dispose();
+                if (locked is not null)
+                {
+                    await locked.DisposeAsync();
+                }
                 Directory.Delete(root, recursive: true);
             }
         }

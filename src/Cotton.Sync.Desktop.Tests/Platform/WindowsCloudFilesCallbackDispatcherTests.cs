@@ -413,14 +413,9 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             }
         }
 
-        private class ThrowingCallbackHandler : IWindowsCloudFilesCallbackHandler
+        private class ThrowingCallbackHandler(Exception exception) : IWindowsCloudFilesCallbackHandler
         {
-            private readonly Exception _exception;
-
-            public ThrowingCallbackHandler(Exception exception)
-            {
-                _exception = exception;
-            }
+            private readonly Exception _exception = exception;
 
             public Task HandleFetchDataAsync(
                 WindowsCloudFilesFetchDataRequest request,

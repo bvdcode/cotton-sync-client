@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -5,6 +6,8 @@ namespace Cotton.Sync.State
 {
     public partial class SqliteSyncStateStore
     {
+        private const int RemovalBatchSize = 500;
+
         /// <inheritdoc />
         public async Task ReplacePathsAsync(
             string syncPairId,
@@ -32,12 +35,12 @@ namespace Cotton.Sync.State
                 await using IDbContextTransaction transaction = await context.Database
                     .BeginTransactionAsync(cancellationToken)
                     .ConfigureAwait(false);
-                foreach (string[] keyBatch in affectedKeys.Chunk(500))
+                foreach (string[] keyBatch in affectedKeys.Chunk(RemovalBatchSize))
                 {
-                    await context.SyncEntries
-                        .Where(entry => entry.SyncPairId == syncPairId && keyBatch.Contains(entry.RelativePathKey))
-                        .ExecuteDeleteAsync(cancellationToken)
-                        .ConfigureAwait(false);
+                    await RemoveEntriesAsync(
+                        context,
+                        entry => entry.SyncPairId == syncPairId && keyBatch.Contains(entry.RelativePathKey),
+                        cancellationToken).ConfigureAwait(false);
                 }
 
                 foreach ((string key, SyncStateEntry replacement) in replacementsByKey)
@@ -58,6 +61,28 @@ namespace Cotton.Sync.State
             {
                 gate.Release();
             }
+        }
+
+        private static async Task RemoveEntriesAsync(
+            SyncStateDbContext context,
+            Expression<Func<SyncStateEntity, bool>> predicate,
+            CancellationToken cancellationToken)
+        {
+            List<Guid> batch;
+            do
+            {
+                batch = await context.SyncEntries
+                    .Where(predicate)
+                    .OrderBy(entry => entry.RelativePathKey)
+                    .Take(RemovalBatchSize)
+                    .Select(entry => entry.Id)
+                    .ToListAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                context.SyncEntries.RemoveRange(batch.Select(id => new SyncStateEntity(id)));
+                await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                context.ChangeTracker.Clear();
+            }
+            while (batch.Count == RemovalBatchSize);
         }
 
         private static Dictionary<string, SyncStateEntry> NormalizeReplacements(

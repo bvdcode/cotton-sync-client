@@ -22,7 +22,7 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
             DesktopDiagnosticsExporter exporter = new();
             string archivePath = await exporter.ExportAsync(paths, CreateBundle(paths));
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             Assert.That(ReadEntry(archive, "logs/cloud-files.log"), Is.EqualTo("current cloud event"));
             for (int index = 1; index <= DesktopLogRetention.RetainedFileCount; index++)
             {
@@ -40,7 +40,7 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
             DesktopDiagnosticsExporter exporter = new();
             string archivePath = await exporter.ExportAsync(paths, CreateBundle(paths));
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             foreach (string entry in new[] { "logs/cloud-files.log", "logs/cloud-files.log.1" })
             {
                 string content = ReadEntry(archive, entry);

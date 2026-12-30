@@ -61,7 +61,7 @@ namespace Cotton.Sync.App.Tests.SyncPairs
         public async Task FileSystemLocalSyncRootProbe_ReturnsFalseForExistingFile()
         {
             string filePath = LocalPath("not-a-directory");
-            File.WriteAllText(filePath, "content");
+            await File.WriteAllTextAsync(filePath, "content");
             FileSystemLocalSyncRootProbe probe = new FileSystemLocalSyncRootProbe();
 
             bool canUse = await probe.CanUseAsync(filePath);
@@ -88,14 +88,9 @@ namespace Cotton.Sync.App.Tests.SyncPairs
             };
         }
 
-        private class FakeLocalSyncRootProbe : ILocalSyncRootProbe
+        private class FakeLocalSyncRootProbe(bool canUse) : ILocalSyncRootProbe
         {
-            private readonly bool _canUse;
-
-            public FakeLocalSyncRootProbe(bool canUse)
-            {
-                _canUse = canUse;
-            }
+            private readonly bool _canUse = canUse;
 
             public Task<bool> CanUseAsync(string localRootPath, CancellationToken cancellationToken = default)
             {
@@ -103,14 +98,9 @@ namespace Cotton.Sync.App.Tests.SyncPairs
             }
         }
 
-        private class FakeRemoteSyncRootProbe : IRemoteSyncRootProbe
+        private class FakeRemoteSyncRootProbe(bool exists) : IRemoteSyncRootProbe
         {
-            private readonly bool _exists;
-
-            public FakeRemoteSyncRootProbe(bool exists)
-            {
-                _exists = exists;
-            }
+            private readonly bool _exists = exists;
 
             public Task<bool> ExistsAsync(Guid remoteRootNodeId, CancellationToken cancellationToken = default)
             {

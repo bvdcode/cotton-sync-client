@@ -189,14 +189,9 @@ namespace Cotton.Sync.App.Tests.Supervision
             };
         }
 
-        private class FakeSyncPairSettingsStore : ISyncPairSettingsStore
+        private class FakeSyncPairSettingsStore(IReadOnlyList<SyncPairSettings> syncPairs) : ISyncPairSettingsStore
         {
-            private readonly IReadOnlyList<SyncPairSettings> _syncPairs;
-
-            public FakeSyncPairSettingsStore(IReadOnlyList<SyncPairSettings> syncPairs)
-            {
-                _syncPairs = syncPairs;
-            }
+            private readonly IReadOnlyList<SyncPairSettings> _syncPairs = syncPairs;
 
             public int InitializeCallCount { get; private set; }
 
@@ -249,19 +244,13 @@ namespace Cotton.Sync.App.Tests.Supervision
             }
         }
 
-        private class FakeSyncPairRunner : ISyncPairRunner
+        private class FakeSyncPairRunner(SyncPairSettings syncPair) : ISyncPairRunner
         {
-            private readonly SyncPairSettings _syncPair;
+            private readonly SyncPairSettings _syncPair = syncPair;
             private readonly TaskCompletionSource _stopStarted = CreateCompletionSource();
             private readonly TaskCompletionSource _syncNowRelease = CreateCompletionSource();
             private readonly TaskCompletionSource _syncNowStarted = CreateCompletionSource();
-            private SyncPairRunState _state;
-
-            public FakeSyncPairRunner(SyncPairSettings syncPair)
-            {
-                _syncPair = syncPair;
-                _state = syncPair.IsEnabled ? SyncPairRunState.Idle : SyncPairRunState.Disabled;
-            }
+            private SyncPairRunState _state = syncPair.IsEnabled ? SyncPairRunState.Idle : SyncPairRunState.Disabled;
 
             public int PauseCallCount { get; private set; }
 
@@ -411,18 +400,11 @@ namespace Cotton.Sync.App.Tests.Supervision
             }
         }
 
-        private class MemoryProbeSyncPairRunner : ISyncPairRunner
+        private class MemoryProbeSyncPairRunner(SyncPairSettings syncPair, byte[] payload) : ISyncPairRunner
         {
-            private readonly byte[] _payload;
-            private readonly SyncPairSettings _syncPair;
-            private SyncPairRunState _state;
-
-            public MemoryProbeSyncPairRunner(SyncPairSettings syncPair, byte[] payload)
-            {
-                _syncPair = syncPair;
-                _payload = payload;
-                _state = syncPair.IsEnabled ? SyncPairRunState.Idle : SyncPairRunState.Disabled;
-            }
+            private readonly byte[] _payload = payload;
+            private readonly SyncPairSettings _syncPair = syncPair;
+            private SyncPairRunState _state = syncPair.IsEnabled ? SyncPairRunState.Idle : SyncPairRunState.Disabled;
 
             public Guid SyncPairId => _syncPair.Id;
 

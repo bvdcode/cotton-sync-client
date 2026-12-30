@@ -8,16 +8,10 @@ using Cotton.Sync.State;
 
 namespace Cotton.Sync.Remote
 {
-    internal class RemoteTreeDepthFirstCrawler
+    internal class RemoteTreeDepthFirstCrawler(ICottonNodeClient nodes, RemoteTreePageReader pages)
     {
-        private readonly ICottonNodeClient _nodes;
-        private readonly RemoteTreePageReader _pages;
-
-        public RemoteTreeDepthFirstCrawler(ICottonNodeClient nodes, RemoteTreePageReader pages)
-        {
-            _nodes = nodes ?? throw new ArgumentNullException(nameof(nodes));
-            _pages = pages ?? throw new ArgumentNullException(nameof(pages));
-        }
+        private readonly ICottonNodeClient _nodes = nodes ?? throw new ArgumentNullException(nameof(nodes));
+        private readonly RemoteTreePageReader _pages = pages ?? throw new ArgumentNullException(nameof(pages));
 
         public async Task<NodeDto> CrawlAsync(
             Guid rootNodeId,

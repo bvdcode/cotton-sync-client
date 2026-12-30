@@ -6,24 +6,16 @@ using Microsoft.Extensions.Logging;
 
 namespace Cotton.Sync.App.Runners
 {
-    internal class SyncRequestConnectionRetry
+    internal class SyncRequestConnectionRetry(
+        ISyncSupervisor supervisor,
+        TimeSpan retryInterval,
+        Func<TimeSpan, CancellationToken, Task> delayAsync,
+        ILogger logger)
     {
-        private readonly Func<TimeSpan, CancellationToken, Task> _delayAsync;
-        private readonly ILogger _logger;
-        private readonly TimeSpan _retryInterval;
-        private readonly ISyncSupervisor _supervisor;
-
-        public SyncRequestConnectionRetry(
-            ISyncSupervisor supervisor,
-            TimeSpan retryInterval,
-            Func<TimeSpan, CancellationToken, Task> delayAsync,
-            ILogger logger)
-        {
-            _supervisor = supervisor ?? throw new ArgumentNullException(nameof(supervisor));
-            _retryInterval = retryInterval;
-            _delayAsync = delayAsync ?? throw new ArgumentNullException(nameof(delayAsync));
-            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        }
+        private readonly Func<TimeSpan, CancellationToken, Task> _delayAsync = delayAsync ?? throw new ArgumentNullException(nameof(delayAsync));
+        private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        private readonly TimeSpan _retryInterval = retryInterval;
+        private readonly ISyncSupervisor _supervisor = supervisor ?? throw new ArgumentNullException(nameof(supervisor));
 
         public Task RequestAllAsync(
             SyncRunRequest request,

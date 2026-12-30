@@ -179,14 +179,9 @@ namespace Cotton.Sync.App.Tests.ShellIntegration
             };
         }
 
-        private class FakeSyncPairSettingsStore : ISyncPairSettingsStore
+        private class FakeSyncPairSettingsStore(IReadOnlyList<SyncPairSettings> syncPairs) : ISyncPairSettingsStore
         {
-            private readonly IReadOnlyList<SyncPairSettings> _syncPairs;
-
-            public FakeSyncPairSettingsStore(IReadOnlyList<SyncPairSettings> syncPairs)
-            {
-                _syncPairs = syncPairs;
-            }
+            private readonly IReadOnlyList<SyncPairSettings> _syncPairs = syncPairs;
 
             public Task InitializeAsync(CancellationToken cancellationToken = default)
             {
@@ -214,16 +209,11 @@ namespace Cotton.Sync.App.Tests.ShellIntegration
             }
         }
 
-        private class FakeSyncStateStore : ISyncStateStore
+        private class FakeSyncStateStore(IEnumerable<SyncStateEntry> entries) : ISyncStateStore
         {
-            private readonly Dictionary<(string SyncPairId, string RelativePath), SyncStateEntry> _entries;
-
-            public FakeSyncStateStore(IEnumerable<SyncStateEntry> entries)
-            {
-                _entries = entries.ToDictionary(
+            private readonly Dictionary<(string SyncPairId, string RelativePath), SyncStateEntry> _entries = entries.ToDictionary(
                     entry => (entry.SyncPairId, SyncPath.ToKey(entry.RelativePath)),
                     entry => entry);
-            }
 
             public int GetCalls { get; private set; }
 

@@ -10,17 +10,9 @@ namespace Cotton.Sync.App.LocalChanges
     /// <summary>
     /// Creates filesystem watchers for local sync roots.
     /// </summary>
-    public class FileSystemLocalSyncRootWatcherFactory : ILocalSyncRootWatcherFactory
+    public class FileSystemLocalSyncRootWatcherFactory(ILoggerFactory? loggerFactory = null) : ILocalSyncRootWatcherFactory
     {
-        private readonly ILoggerFactory _loggerFactory;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="FileSystemLocalSyncRootWatcherFactory" /> class.
-        /// </summary>
-        public FileSystemLocalSyncRootWatcherFactory(ILoggerFactory? loggerFactory = null)
-        {
-            _loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
-        }
+        private readonly ILoggerFactory _loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
 
         /// <inheritdoc />
         public ILocalSyncRootWatcher Create(SyncPairSettings syncPair)

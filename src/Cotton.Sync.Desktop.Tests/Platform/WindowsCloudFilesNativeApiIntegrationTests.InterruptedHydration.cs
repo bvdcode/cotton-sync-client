@@ -51,14 +51,14 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                     Assert.That(nativeApi.GetPlaceholderState(path).HasFlag(WindowsCloudFilesPlaceholderState.InSync), Is.True);
                     Assert.That(diagnostics.Snapshot().Any(static item => item.Status == "failed"), Is.False);
                 });
-                TestContext.Out.WriteLine($"Interrupted HTTP body recovered after {provider.Attempts} attempts; verified {actualContent.Length} bytes.");
+                await TestContext.Out.WriteLineAsync($"Interrupted HTTP body recovered after {provider.Attempts} attempts; verified {actualContent.Length} bytes.");
             }
             finally
             {
-                TestContext.Out.WriteLine($"HTTP attempts: {provider.Attempts}; interrupted error: {provider.InterruptedError}.");
+                await TestContext.Out.WriteLineAsync($"HTTP attempts: {provider.Attempts}; interrupted error: {provider.InterruptedError}.");
                 foreach (WindowsCloudFilesDiagnosticEvent item in diagnostics.Snapshot())
                 {
-                    TestContext.Out.WriteLine($"{item.Operation} {item.Status}: {item.Details}");
+                    await TestContext.Out.WriteLineAsync($"{item.Operation} {item.Status}: {item.Details}");
                 }
                 nativeApi.UnregisterSyncRoot(root);
                 registrar.Unregister(pairId, root);

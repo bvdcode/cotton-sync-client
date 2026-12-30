@@ -3,14 +3,9 @@
 
 namespace Cotton.Sync.Desktop.ViewModels
 {
-    internal class ActionProgress<T> : IProgress<T>
+    internal class ActionProgress<T>(Action<T> report) : IProgress<T>
     {
-        private readonly Action<T> _report;
-
-        public ActionProgress(Action<T> report)
-        {
-            _report = report ?? throw new ArgumentNullException(nameof(report));
-        }
+        private readonly Action<T> _report = report ?? throw new ArgumentNullException(nameof(report));
 
         public void Report(T value)
         {

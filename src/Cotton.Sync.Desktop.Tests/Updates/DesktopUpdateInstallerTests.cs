@@ -87,14 +87,9 @@ namespace Cotton.Sync.Desktop.Tests.Updates
             return installerPath;
         }
 
-        private class FakeInstallerProcessLauncher : IDesktopUpdateInstallerProcessLauncher
+        private class FakeInstallerProcessLauncher(DesktopUpdateInstallResult result) : IDesktopUpdateInstallerProcessLauncher
         {
-            private readonly DesktopUpdateInstallResult _result;
-
-            public FakeInstallerProcessLauncher(DesktopUpdateInstallResult result)
-            {
-                _result = result;
-            }
+            private readonly DesktopUpdateInstallResult _result = result;
 
             public int StartCount { get; private set; }
 

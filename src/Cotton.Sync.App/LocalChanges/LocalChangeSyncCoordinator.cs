@@ -178,16 +178,21 @@ namespace Cotton.Sync.App.LocalChanges
         {
             List<PendingLocalSyncRequest> pendingSyncs;
             List<Task> offlineReconciliationTasks;
+            List<Task> cancellations = [];
             CancellationTokenSource? lifetime;
             lock (_pendingGate)
             {
                 lifetime = _lifetime;
                 _lifetime = null;
-                lifetime?.Cancel();
+                if (lifetime is not null)
+                {
+                    cancellations.Add(lifetime.CancelAsync());
+                }
+
                 pendingSyncs = _pendingRequests.ToList();
                 foreach (PendingLocalSyncRequest pendingSync in pendingSyncs)
                 {
-                    pendingSync.Cancellation.Cancel();
+                    cancellations.Add(pendingSync.Cancellation.CancelAsync());
                 }
 
                 _pendingSyncs.Clear();
@@ -197,6 +202,7 @@ namespace Cotton.Sync.App.LocalChanges
                 _offlineReconciliationTasks.Clear();
             }
 
+            await Task.WhenAll(cancellations).ConfigureAwait(false);
             await WaitForPendingSyncsAsync(pendingSyncs, cancellationToken).ConfigureAwait(false);
             await WaitForTasksAsync(offlineReconciliationTasks, cancellationToken).ConfigureAwait(false);
             lifetime?.Dispose();

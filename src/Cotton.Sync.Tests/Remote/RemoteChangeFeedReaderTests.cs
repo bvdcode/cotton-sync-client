@@ -322,14 +322,9 @@ namespace Cotton.Sync.Tests.Remote
             return pages;
         }
 
-        private class FakeCottonSyncClient : ICottonSyncClient
+        private class FakeCottonSyncClient(params SyncChangesResponseDto[] responses) : ICottonSyncClient
         {
-            private readonly Queue<SyncChangesResponseDto> _responses;
-
-            public FakeCottonSyncClient(params SyncChangesResponseDto[] responses)
-            {
-                _responses = new Queue<SyncChangesResponseDto>(responses);
-            }
+            private readonly Queue<SyncChangesResponseDto> _responses = new Queue<SyncChangesResponseDto>(responses);
 
             public List<(long SinceCursor, int Limit)> Requests { get; } = [];
 

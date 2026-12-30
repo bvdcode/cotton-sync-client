@@ -6,16 +6,8 @@ namespace Cotton.Sync.App.SyncPairs
     /// <summary>
     /// Contains validation errors for a set of sync-pair settings.
     /// </summary>
-    public class SyncPairValidationResult
+    public class SyncPairValidationResult(IReadOnlyList<SyncPairValidationError> errors)
     {
-        /// <summary>
-        /// Initializes a new instance of the <see cref="SyncPairValidationResult" /> class.
-        /// </summary>
-        public SyncPairValidationResult(IReadOnlyList<SyncPairValidationError> errors)
-        {
-            Errors = errors ?? throw new ArgumentNullException(nameof(errors));
-        }
-
         /// <summary>
         /// Gets a value indicating whether the settings are valid.
         /// </summary>
@@ -24,6 +16,6 @@ namespace Cotton.Sync.App.SyncPairs
         /// <summary>
         /// Gets the validation errors.
         /// </summary>
-        public IReadOnlyList<SyncPairValidationError> Errors { get; }
+        public IReadOnlyList<SyncPairValidationError> Errors { get; } = errors ?? throw new ArgumentNullException(nameof(errors));
     }
 }

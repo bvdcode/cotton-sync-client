@@ -12,45 +12,32 @@ using System.Collections.Concurrent;
 
 namespace Cotton.Sync.Desktop.Platform
 {
-    internal partial class WindowsVirtualFilesDehydrationPairWork : ISyncPairWork
+    internal partial class WindowsVirtualFilesDehydrationPairWork(
+        ISyncPairWork inner,
+        ISyncStateStore stateStore,
+        IWindowsCloudFilesAdapter cloudFiles,
+        IWindowsCloudFilesHydrator hydrator,
+        ILocalFileContentHasher? contentHasher = null,
+        IWindowsCloudFilesDiagnostics? diagnostics = null,
+        Func<string, WindowsVirtualFileDiskState?>? readDiskState = null,
+        ILocalChangeSuppression? localChangeSuppression = null,
+        IAppRunProgressPublisher? runProgressPublisher = null) : ISyncPairWork
     {
         private const int AvailabilityStateWriteBatchSize = 128;
         private const int FileAttributePinned = 0x00080000;
         private const int FileAttributeUnpinned = 0x00100000;
         private const int FileAttributeRecallOnDataAccess = 0x00400000;
 
-        private readonly ISyncPairWork _inner;
-        private readonly ISyncStateStore _stateStore;
-        private readonly IWindowsCloudFilesAdapter _cloudFiles;
-        private readonly IWindowsCloudFilesHydrator _hydrator;
-        private readonly ILocalFileContentHasher _contentHasher;
-        private readonly IWindowsCloudFilesDiagnostics _diagnostics;
-        private readonly ILocalChangeSuppression? _localChangeSuppression;
-        private readonly IAppRunProgressPublisher? _runProgressPublisher;
-        private readonly Func<string, WindowsVirtualFileDiskState?> _readDiskState;
+        private readonly ISyncPairWork _inner = inner ?? throw new ArgumentNullException(nameof(inner));
+        private readonly ISyncStateStore _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
+        private readonly IWindowsCloudFilesAdapter _cloudFiles = cloudFiles ?? throw new ArgumentNullException(nameof(cloudFiles));
+        private readonly IWindowsCloudFilesHydrator _hydrator = hydrator ?? throw new ArgumentNullException(nameof(hydrator));
+        private readonly ILocalFileContentHasher _contentHasher = contentHasher ?? new LocalFileScanner();
+        private readonly IWindowsCloudFilesDiagnostics _diagnostics = diagnostics ?? WindowsCloudFilesDiagnostics.Shared;
+        private readonly ILocalChangeSuppression? _localChangeSuppression = localChangeSuppression;
+        private readonly IAppRunProgressPublisher? _runProgressPublisher = runProgressPublisher;
+        private readonly Func<string, WindowsVirtualFileDiskState?> _readDiskState = readDiskState ?? ReadDiskState;
         private readonly ConcurrentDictionary<Guid, byte> _availabilityRecoveryCompleted = new();
-
-        public WindowsVirtualFilesDehydrationPairWork(
-            ISyncPairWork inner,
-            ISyncStateStore stateStore,
-            IWindowsCloudFilesAdapter cloudFiles,
-            IWindowsCloudFilesHydrator hydrator,
-            ILocalFileContentHasher? contentHasher = null,
-            IWindowsCloudFilesDiagnostics? diagnostics = null,
-            Func<string, WindowsVirtualFileDiskState?>? readDiskState = null,
-            ILocalChangeSuppression? localChangeSuppression = null,
-            IAppRunProgressPublisher? runProgressPublisher = null)
-        {
-            _inner = inner ?? throw new ArgumentNullException(nameof(inner));
-            _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
-            _cloudFiles = cloudFiles ?? throw new ArgumentNullException(nameof(cloudFiles));
-            _hydrator = hydrator ?? throw new ArgumentNullException(nameof(hydrator));
-            _contentHasher = contentHasher ?? new LocalFileScanner();
-            _diagnostics = diagnostics ?? WindowsCloudFilesDiagnostics.Shared;
-            _localChangeSuppression = localChangeSuppression;
-            _runProgressPublisher = runProgressPublisher;
-            _readDiskState = readDiskState ?? ReadDiskState;
-        }
 
         public Task RunOnceAsync(SyncPairSettings syncPair, CancellationToken cancellationToken = default)
         {

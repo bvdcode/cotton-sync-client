@@ -5,18 +5,12 @@ using Cotton.Sync.App.SyncPairs;
 
 namespace Cotton.Sync.Desktop.Platform
 {
-    internal class DesktopSyncPairPrerequisiteValidator : ISyncPairPrerequisiteValidator
+    internal class DesktopSyncPairPrerequisiteValidator(
+        ISyncPairPrerequisiteValidator inner,
+        WindowsVirtualFilesRootSafetyPolicy? rootSafety = null) : ISyncPairPrerequisiteValidator
     {
-        private readonly ISyncPairPrerequisiteValidator _inner;
-        private readonly WindowsVirtualFilesRootSafetyPolicy _rootSafety;
-
-        public DesktopSyncPairPrerequisiteValidator(
-            ISyncPairPrerequisiteValidator inner,
-            WindowsVirtualFilesRootSafetyPolicy? rootSafety = null)
-        {
-            _inner = inner ?? throw new ArgumentNullException(nameof(inner));
-            _rootSafety = rootSafety ?? new WindowsVirtualFilesRootSafetyPolicy();
-        }
+        private readonly ISyncPairPrerequisiteValidator _inner = inner ?? throw new ArgumentNullException(nameof(inner));
+        private readonly WindowsVirtualFilesRootSafetyPolicy _rootSafety = rootSafety ?? new WindowsVirtualFilesRootSafetyPolicy();
 
         public Task<IReadOnlyList<SyncPairValidationError>> ValidateAsync(
             SyncPairSettings syncPair,

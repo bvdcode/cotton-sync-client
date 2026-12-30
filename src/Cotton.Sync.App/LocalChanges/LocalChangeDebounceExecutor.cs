@@ -6,24 +6,16 @@ using Microsoft.Extensions.Logging;
 
 namespace Cotton.Sync.App.LocalChanges
 {
-    internal class LocalChangeDebounceExecutor
+    internal class LocalChangeDebounceExecutor(
+        LocalChangeSyncCoordinator owner,
+        TimeSpan debounceInterval,
+        SyncRequestConnectionRetry syncRequest,
+        ILogger logger)
     {
-        private readonly TimeSpan _debounceInterval;
-        private readonly ILogger _logger;
-        private readonly LocalChangeSyncCoordinator _owner;
-        private readonly SyncRequestConnectionRetry _syncRequest;
-
-        public LocalChangeDebounceExecutor(
-            LocalChangeSyncCoordinator owner,
-            TimeSpan debounceInterval,
-            SyncRequestConnectionRetry syncRequest,
-            ILogger logger)
-        {
-            _owner = owner ?? throw new ArgumentNullException(nameof(owner));
-            _debounceInterval = debounceInterval;
-            _syncRequest = syncRequest ?? throw new ArgumentNullException(nameof(syncRequest));
-            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        }
+        private readonly TimeSpan _debounceInterval = debounceInterval;
+        private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        private readonly LocalChangeSyncCoordinator _owner = owner ?? throw new ArgumentNullException(nameof(owner));
+        private readonly SyncRequestConnectionRetry _syncRequest = syncRequest ?? throw new ArgumentNullException(nameof(syncRequest));
 
         public async Task RunAsync(Guid syncPairId, PendingLocalSyncRequest request)
         {

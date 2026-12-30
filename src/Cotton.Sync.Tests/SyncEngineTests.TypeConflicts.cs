@@ -52,7 +52,7 @@ namespace Cotton.Sync.Tests
             string fullPath = Path.Combine(_root, relativePath.Replace('/', Path.DirectorySeparatorChar));
             if (materializationMode == SyncPairMaterializationMode.FullMirror)
             {
-                Assert.That(File.ReadAllText(fullPath), Is.EqualTo("remote"));
+                Assert.That(await File.ReadAllTextAsync(fullPath), Is.EqualTo("remote"));
                 Assert.That(result.Activities.Select(activity => activity.Kind), Is.EqualTo(new[] { SyncActivityKind.Downloaded }));
             }
             else
@@ -71,7 +71,7 @@ namespace Cotton.Sync.Tests
             const string relativePath = "Shared/item";
             string directoryPath = Path.Combine(_root, relativePath.Replace('/', Path.DirectorySeparatorChar));
             Directory.CreateDirectory(directoryPath);
-            File.WriteAllText(Path.Combine(directoryPath, "local.txt"), "local");
+            await File.WriteAllTextAsync(Path.Combine(directoryPath, "local.txt"), "local");
             NodeFileManifestDto remote = RemoteFile(relativePath, HashText("remote"), sizeBytes: 6);
             FakeRemoteFileSynchronizer remoteFiles = new()
             {
@@ -106,7 +106,7 @@ namespace Cotton.Sync.Tests
             string fullPath = Path.Combine(_root, relativePath.Replace('/', Path.DirectorySeparatorChar));
             if (materializationMode == SyncPairMaterializationMode.FullMirror)
             {
-                Assert.That(File.ReadAllText(fullPath), Is.EqualTo("remote"));
+                Assert.That(await File.ReadAllTextAsync(fullPath), Is.EqualTo("remote"));
                 Assert.That(result.Activities.Select(activity => activity.Kind), Does.Contain(SyncActivityKind.Downloaded));
             }
             else
@@ -125,7 +125,7 @@ namespace Cotton.Sync.Tests
             const string relativePath = "Shared/item";
             string directoryPath = Path.Combine(_root, relativePath.Replace('/', Path.DirectorySeparatorChar));
             Directory.CreateDirectory(directoryPath);
-            File.WriteAllText(Path.Combine(directoryPath, "local.txt"), "local");
+            await File.WriteAllTextAsync(Path.Combine(directoryPath, "local.txt"), "local");
             RemoteDirectorySnapshot baselineDirectory = RemoteDirectory(relativePath);
             NodeFileManifestDto remote = RemoteFile(relativePath, HashText("remote"), sizeBytes: 6);
             FakeRemoteFileSynchronizer remoteFiles = new()
@@ -160,7 +160,7 @@ namespace Cotton.Sync.Tests
             string fullPath = Path.Combine(_root, relativePath.Replace('/', Path.DirectorySeparatorChar));
             if (materializationMode == SyncPairMaterializationMode.FullMirror)
             {
-                Assert.That(File.ReadAllText(fullPath), Is.EqualTo("remote"));
+                Assert.That(await File.ReadAllTextAsync(fullPath), Is.EqualTo("remote"));
                 Assert.That(result.Activities.Select(activity => activity.Kind), Does.Contain(SyncActivityKind.Downloaded));
             }
             else
@@ -257,7 +257,7 @@ namespace Cotton.Sync.Tests
             });
             if (materializationMode == SyncPairMaterializationMode.FullMirror)
             {
-                Assert.That(File.ReadAllText(childFullPath), Is.EqualTo("remote"));
+                Assert.That(await File.ReadAllTextAsync(childFullPath), Is.EqualTo("remote"));
                 Assert.That(result.Activities.Count(activity => activity.Kind == SyncActivityKind.Downloaded), Is.EqualTo(2));
             }
             else

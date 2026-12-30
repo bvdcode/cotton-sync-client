@@ -5,16 +5,10 @@ using Cotton.Sync.Local;
 
 namespace Cotton.Sync
 {
-    internal class LocalTreeScanProgressReporter : IProgress<LocalTreeScanProgress>
+    internal class LocalTreeScanProgressReporter(SyncRunOptions options, DateTime startedAtUtc) : IProgress<LocalTreeScanProgress>
     {
-        private readonly SyncRunOptions _options;
-        private readonly DateTime _startedAtUtc;
-
-        public LocalTreeScanProgressReporter(SyncRunOptions options, DateTime startedAtUtc)
-        {
-            _options = options;
-            _startedAtUtc = startedAtUtc;
-        }
+        private readonly SyncRunOptions _options = options;
+        private readonly DateTime _startedAtUtc = startedAtUtc;
 
         public void Report(LocalTreeScanProgress value)
         {

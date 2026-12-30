@@ -60,7 +60,7 @@ namespace Cotton.Sync.Tests
                 throw new HttpRequestException("unavailable", null, HttpStatusCode.ServiceUnavailable);
 
             await engine.RunOnceAsync(Pair());
-            string contentAfterFailure = File.ReadAllText(Path.Combine(_root, relativePath));
+            string contentAfterFailure = await File.ReadAllTextAsync(Path.Combine(_root, relativePath));
             int copiesAfterFailure = Directory.GetFiles(_root, "*Cotton conflict*").Length;
             remoteFiles.BeforeDownload = null;
             await engine.RunOnceAsync(Pair());

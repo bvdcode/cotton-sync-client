@@ -10,30 +10,20 @@ using System.Diagnostics;
 
 namespace Cotton.Sync.Desktop.Platform
 {
-    internal class WindowsVirtualFilesDirectoryPlaceholderRepairPairWork : ISyncPairWork
+    internal class WindowsVirtualFilesDirectoryPlaceholderRepairPairWork(
+        ISyncPairWork inner,
+        ISyncStateStore stateStore,
+        IWindowsCloudFilesAdapter cloudFiles,
+        ILocalChangeSuppression? localChangeSuppression = null,
+        IWindowsCloudFilesDiagnostics? diagnostics = null,
+        IAppRunProgressPublisher? runProgressPublisher = null) : ISyncPairWork
     {
-        private readonly ISyncPairWork _inner;
-        private readonly ISyncStateStore _stateStore;
-        private readonly IWindowsCloudFilesAdapter _cloudFiles;
-        private readonly ILocalChangeSuppression? _localChangeSuppression;
-        private readonly IWindowsCloudFilesDiagnostics _diagnostics;
-        private readonly IAppRunProgressPublisher? _runProgressPublisher;
-
-        public WindowsVirtualFilesDirectoryPlaceholderRepairPairWork(
-            ISyncPairWork inner,
-            ISyncStateStore stateStore,
-            IWindowsCloudFilesAdapter cloudFiles,
-            ILocalChangeSuppression? localChangeSuppression = null,
-            IWindowsCloudFilesDiagnostics? diagnostics = null,
-            IAppRunProgressPublisher? runProgressPublisher = null)
-        {
-            _inner = inner ?? throw new ArgumentNullException(nameof(inner));
-            _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
-            _cloudFiles = cloudFiles ?? throw new ArgumentNullException(nameof(cloudFiles));
-            _localChangeSuppression = localChangeSuppression;
-            _diagnostics = diagnostics ?? WindowsCloudFilesDiagnostics.Shared;
-            _runProgressPublisher = runProgressPublisher;
-        }
+        private readonly ISyncPairWork _inner = inner ?? throw new ArgumentNullException(nameof(inner));
+        private readonly ISyncStateStore _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
+        private readonly IWindowsCloudFilesAdapter _cloudFiles = cloudFiles ?? throw new ArgumentNullException(nameof(cloudFiles));
+        private readonly ILocalChangeSuppression? _localChangeSuppression = localChangeSuppression;
+        private readonly IWindowsCloudFilesDiagnostics _diagnostics = diagnostics ?? WindowsCloudFilesDiagnostics.Shared;
+        private readonly IAppRunProgressPublisher? _runProgressPublisher = runProgressPublisher;
 
         public async Task RunOnceAsync(SyncPairSettings syncPair, CancellationToken cancellationToken = default)
         {

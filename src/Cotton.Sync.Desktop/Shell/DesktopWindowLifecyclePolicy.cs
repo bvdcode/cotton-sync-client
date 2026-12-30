@@ -3,18 +3,12 @@
 
 namespace Cotton.Sync.Desktop.Shell
 {
-    internal class DesktopWindowLifecyclePolicy
+    internal class DesktopWindowLifecyclePolicy(bool startMinimizedToTray, bool canHideToTray)
     {
-        private bool _canHideToTray;
-        private readonly bool _startMinimizedToTray;
+        private bool _canHideToTray = canHideToTray;
+        private readonly bool _startMinimizedToTray = startMinimizedToTray && canHideToTray;
         private bool _hasExplicitShowRequest;
         private bool _isQuitRequested;
-
-        public DesktopWindowLifecyclePolicy(bool startMinimizedToTray, bool canHideToTray)
-        {
-            _canHideToTray = canHideToTray;
-            _startMinimizedToTray = startMinimizedToTray && canHideToTray;
-        }
 
         public bool ShouldHideAfterStartup()
         {

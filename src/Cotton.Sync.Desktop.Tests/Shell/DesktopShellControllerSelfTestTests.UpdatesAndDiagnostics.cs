@@ -28,7 +28,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
 
             string archivePath = await controller.ExportDiagnosticsAsync();
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             using JsonDocument document = JsonDocument.Parse(diagnosticsJson);
             Assert.That(document.RootElement.GetProperty("appVersion").GetString(), Is.EqualTo(DesktopAppVersion.Current));
@@ -42,7 +42,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
 
             string archivePath = await controller.ExportDiagnosticsAsync();
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             using JsonDocument document = JsonDocument.Parse(diagnosticsJson);
             JsonElement dataPaths = document.RootElement.GetProperty("dataPaths");
@@ -88,7 +88,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             await controller.CheckForUpdateAsync();
             string archivePath = await controller.ExportDiagnosticsAsync();
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             using JsonDocument document = JsonDocument.Parse(diagnosticsJson);
             JsonElement update = document.RootElement.GetProperty("update");
@@ -116,7 +116,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             await controller.CheckForUpdateAsync(DesktopUpdateCheckSource.Periodic);
             string archivePath = await controller.ExportDiagnosticsAsync();
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             using JsonDocument document = JsonDocument.Parse(diagnosticsJson);
             JsonElement update = document.RootElement.GetProperty("update");
@@ -178,7 +178,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             await controller.DownloadUpdateAsync(DesktopUpdateCheckSource.Startup);
             string archivePath = await controller.ExportDiagnosticsAsync();
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             using JsonDocument document = JsonDocument.Parse(diagnosticsJson);
             JsonElement update = document.RootElement.GetProperty("update");
@@ -209,7 +209,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             await controller.DownloadUpdateAsync();
             string archivePath = await controller.ExportDiagnosticsAsync();
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             using JsonDocument document = JsonDocument.Parse(diagnosticsJson);
             JsonElement update = document.RootElement.GetProperty("update");
@@ -237,7 +237,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             _ = Assert.ThrowsAsync<HttpRequestException>(() => controller.CheckForUpdateAsync());
             string archivePath = await controller.ExportDiagnosticsAsync();
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             using JsonDocument document = JsonDocument.Parse(diagnosticsJson);
             JsonElement update = document.RootElement.GetProperty("update");
@@ -280,7 +280,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             await controller.InstallDownloadedUpdateAsync(installerPath);
             string archivePath = await controller.ExportDiagnosticsAsync();
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             using JsonDocument document = JsonDocument.Parse(diagnosticsJson);
             JsonElement update = document.RootElement.GetProperty("update");
@@ -309,7 +309,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             _ = Assert.ThrowsAsync<InvalidOperationException>(() => controller.InstallDownloadedUpdateAsync(installerPath));
             string archivePath = await controller.ExportDiagnosticsAsync();
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             using JsonDocument document = JsonDocument.Parse(diagnosticsJson);
             JsonElement update = document.RootElement.GetProperty("update");

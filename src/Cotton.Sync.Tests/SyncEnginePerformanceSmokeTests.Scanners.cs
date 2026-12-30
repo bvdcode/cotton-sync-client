@@ -15,18 +15,12 @@ namespace Cotton.Sync.Tests
 {
     public partial class SyncEnginePerformanceSmokeTests
     {
-        private class StaticRemoteTreeCrawler : IRemoteTreeStreamingCrawler, IRemotePathLookupCrawler
+        private class StaticRemoteTreeCrawler(
+            IReadOnlyList<RemoteFileSnapshot> files,
+            IReadOnlyList<RemoteDirectorySnapshot>? directories = null) : IRemoteTreeStreamingCrawler, IRemotePathLookupCrawler
         {
-            private readonly IReadOnlyList<RemoteFileSnapshot> _files;
-            private readonly IReadOnlyList<RemoteDirectorySnapshot> _directories;
-
-            public StaticRemoteTreeCrawler(
-                IReadOnlyList<RemoteFileSnapshot> files,
-                IReadOnlyList<RemoteDirectorySnapshot>? directories = null)
-            {
-                _files = files;
-                _directories = directories ?? [];
-            }
+            private readonly IReadOnlyList<RemoteFileSnapshot> _files = files;
+            private readonly IReadOnlyList<RemoteDirectorySnapshot> _directories = directories ?? [];
 
             public int FullCrawlCalls { get; private set; }
 
@@ -198,20 +192,14 @@ namespace Cotton.Sync.Tests
             }
         }
 
-        private class ScopedPathOnlyLocalScanner :
+        private class ScopedPathOnlyLocalScanner(string relativePath, LocalFileSnapshot file) :
             ILocalFileScanner,
             ILocalFileMetadataPathLookupScanner,
             ILocalFilePresenceProbe,
             ILocalFileContentHasher
         {
-            private readonly string _relativePathKey;
-            private readonly LocalFileSnapshot _file;
-
-            public ScopedPathOnlyLocalScanner(string relativePath, LocalFileSnapshot file)
-            {
-                _relativePathKey = SyncPath.ToKey(relativePath);
-                _file = file;
-            }
+            private readonly string _relativePathKey = SyncPath.ToKey(relativePath);
+            private readonly LocalFileSnapshot _file = file;
 
             public int FullScanCalls { get; private set; }
 

@@ -18,14 +18,9 @@ namespace Cotton.Sync.Tests
 {
     public partial class SyncEngineTests
     {
-        private class LookupOnlyRemoteTreeCrawler : IRemoteTreeLookupCrawler
+        private class LookupOnlyRemoteTreeCrawler(RemoteTreeSnapshot snapshot) : IRemoteTreeLookupCrawler
         {
-            private readonly RemoteTreeSnapshot _snapshot;
-
-            public LookupOnlyRemoteTreeCrawler(RemoteTreeSnapshot snapshot)
-            {
-                _snapshot = snapshot;
-            }
+            private readonly RemoteTreeSnapshot _snapshot = snapshot;
 
             public int LookupCrawlCalls { get; private set; }
 
@@ -72,14 +67,9 @@ namespace Cotton.Sync.Tests
             }
         }
 
-        private class PathOnlyRemoteTreeCrawler : IRemoteTreeCrawler, IRemotePathLookupCrawler
+        private class PathOnlyRemoteTreeCrawler(RemoteTreeSnapshot snapshot) : IRemoteTreeCrawler, IRemotePathLookupCrawler
         {
-            private readonly RemoteTreeSnapshot _snapshot;
-
-            public PathOnlyRemoteTreeCrawler(RemoteTreeSnapshot snapshot)
-            {
-                _snapshot = snapshot;
-            }
+            private readonly RemoteTreeSnapshot _snapshot = snapshot;
 
             public int FullCrawlCalls { get; private set; }
 
@@ -122,14 +112,9 @@ namespace Cotton.Sync.Tests
             }
         }
 
-        private class DescendantPathRemoteTreeCrawler : IRemoteTreeCrawler, IRemotePathLookupCrawler
+        private class DescendantPathRemoteTreeCrawler(RemoteTreeSnapshot snapshot) : IRemoteTreeCrawler, IRemotePathLookupCrawler
         {
-            private readonly RemoteTreeSnapshot _snapshot;
-
-            public DescendantPathRemoteTreeCrawler(RemoteTreeSnapshot snapshot)
-            {
-                _snapshot = snapshot;
-            }
+            private readonly RemoteTreeSnapshot _snapshot = snapshot;
 
             public int FullCrawlCalls { get; private set; }
 

@@ -52,7 +52,7 @@ namespace Cotton.Sync.Desktop.Shell
                 return;
             }
 
-            _lifetimeCancellation.Cancel();
+            await _lifetimeCancellation.CancelAsync().ConfigureAwait(false);
             try
             {
                 if (_animationTask is not null)

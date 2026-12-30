@@ -18,21 +18,16 @@ namespace Cotton.Sync.Tests
 {
     public partial class SyncEngineTests
     {
-        private class FakeLocalFileScanner :
+        private class FakeLocalFileScanner(params LocalFileSnapshot[] files) :
             ILocalFileScanner,
             ILocalTreeScanner,
             ILocalFileMetadataPathLookupScanner,
             ILocalFilePresenceProbe,
             ILocalFileContentHasher
         {
-            public FakeLocalFileScanner(params LocalFileSnapshot[] files)
-            {
-                Files = files.ToList();
-            }
-
             public List<LocalDirectorySnapshot> Directories { get; } = [];
 
-            public List<LocalFileSnapshot> Files { get; }
+            public List<LocalFileSnapshot> Files { get; } = files.ToList();
 
             public int ScanCalls { get; private set; }
 
@@ -139,19 +134,14 @@ namespace Cotton.Sync.Tests
             }
         }
 
-        private class MetadataOnlyLocalFileScanner :
+        private class MetadataOnlyLocalFileScanner(params LocalFileSnapshot[] files) :
             ILocalFileScanner,
             ILocalTreeScanner,
             ILocalFileMetadataTreeScanner,
             ILocalFileMetadataTreeProgressScanner,
             ILocalFileContentHashProgressHasher
         {
-            public MetadataOnlyLocalFileScanner(params LocalFileSnapshot[] files)
-            {
-                Files = files.ToList();
-            }
-
-            public List<LocalFileSnapshot> Files { get; }
+            public List<LocalFileSnapshot> Files { get; } = files.ToList();
 
             public int ContentHashCalls { get; private set; }
 
@@ -223,18 +213,13 @@ namespace Cotton.Sync.Tests
             }
         }
 
-        private class LookupOnlyLocalFileScanner :
+        private class LookupOnlyLocalFileScanner(params LocalFileSnapshot[] files) :
             ILocalFileScanner,
             ILocalTreeScanner,
             ILocalFileMetadataTreeLookupScanner,
             ILocalFileContentHasher
         {
-            public LookupOnlyLocalFileScanner(params LocalFileSnapshot[] files)
-            {
-                Files = files.ToList();
-            }
-
-            public List<LocalFileSnapshot> Files { get; }
+            public List<LocalFileSnapshot> Files { get; } = files.ToList();
 
             public int LookupScanCalls { get; private set; }
 

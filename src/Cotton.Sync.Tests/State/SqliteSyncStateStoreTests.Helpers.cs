@@ -49,7 +49,7 @@ namespace Cotton.Sync.Tests.State
                 .GetIndexes()
                 .Single(candidate => candidate.Properties.Select(property => property.Name).SequenceEqual(
                     [nameof(SyncStateEntity.SyncPairId), nameof(SyncStateEntity.Kind), nameof(SyncStateEntity.RelativePathKey)]));
-            return string.Join(',', index.Properties.Select(property => property.GetColumnName()));
+            return string.Join(',', index.Properties.Cast<Microsoft.EntityFrameworkCore.Metadata.IReadOnlyProperty>().Select(property => property.GetColumnName()));
         }
     }
 }

@@ -5,13 +5,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Cotton.Sync.State
 {
-    internal class SyncStateMaintenanceDbContext : DbContext
+    internal class SyncStateMaintenanceDbContext(DbContextOptions<SyncStateMaintenanceDbContext> options) : DbContext(options)
     {
-        public SyncStateMaintenanceDbContext(DbContextOptions<SyncStateMaintenanceDbContext> options)
-            : base(options)
-        {
-        }
-
         public DbSet<SyncStateEntity> SyncEntries => Set<SyncStateEntity>();
 
         public DbSet<SyncChangeCursorEntity> SyncChangeCursors => Set<SyncChangeCursorEntity>();

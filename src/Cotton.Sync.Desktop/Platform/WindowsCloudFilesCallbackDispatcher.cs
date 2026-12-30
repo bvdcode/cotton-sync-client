@@ -357,19 +357,13 @@ namespace Cotton.Sync.Desktop.Platform
             }
         }
 
-        private class PendingFetchData : IDisposable
+        private class PendingFetchData(
+            WindowsCloudFilesFetchDataRequest request,
+            CancellationTokenSource cancellation) : IDisposable
         {
-            private readonly CancellationTokenSource _cancellation;
+            private readonly CancellationTokenSource _cancellation = cancellation;
 
-            public PendingFetchData(
-                WindowsCloudFilesFetchDataRequest request,
-                CancellationTokenSource cancellation)
-            {
-                Request = request;
-                _cancellation = cancellation;
-            }
-
-            public WindowsCloudFilesFetchDataRequest Request { get; }
+            public WindowsCloudFilesFetchDataRequest Request { get; } = request;
 
             public WindowsCloudFilesOperationKey Key => new(Request.ConnectionKey, Request.TransferKey, Request.RequestKey);
 
@@ -394,19 +388,13 @@ namespace Cotton.Sync.Desktop.Platform
             }
         }
 
-        private class PendingDehydrateData : IDisposable
+        private class PendingDehydrateData(
+            WindowsCloudFilesDehydrateRequest request,
+            CancellationTokenSource cancellation) : IDisposable
         {
-            private readonly CancellationTokenSource _cancellation;
+            private readonly CancellationTokenSource _cancellation = cancellation;
 
-            public PendingDehydrateData(
-                WindowsCloudFilesDehydrateRequest request,
-                CancellationTokenSource cancellation)
-            {
-                Request = request;
-                _cancellation = cancellation;
-            }
-
-            public WindowsCloudFilesDehydrateRequest Request { get; }
+            public WindowsCloudFilesDehydrateRequest Request { get; } = request;
 
             public WindowsCloudFilesOperationKey Key => new(Request.ConnectionKey, Request.TransferKey, Request.RequestKey);
 

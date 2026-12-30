@@ -35,7 +35,7 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
                 + remoteRoot
                 + Environment.NewLine
                 + cloudRelativePath;
-            File.WriteAllText(paths.LogFilePath, logContent);
+            await File.WriteAllTextAsync(paths.LogFilePath, logContent);
             DesktopDiagnosticsExporter exporter = new DesktopDiagnosticsExporter();
 
             string archivePath = await exporter.ExportAsync(
@@ -58,7 +58,7 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
                     localPath: localRoot,
                     remotePath: remoteRoot));
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             string exportedLog = ReadEntry(archive, "logs/cotton-sync.log");
 
@@ -89,14 +89,14 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
         {
             DesktopAppPaths paths = DesktopAppPaths.CreateForDataDirectory(_tempDirectory);
             const string historicalPath = @"C:\Users\Person\Removed pair\private-track.flac";
-            File.WriteAllText(
+            await File.WriteAllTextAsync(
                 paths.LogFilePath,
                 "Scanned local tree metadata for " + historicalPath + " with 0 directories and 1 files in 12 ms.");
             DesktopDiagnosticsExporter exporter = new DesktopDiagnosticsExporter();
 
             string archivePath = await exporter.ExportAsync(paths, CreateBundle(paths));
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string exportedLog = ReadEntry(archive, "logs/cotton-sync.log");
             Assert.Multiple(() =>
             {
@@ -115,7 +115,7 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
             const string localRoot = @"C:\Users\Person\Cotton\Sensitive";
             const string remoteRoot = "/Private/Sensitive";
             const string cloudRelativePath = "Private/file-name.txt";
-            File.WriteAllText(
+            await File.WriteAllTextAsync(
                 paths.LogFilePath,
                 string.Join(
                     Environment.NewLine,
@@ -149,7 +149,7 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
                     remotePath: remoteRoot),
                 DesktopDiagnosticsExportOptions.PrivateSupport);
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             string exportedLog = ReadEntry(archive, "logs/cotton-sync.log");
             using JsonDocument document = JsonDocument.Parse(diagnosticsJson);
@@ -193,7 +193,7 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
 
             string archivePath = await exporter.ExportAsync(paths, CreateBundle(paths, serverUrl: serverUrl, auth: auth));
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             using JsonDocument document = JsonDocument.Parse(diagnosticsJson);
             JsonElement authJson = document.RootElement.GetProperty("auth");
@@ -233,7 +233,7 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
                 paths,
                 CreateBundle(paths, syncState: syncState, runtimeHealth: runtimeHealth));
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             using JsonDocument document = JsonDocument.Parse(diagnosticsJson);
             JsonElement state = document.RootElement.GetProperty("syncState");
@@ -274,7 +274,7 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
                 paths,
                 CreateBundle(paths, syncLifecycle: syncLifecycle));
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             using JsonDocument document = JsonDocument.Parse(diagnosticsJson);
             JsonElement lifecycle = document.RootElement.GetProperty("syncLifecycle");
@@ -321,7 +321,7 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
                 paths,
                 CreateBundle(paths, notification: notification, selfTestItems: selfTestItems));
 
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             using JsonDocument document = JsonDocument.Parse(diagnosticsJson);
             JsonElement notificationJson = document.RootElement.GetProperty("notification");

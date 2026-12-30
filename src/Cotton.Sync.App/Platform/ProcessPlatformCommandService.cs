@@ -11,17 +11,9 @@ namespace Cotton.Sync.App.Platform
     /// <summary>
     /// Runs platform open commands through the host shell.
     /// </summary>
-    public class ProcessPlatformCommandService : IPlatformCommandService
+    public class ProcessPlatformCommandService(ILogger<ProcessPlatformCommandService>? logger = null) : IPlatformCommandService
     {
-        private readonly ILogger<ProcessPlatformCommandService> _logger;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="ProcessPlatformCommandService" /> class.
-        /// </summary>
-        public ProcessPlatformCommandService(ILogger<ProcessPlatformCommandService>? logger = null)
-        {
-            _logger = logger ?? NullLogger<ProcessPlatformCommandService>.Instance;
-        }
+        private readonly ILogger<ProcessPlatformCommandService> _logger = logger ?? NullLogger<ProcessPlatformCommandService>.Instance;
 
         /// <inheritdoc />
         public Task OpenFolderAsync(string localPath, CancellationToken cancellationToken = default)

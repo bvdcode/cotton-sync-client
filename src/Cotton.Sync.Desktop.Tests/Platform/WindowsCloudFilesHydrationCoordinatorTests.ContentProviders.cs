@@ -16,14 +16,9 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 {
     public partial class WindowsCloudFilesHydrationCoordinatorTests
     {
-        internal class FakeContentProvider : IWindowsCloudFilesRemoteContentProvider
+        internal class FakeContentProvider(byte[] content) : IWindowsCloudFilesRemoteContentProvider
         {
-            private readonly byte[] _content;
-
-            public FakeContentProvider(byte[] content)
-            {
-                _content = content;
-            }
+            private readonly byte[] _content = content;
 
             public List<WindowsCloudFilesPlaceholderIdentity> DownloadedIdentities { get; } = [];
 
@@ -38,18 +33,12 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             }
         }
 
-        private class VerifiedRangeContentProvider :
+        private class VerifiedRangeContentProvider(byte[] content, int? rangeBytesToWrite = null) :
             IWindowsCloudFilesRemoteContentProvider,
             IWindowsCloudFilesVerifiedRangeContentProvider
         {
-            private readonly byte[] _content;
-            private readonly int? _rangeBytesToWrite;
-
-            public VerifiedRangeContentProvider(byte[] content, int? rangeBytesToWrite = null)
-            {
-                _content = content;
-                _rangeBytesToWrite = rangeBytesToWrite;
-            }
+            private readonly byte[] _content = content;
+            private readonly int? _rangeBytesToWrite = rangeBytesToWrite;
 
             public List<WindowsCloudFilesPlaceholderIdentity> DownloadedIdentities { get; } = [];
 
@@ -83,14 +72,9 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             }
         }
 
-        private class ProgressContentProvider : IWindowsCloudFilesRemoteContentProvider
+        private class ProgressContentProvider(byte[] content) : IWindowsCloudFilesRemoteContentProvider
         {
-            private readonly byte[] _content;
-
-            public ProgressContentProvider(byte[] content)
-            {
-                _content = content;
-            }
+            private readonly byte[] _content = content;
 
             public async Task DownloadAsync(
                 WindowsCloudFilesPlaceholderIdentity identity,
@@ -119,16 +103,11 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             }
         }
 
-        private class BlockingStartContentProvider : IWindowsCloudFilesRemoteContentProvider
+        private class BlockingStartContentProvider(byte[] content) : IWindowsCloudFilesRemoteContentProvider
         {
-            private readonly byte[] _content;
+            private readonly byte[] _content = content;
             private readonly TaskCompletionSource _release =
                 new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-            public BlockingStartContentProvider(byte[] content)
-            {
-                _content = content;
-            }
 
             public TaskCompletionSource<WindowsCloudFilesPlaceholderIdentity> Started { get; } =
                 new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -150,14 +129,9 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             }
         }
 
-        private class SequencedContentProvider : IWindowsCloudFilesRemoteContentProvider
+        private class SequencedContentProvider(params byte[][] contents) : IWindowsCloudFilesRemoteContentProvider
         {
-            private readonly Queue<byte[]> _contents;
-
-            public SequencedContentProvider(params byte[][] contents)
-            {
-                _contents = new Queue<byte[]>(contents);
-            }
+            private readonly Queue<byte[]> _contents = new Queue<byte[]>(contents);
 
             public List<WindowsCloudFilesPlaceholderIdentity> DownloadedIdentities { get; } = [];
 
@@ -173,14 +147,9 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             }
         }
 
-        private class PartialCanceledContentProvider : IWindowsCloudFilesRemoteContentProvider
+        private class PartialCanceledContentProvider(byte[] content) : IWindowsCloudFilesRemoteContentProvider
         {
-            private readonly byte[] _content;
-
-            public PartialCanceledContentProvider(byte[] content)
-            {
-                _content = content;
-            }
+            private readonly byte[] _content = content;
 
             public List<WindowsCloudFilesPlaceholderIdentity> DownloadedIdentities { get; } = [];
 

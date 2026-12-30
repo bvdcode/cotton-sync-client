@@ -48,8 +48,9 @@ namespace Cotton.Sync.Desktop.ViewModels
             Task retryTask = _retryTask ?? Task.CompletedTask;
             _retryCancellation = null;
             _retryTask = null;
-            cancellation?.Cancel();
-            return retryTask;
+            return cancellation is null
+                ? retryTask
+                : Task.WhenAll(cancellation.CancelAsync(), retryTask);
         }
 
         public static async Task IgnoreCancellationAsync(Task retryTask)

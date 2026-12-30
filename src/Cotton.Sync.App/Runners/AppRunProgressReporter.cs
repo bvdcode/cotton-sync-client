@@ -6,23 +6,16 @@ using CoreSyncRunProgress = Cotton.Sync.SyncRunProgress;
 
 namespace Cotton.Sync.App.Runners
 {
-    internal class AppRunProgressReporter : IProgress<CoreSyncRunProgress>
+    internal class AppRunProgressReporter(
+        Guid syncPairId,
+        IAppRunProgressPublisher publisher,
+        SyncRunRequest request) : IProgress<CoreSyncRunProgress>
     {
-        private readonly IAppRunProgressPublisher _publisher;
-        private readonly SyncRunRequest _request;
-        private readonly Guid _syncPairId;
+        private readonly IAppRunProgressPublisher _publisher = publisher ?? throw new ArgumentNullException(nameof(publisher));
+        private readonly SyncRunRequest _request = request ?? throw new ArgumentNullException(nameof(request));
+        private readonly Guid _syncPairId = syncPairId;
         private CoreSyncRunProgress? _latest;
         private bool _isCompleted;
-
-        public AppRunProgressReporter(
-            Guid syncPairId,
-            IAppRunProgressPublisher publisher,
-            SyncRunRequest request)
-        {
-            _syncPairId = syncPairId;
-            _publisher = publisher ?? throw new ArgumentNullException(nameof(publisher));
-            _request = request ?? throw new ArgumentNullException(nameof(request));
-        }
 
         public void Report(CoreSyncRunProgress value)
         {

@@ -3,17 +3,11 @@
 
 namespace Cotton.Sync.App.LocalChanges
 {
-    internal class ProviderWriteBurstLease : IDisposable
+    internal class ProviderWriteBurstLease(Action<Guid> endBurst, Guid syncPairId) : IDisposable
     {
-        private readonly Action<Guid> _endBurst;
-        private readonly Guid _syncPairId;
+        private readonly Action<Guid> _endBurst = endBurst ?? throw new ArgumentNullException(nameof(endBurst));
+        private readonly Guid _syncPairId = syncPairId;
         private int _disposed;
-
-        public ProviderWriteBurstLease(Action<Guid> endBurst, Guid syncPairId)
-        {
-            _endBurst = endBurst ?? throw new ArgumentNullException(nameof(endBurst));
-            _syncPairId = syncPairId;
-        }
 
         public void Dispose()
         {

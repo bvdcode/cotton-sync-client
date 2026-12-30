@@ -87,7 +87,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                         + "$item=$folder.ParseName([IO.Path]::GetFileName($target)); "
                         + "$item.ExtendedProperty('System.StorageProviderState')",
                         path, TimeSpan.FromSeconds(10), CancellationToken.None);
-                    TestContext.Out.WriteLine($"{phase} {Path.GetFileName(path)} attributes={File.GetAttributes(path)} state={nativeApi.GetPlaceholderState(path)} shell={state.Trim()}");
+                    await TestContext.Out.WriteLineAsync($"{phase} {Path.GetFileName(path)} attributes={File.GetAttributes(path)} state={nativeApi.GetPlaceholderState(path)} shell={state.Trim()}");
                     if (phase == "reconnected")
                     {
                         Assert.That(state.Trim(), Is.EqualTo("1"));

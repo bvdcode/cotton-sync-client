@@ -18,14 +18,9 @@ namespace Cotton.Sync.App.Tests.SyncApplication
 {
     public partial class SyncApplicationServiceTests
     {
-        private class FakeSyncSupervisor : ISyncSupervisor
+        private class FakeSyncSupervisor(ICollection<string>? calls = null) : ISyncSupervisor
         {
-            private readonly ICollection<string>? _calls;
-
-            public FakeSyncSupervisor(ICollection<string>? calls = null)
-            {
-                _calls = calls;
-            }
+            private readonly ICollection<string>? _calls = calls;
 
             public IReadOnlyList<SyncPairStatus> CurrentStatuses => [];
 
@@ -152,14 +147,9 @@ namespace Cotton.Sync.App.Tests.SyncApplication
             }
         }
 
-        private class FakeLocalChangeSyncCoordinator : ILocalChangeSyncCoordinator
+        private class FakeLocalChangeSyncCoordinator(ICollection<string>? calls = null) : ILocalChangeSyncCoordinator
         {
-            private readonly ICollection<string>? _calls;
-
-            public FakeLocalChangeSyncCoordinator(ICollection<string>? calls = null)
-            {
-                _calls = calls;
-            }
+            private readonly ICollection<string>? _calls = calls;
 
             public int StartCallCount { get; private set; }
 
@@ -187,14 +177,9 @@ namespace Cotton.Sync.App.Tests.SyncApplication
             }
         }
 
-        private class FakeRemoteChangeSyncCoordinator : IRemoteChangeSyncCoordinator
+        private class FakeRemoteChangeSyncCoordinator(ICollection<string>? calls = null) : IRemoteChangeSyncCoordinator
         {
-            private readonly ICollection<string>? _calls;
-
-            public FakeRemoteChangeSyncCoordinator(ICollection<string>? calls = null)
-            {
-                _calls = calls;
-            }
+            private readonly ICollection<string>? _calls = calls;
 
             public int StartCallCount { get; private set; }
 
@@ -222,14 +207,9 @@ namespace Cotton.Sync.App.Tests.SyncApplication
             }
         }
 
-        private class FakePeriodicSyncCoordinator : IPeriodicSyncCoordinator
+        private class FakePeriodicSyncCoordinator(ICollection<string>? calls = null) : IPeriodicSyncCoordinator
         {
-            private readonly ICollection<string>? _calls;
-
-            public FakePeriodicSyncCoordinator(ICollection<string>? calls = null)
-            {
-                _calls = calls;
-            }
+            private readonly ICollection<string>? _calls = calls;
 
             public int StartCallCount { get; private set; }
 
@@ -257,16 +237,10 @@ namespace Cotton.Sync.App.Tests.SyncApplication
             }
         }
 
-        private class FakeSyncCoreLifecycleComponent : ISyncCoreLifecycleComponent
+        private class FakeSyncCoreLifecycleComponent(string name, ICollection<string> calls) : ISyncCoreLifecycleComponent
         {
-            private readonly ICollection<string> _calls;
-            private readonly string _name;
-
-            public FakeSyncCoreLifecycleComponent(string name, ICollection<string> calls)
-            {
-                _name = name;
-                _calls = calls;
-            }
+            private readonly ICollection<string> _calls = calls;
+            private readonly string _name = name;
 
             public Exception? StartException { get; set; }
 
@@ -296,14 +270,9 @@ namespace Cotton.Sync.App.Tests.SyncApplication
             }
         }
 
-        private class FakeSyncPairDeletionHandler : ISyncPairDeletionHandler
+        private class FakeSyncPairDeletionHandler(ICollection<string> calls) : ISyncPairDeletionHandler
         {
-            private readonly ICollection<string> _calls;
-
-            public FakeSyncPairDeletionHandler(ICollection<string> calls)
-            {
-                _calls = calls;
-            }
+            private readonly ICollection<string> _calls = calls;
 
             public List<SyncPairSettings> DeletedPairs { get; } = [];
 

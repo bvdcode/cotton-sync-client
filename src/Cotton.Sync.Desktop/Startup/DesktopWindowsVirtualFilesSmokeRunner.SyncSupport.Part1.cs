@@ -197,14 +197,9 @@ namespace Cotton.Sync.Desktop.Startup
             }
         }
 
-        private class RecordingCallbackHandler : IWindowsCloudFilesCallbackHandler
+        private class RecordingCallbackHandler(IWindowsCloudFilesCallbackHandler inner) : IWindowsCloudFilesCallbackHandler
         {
-            private readonly IWindowsCloudFilesCallbackHandler _inner;
-
-            public RecordingCallbackHandler(IWindowsCloudFilesCallbackHandler inner)
-            {
-                _inner = inner ?? throw new ArgumentNullException(nameof(inner));
-            }
+            private readonly IWindowsCloudFilesCallbackHandler _inner = inner ?? throw new ArgumentNullException(nameof(inner));
 
             public int CancelFetchDataCount { get; private set; }
 
@@ -234,14 +229,9 @@ namespace Cotton.Sync.Desktop.Startup
             }
         }
 
-        private class SinglePathRemoteTreeCrawler : IRemoteTreeCrawler, IRemotePathLookupCrawler
+        private class SinglePathRemoteTreeCrawler(RemoteTreeSnapshot tree) : IRemoteTreeCrawler, IRemotePathLookupCrawler
         {
-            private readonly RemoteTreeSnapshot _tree;
-
-            public SinglePathRemoteTreeCrawler(RemoteTreeSnapshot tree)
-            {
-                _tree = tree ?? throw new ArgumentNullException(nameof(tree));
-            }
+            private readonly RemoteTreeSnapshot _tree = tree ?? throw new ArgumentNullException(nameof(tree));
 
             public int FullCrawlCalls { get; private set; }
 

@@ -242,7 +242,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             WindowsVirtualFilesRootCleaner cleaner = new WindowsVirtualFilesRootCleaner();
             WindowsVirtualFilesRootCleanupDecision decision =
                 cleaner.EvaluateBeforeUnregister(CreatePair(SyncPairMode.WindowsVirtualFiles, rootPath));
-            File.WriteAllText(Path.Combine(rootPath, "local-after-evaluate.txt"), "local");
+            await File.WriteAllTextAsync(Path.Combine(rootPath, "local-after-evaluate.txt"), "local");
 
             WindowsVirtualFilesRootCleanupResult result =
                 await cleaner.CleanupAfterUnregisterAsync(decision);
@@ -272,16 +272,11 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             };
         }
 
-        private class FakeCloudFilesAdapter : IWindowsCloudFilesAdapter
+        private class FakeCloudFilesAdapter(List<string>? operations = null) : IWindowsCloudFilesAdapter
         {
-            private readonly List<string>? _operations;
+            private readonly List<string>? _operations = operations;
             private readonly Dictionary<string, WindowsCloudFilesPlaceholderState> _placeholderStates =
                 new(StringComparer.OrdinalIgnoreCase);
-
-            public FakeCloudFilesAdapter(List<string>? operations = null)
-            {
-                _operations = operations;
-            }
 
             public List<SyncPairSettings> UnregisteredPairs { get; } = [];
 
@@ -337,16 +332,10 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             }
         }
 
-        private class FakeRootCleaner : IWindowsVirtualFilesRootCleaner
+        private class FakeRootCleaner(List<string> operations, bool shouldRemoveRoot) : IWindowsVirtualFilesRootCleaner
         {
-            private readonly List<string> _operations;
-            private readonly bool _shouldRemoveRoot;
-
-            public FakeRootCleaner(List<string> operations, bool shouldRemoveRoot)
-            {
-                _operations = operations;
-                _shouldRemoveRoot = shouldRemoveRoot;
-            }
+            private readonly List<string> _operations = operations;
+            private readonly bool _shouldRemoveRoot = shouldRemoveRoot;
 
             public List<SyncPairSettings> EvaluatedPairs { get; } = [];
 

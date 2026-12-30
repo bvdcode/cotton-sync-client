@@ -12,30 +12,20 @@ using System.Collections.Concurrent;
 
 namespace Cotton.Sync.Desktop.Platform
 {
-    internal class WindowsVirtualFilesUploadFinalizationPairWork : ISyncPairWork
+    internal class WindowsVirtualFilesUploadFinalizationPairWork(
+        ISyncPairWork inner,
+        IAppActivityPublisher activityPublisher,
+        ISyncStateStore stateStore,
+        IWindowsCloudFilesAdapter cloudFiles,
+        ILocalChangeSuppression? localChangeSuppression = null,
+        IAppRunProgressPublisher? runProgressPublisher = null) : ISyncPairWork
     {
-        private readonly ISyncPairWork _inner;
-        private readonly IAppActivityPublisher _activityPublisher;
-        private readonly ISyncStateStore _stateStore;
-        private readonly IWindowsCloudFilesAdapter _cloudFiles;
-        private readonly ILocalChangeSuppression? _localChangeSuppression;
-        private readonly IAppRunProgressPublisher? _runProgressPublisher;
-
-        public WindowsVirtualFilesUploadFinalizationPairWork(
-            ISyncPairWork inner,
-            IAppActivityPublisher activityPublisher,
-            ISyncStateStore stateStore,
-            IWindowsCloudFilesAdapter cloudFiles,
-            ILocalChangeSuppression? localChangeSuppression = null,
-            IAppRunProgressPublisher? runProgressPublisher = null)
-        {
-            _inner = inner ?? throw new ArgumentNullException(nameof(inner));
-            _activityPublisher = activityPublisher ?? throw new ArgumentNullException(nameof(activityPublisher));
-            _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
-            _cloudFiles = cloudFiles ?? throw new ArgumentNullException(nameof(cloudFiles));
-            _localChangeSuppression = localChangeSuppression;
-            _runProgressPublisher = runProgressPublisher;
-        }
+        private readonly ISyncPairWork _inner = inner ?? throw new ArgumentNullException(nameof(inner));
+        private readonly IAppActivityPublisher _activityPublisher = activityPublisher ?? throw new ArgumentNullException(nameof(activityPublisher));
+        private readonly ISyncStateStore _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
+        private readonly IWindowsCloudFilesAdapter _cloudFiles = cloudFiles ?? throw new ArgumentNullException(nameof(cloudFiles));
+        private readonly ILocalChangeSuppression? _localChangeSuppression = localChangeSuppression;
+        private readonly IAppRunProgressPublisher? _runProgressPublisher = runProgressPublisher;
 
         public async Task RunOnceAsync(SyncPairSettings syncPair, CancellationToken cancellationToken = default)
         {

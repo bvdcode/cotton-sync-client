@@ -6,19 +6,10 @@ namespace Cotton.Sync.App.SyncPairs
     /// <summary>
     /// Validates sync-pair prerequisites that require local or remote I/O.
     /// </summary>
-    public class SyncPairPrerequisiteValidator : ISyncPairPrerequisiteValidator
+    public class SyncPairPrerequisiteValidator(ILocalSyncRootProbe localRoots, IRemoteSyncRootProbe remoteRoots) : ISyncPairPrerequisiteValidator
     {
-        private readonly ILocalSyncRootProbe _localRoots;
-        private readonly IRemoteSyncRootProbe _remoteRoots;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="SyncPairPrerequisiteValidator" /> class.
-        /// </summary>
-        public SyncPairPrerequisiteValidator(ILocalSyncRootProbe localRoots, IRemoteSyncRootProbe remoteRoots)
-        {
-            _localRoots = localRoots ?? throw new ArgumentNullException(nameof(localRoots));
-            _remoteRoots = remoteRoots ?? throw new ArgumentNullException(nameof(remoteRoots));
-        }
+        private readonly ILocalSyncRootProbe _localRoots = localRoots ?? throw new ArgumentNullException(nameof(localRoots));
+        private readonly IRemoteSyncRootProbe _remoteRoots = remoteRoots ?? throw new ArgumentNullException(nameof(remoteRoots));
 
         /// <inheritdoc />
         public async Task<IReadOnlyList<SyncPairValidationError>> ValidateAsync(

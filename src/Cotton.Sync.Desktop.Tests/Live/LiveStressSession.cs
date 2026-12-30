@@ -109,7 +109,7 @@ namespace Cotton.Sync.Desktop.Tests.Live
                 bool paths = HaveExpectedPaths(FirstRoot, expected.Keys) && HaveExpectedPaths(SecondRoot, expected.Keys);
                 if (++polls % 10 == 0)
                 {
-                    TestContext.Progress.WriteLine($"Convergence: first={first.SyncPairs.Single().Status}, "
+                    await TestContext.Progress.WriteLineAsync($"Convergence: first={first.SyncPairs.Single().Status}, "
                         + $"second={second.SyncPairs.Single().Status}, paths={paths}, expected={expected.Count}, "
                         + $"firstError={first.SyncPairs.Single().LastError}, secondError={second.SyncPairs.Single().LastError}");
                 }
@@ -119,7 +119,7 @@ namespace Cotton.Sync.Desktop.Tests.Live
                     DesktopShellSnapshot verifiedSecond = await Second.LoadAsync(cancellationToken);
                     if (IsIdle(verifiedFirst) && IsIdle(verifiedSecond))
                     {
-                        TestContext.Progress.WriteLine($"Exact content and idle state verified: {expected.Count} files per client.");
+                        await TestContext.Progress.WriteLineAsync($"Exact content and idle state verified: {expected.Count} files per client.");
                         return;
                     }
                 }
@@ -164,7 +164,7 @@ namespace Cotton.Sync.Desktop.Tests.Live
                     {
                         await _cleanup.ClearAsync(_remoteRoot.Id, CancellationToken.None);
                         long usedBytes = await _cleanup.ReadUsedBytesAsync(CancellationToken.None);
-                        TestContext.Progress.WriteLine($"Isolated test data removed; storage before={_initialUsedBytes}, after={usedBytes} bytes.");
+                        await TestContext.Progress.WriteLineAsync($"Isolated test data removed; storage before={_initialUsedBytes}, after={usedBytes} bytes.");
                         if (Environment.GetEnvironmentVariable("COTTON_SYNC_QA_CLEANUP_ABANDONED") == "1")
                         {
                             Assert.That(usedBytes, Is.EqualTo(_initialUsedBytes), "The exclusive QA account must not retain test data.");

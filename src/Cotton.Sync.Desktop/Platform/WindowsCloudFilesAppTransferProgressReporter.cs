@@ -6,20 +6,14 @@ using Cotton.Sync.App.Progress;
 
 namespace Cotton.Sync.Desktop.Platform
 {
-    internal class WindowsCloudFilesAppTransferProgressReporter : IProgress<SyncTransferProgress>
+    internal class WindowsCloudFilesAppTransferProgressReporter(
+        Guid syncPairId,
+        IAppTransferProgressPublisher publisher) : IProgress<SyncTransferProgress>
     {
         private readonly AppTransferProgressEstimator _estimator = new();
-        private readonly IAppTransferProgressPublisher _publisher;
-        private readonly Guid _syncPairId;
+        private readonly IAppTransferProgressPublisher _publisher = publisher ?? throw new ArgumentNullException(nameof(publisher));
+        private readonly Guid _syncPairId = syncPairId;
         private SyncTransferProgress? _latest;
-
-        public WindowsCloudFilesAppTransferProgressReporter(
-            Guid syncPairId,
-            IAppTransferProgressPublisher publisher)
-        {
-            _syncPairId = syncPairId;
-            _publisher = publisher ?? throw new ArgumentNullException(nameof(publisher));
-        }
 
         public void Report(SyncTransferProgress value)
         {

@@ -91,7 +91,7 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
             }
             else
             {
-                viewModel.Dispose();
+                await viewModel.DisposeAsync();
             }
 
             dispatcher.DrainAll();

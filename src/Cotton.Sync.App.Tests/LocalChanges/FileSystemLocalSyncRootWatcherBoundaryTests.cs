@@ -22,7 +22,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             try
             {
                 await watcher.StartAsync();
-                File.WriteAllText(Path.Combine(outside, "outside.txt"), "outside");
+                await File.WriteAllTextAsync(Path.Combine(outside, "outside.txt"), "outside");
                 await Task.Delay(TimeSpan.FromMilliseconds(350));
 
                 Assert.That(observed.Task.IsCompleted, Is.False);
@@ -55,7 +55,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             try
             {
                 await watcher.StartAsync();
-                File.WriteAllText(changedPath, "inside");
+                await File.WriteAllTextAsync(changedPath, "inside");
 
                 LocalSyncRootChange change = await observed.Task.WaitAsync(TestTimeouts.Completion);
 
@@ -74,7 +74,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             string root = Path.Combine(Path.GetTempPath(), "cotton-local-watcher-modtime", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
             string changedPath = Path.Combine(root, "modtime.txt");
-            File.WriteAllText(changedPath, "content");
+            await File.WriteAllTextAsync(changedPath, "content");
             FileSystemLocalSyncRootWatcher watcher = new(Guid.NewGuid(), root);
             TaskCompletionSource observed = new(TaskCreationOptions.RunContinuationsAsynchronously);
             watcher.Changed += (_, change) =>
@@ -108,7 +108,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             string root = Path.Combine(Path.GetTempPath(), "cotton-local-watcher-truncate", Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(root);
             string changedPath = Path.Combine(root, "truncate.txt");
-            File.WriteAllText(changedPath, "content to truncate");
+            await File.WriteAllTextAsync(changedPath, "content to truncate");
             FileSystemLocalSyncRootWatcher watcher = new(Guid.NewGuid(), root);
             TaskCompletionSource observed = new(TaskCreationOptions.RunContinuationsAsynchronously);
             watcher.Changed += (_, change) =>

@@ -27,7 +27,7 @@ namespace Cotton.Sync.WindowsShell
             {
                 if (args.Length == 0)
                 {
-                    Console.Error.WriteLine("Usage: Cotton.Sync.WindowsShell register <account> <root> <version> <icon-resource> | unregister <account> [root] | unregister-all | is-supported | is-registered <account> | get-root <account>");
+                    await Console.Error.WriteLineAsync("Usage: Cotton.Sync.WindowsShell register <account> <root> <version> <icon-resource> | unregister <account> [root] | unregister-all | is-supported | is-registered <account> | get-root <account>");
                     return 2;
                 }
 
@@ -44,7 +44,7 @@ namespace Cotton.Sync.WindowsShell
             }
             catch (Exception exception)
             {
-                Console.Error.WriteLine(exception.Message);
+                await Console.Error.WriteLineAsync(exception.Message);
                 return 1;
             }
         }
@@ -57,7 +57,7 @@ namespace Cotton.Sync.WindowsShell
         {
             if (!StorageProviderSyncRootManager.IsSupported())
             {
-                Console.Error.WriteLine("StorageProvider sync root registration is not supported on this Windows build.");
+                await Console.Error.WriteLineAsync("StorageProvider sync root registration is not supported on this Windows build.");
                 return 1;
             }
 

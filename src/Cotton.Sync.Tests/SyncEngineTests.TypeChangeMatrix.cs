@@ -104,8 +104,8 @@ namespace Cotton.Sync.Tests
             });
             if (materializationMode == SyncPairMaterializationMode.FullMirror)
             {
-                Assert.That(File.ReadAllText(directoryToFileFullPath), Is.EqualTo("remote file"));
-                Assert.That(File.ReadAllText(Path.Combine(fileToDirectoryFullPath, "remote.txt")), Is.EqualTo("remote child"));
+                Assert.That(await File.ReadAllTextAsync(directoryToFileFullPath), Is.EqualTo("remote file"));
+                Assert.That(await File.ReadAllTextAsync(Path.Combine(fileToDirectoryFullPath, "remote.txt")), Is.EqualTo("remote child"));
             }
             else
             {
@@ -201,7 +201,7 @@ namespace Cotton.Sync.Tests
             string secondFullPath = Path.Combine(_root, secondPath.Replace('/', Path.DirectorySeparatorChar));
             if (materializationMode == SyncPairMaterializationMode.FullMirror)
             {
-                Assert.That(File.ReadAllText(secondFullPath), Is.EqualTo(secondContent));
+                Assert.That(await File.ReadAllTextAsync(secondFullPath), Is.EqualTo(secondContent));
                 Assert.That(Directory.Exists(secondFullPath), Is.False);
             }
             else

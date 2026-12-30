@@ -46,7 +46,7 @@ namespace Cotton.Sync.Cli.Tests.TestSupport
         public async ValueTask DisposeAsync()
         {
             ReleaseBlockedResponses();
-            _stop.Cancel();
+            await _stop.CancelAsync();
             _listener.Close();
             try
             {

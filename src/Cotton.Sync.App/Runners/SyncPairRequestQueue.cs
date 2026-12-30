@@ -6,7 +6,7 @@ using Cotton.Sync.Remote;
 
 namespace Cotton.Sync.App.Runners
 {
-    internal partial class SyncPairRequestQueue
+    internal partial class SyncPairRequestQueue(bool isBlocked)
     {
         private readonly object _gate = new();
         private CancellationTokenSource? _activeCancellation;
@@ -14,14 +14,9 @@ namespace Cotton.Sync.App.Runners
         private SyncRunRequest? _actionRequiredRequest;
         private SyncRunRequest? _activeRequest;
         private SyncRunRequest? _failedRequest;
-        private bool _isBlocked;
+        private bool _isBlocked = isBlocked;
         private SyncRunRequest? _pendingRequest;
         private bool _queueWhileBlocked;
-
-        public SyncPairRequestQueue(bool isBlocked)
-        {
-            _isBlocked = isBlocked;
-        }
 
         public bool IsBlocked
         {

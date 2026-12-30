@@ -26,7 +26,7 @@ namespace Cotton.Sync.Cli.Tests
             const string relativePath = "hello.txt";
             byte[] content = Encoding.UTF8.GetBytes("hello from sync cli");
             string localFilePath = Path.Combine(localRoot, relativePath);
-            File.WriteAllBytes(localFilePath, content);
+            await File.WriteAllBytesAsync(localFilePath, content);
             DateTime lastWriteUtc = new(2026, 6, 4, 12, 0, 0, DateTimeKind.Utc);
             File.SetLastWriteTimeUtc(localFilePath, lastWriteUtc);
             string contentHash = Convert.ToHexStringLower(SHA256.HashData(content));
@@ -97,7 +97,7 @@ namespace Cotton.Sync.Cli.Tests
             const string relativePath = "remote-path.txt";
             byte[] content = Encoding.UTF8.GetBytes("hello from remote path sync cli");
             string localFilePath = Path.Combine(localRoot, relativePath);
-            File.WriteAllBytes(localFilePath, content);
+            await File.WriteAllBytesAsync(localFilePath, content);
             string contentHash = Convert.ToHexStringLower(SHA256.HashData(content));
             string databasePath = Path.Combine(_tempDirectory, "sync-state-remote-path.db");
             string syncPairId = Guid.NewGuid().ToString("D");
@@ -161,7 +161,7 @@ namespace Cotton.Sync.Cli.Tests
             const string relativePath = "refresh.txt";
             byte[] content = Encoding.UTF8.GetBytes("hello after refresh");
             string localFilePath = Path.Combine(localRoot, relativePath);
-            File.WriteAllBytes(localFilePath, content);
+            await File.WriteAllBytesAsync(localFilePath, content);
             string contentHash = Convert.ToHexStringLower(SHA256.HashData(content));
             string databasePath = Path.Combine(_tempDirectory, "sync-state-refresh.db");
             string syncPairId = Guid.NewGuid().ToString("D");
@@ -237,7 +237,7 @@ namespace Cotton.Sync.Cli.Tests
             const string relativePath = "hello-browser.txt";
             byte[] content = Encoding.UTF8.GetBytes("hello from browser sync cli");
             string localFilePath = Path.Combine(localRoot, relativePath);
-            File.WriteAllBytes(localFilePath, content);
+            await File.WriteAllBytesAsync(localFilePath, content);
             string contentHash = Convert.ToHexStringLower(SHA256.HashData(content));
             string databasePath = Path.Combine(_tempDirectory, "sync-state-browser.db");
             string syncPairId = Guid.NewGuid().ToString("D");
@@ -310,7 +310,7 @@ namespace Cotton.Sync.Cli.Tests
             const string relativePath = "hello-browser-retry.txt";
             byte[] content = Encoding.UTF8.GetBytes("hello after browser network retry");
             string localFilePath = Path.Combine(localRoot, relativePath);
-            File.WriteAllBytes(localFilePath, content);
+            await File.WriteAllBytesAsync(localFilePath, content);
             string contentHash = Convert.ToHexStringLower(SHA256.HashData(content));
             string databasePath = Path.Combine(_tempDirectory, "sync-state-browser-network-retry.db");
             string syncPairId = Guid.NewGuid().ToString("D");

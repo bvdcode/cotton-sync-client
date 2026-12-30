@@ -21,11 +21,11 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         {
             const FileAttributes pinnedAttribute = (FileAttributes)0x00080000;
             const string fileName = "Учебное видео с длинным названием для проверки метаданных.mp4";
-            TestContext.Out.WriteLine(RuntimeInformation.OSDescription);
+            await TestContext.Out.WriteLineAsync(RuntimeInformation.OSDescription);
             foreach (string systemFile in new[] { "cldapi.dll", "drivers/cldflt.sys", "drivers/ntfs.sys" })
             {
                 string version = FileVersionInfo.GetVersionInfo(Path.Combine(Environment.SystemDirectory, systemFile)).FileVersion!;
-                TestContext.Out.WriteLine($"{systemFile}: {version}");
+                await TestContext.Out.WriteLineAsync($"{systemFile}: {version}");
             }
 
             string root = Path.Combine(Path.GetTempPath(), "cotton-file-layout-" + Guid.NewGuid().ToString("N"));
@@ -63,8 +63,8 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                     "& fsutil file layout /v $env:COTTON_SYNC_EXTERNAL_READ_PATH; "
                     + "if ($LASTEXITCODE -ne 0) { throw 'Reading the test file layout failed.' }",
                     filePath, TimeSpan.FromSeconds(30), CancellationToken.None);
-                TestContext.Out.WriteLine($"interleaveAllocations={interleaveAllocations}; identityBytes={identity.Length}");
-                TestContext.Out.WriteLine(layout);
+                await TestContext.Out.WriteLineAsync($"interleaveAllocations={interleaveAllocations}; identityBytes={identity.Length}");
+                await TestContext.Out.WriteLineAsync(layout);
                 if (interleaveAllocations)
                 {
                     Assert.That(layout, Does.Contain("::$ATTRIBUTE_LIST"),
@@ -95,7 +95,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                         "& fsutil file optimizemetadata /A $env:COTTON_SYNC_EXTERNAL_READ_PATH; "
                         + "if ($LASTEXITCODE -ne 0) { throw 'Optimizing the test file metadata failed.' }",
                         filePath, TimeSpan.FromSeconds(30), CancellationToken.None);
-                    TestContext.Out.WriteLine(optimization);
+                    await TestContext.Out.WriteLineAsync(optimization);
                 }
 
                 WindowsCloudFilesUploadedFileFinalizationResult result = await nativeApi.FinalizeUploadedFileAsync(

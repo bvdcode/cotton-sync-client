@@ -208,7 +208,7 @@ namespace Cotton.Sync.Tests.Local
         {
             string previousPath = await CreatePreviousVersionAsync();
             using CancellationTokenSource cancellation = new();
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
 
             Assert.ThrowsAsync<TaskCanceledException>(
                 () => LocalFileReplacementFinalizer.CompleteAsync(

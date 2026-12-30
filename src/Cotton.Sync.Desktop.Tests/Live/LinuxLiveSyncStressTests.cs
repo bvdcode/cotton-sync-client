@@ -37,9 +37,9 @@ namespace Cotton.Sync.Desktop.Tests.Live
                 LiveStressFiles.FullPath(session.FirstRoot, "large/random-1GiB.bin"), largeFileSize, token);
             await session.StartAsync(token, largeFileSize + ((long)smallFileCount * (1024 + smallFileCount)));
             await session.ConvergeAsync(expected, token, TimeSpan.FromMinutes(90));
-            TestContext.Progress.WriteLine($"Initial load passed: {smallFileCount} small files and {largeFileSize} random bytes; {elapsed.Elapsed}.");
+            await TestContext.Progress.WriteLineAsync($"Initial load passed: {smallFileCount} small files and {largeFileSize} random bytes; {elapsed.Elapsed}.");
 
-            TestContext.Progress.WriteLine($"Load passed in {elapsed.Elapsed}; peak working set: {Process.GetCurrentProcess().PeakWorkingSet64} bytes.");
+            await TestContext.Progress.WriteLineAsync($"Load passed in {elapsed.Elapsed}; peak working set: {Process.GetCurrentProcess().PeakWorkingSet64} bytes.");
         }
 
         [Test, Category("LiveServer"), Category("Stress")]
@@ -74,14 +74,14 @@ namespace Cotton.Sync.Desktop.Tests.Live
             await Task.Delay(TimeSpan.FromSeconds(20), token);
             session.FirstGate.SetOffline(false);
             await session.ConvergeAsync(expected, token);
-            TestContext.Progress.WriteLine("Automatic recovery after network loss and changes on both clients passed.");
+            await TestContext.Progress.WriteLineAsync("Automatic recovery after network loss and changes on both clients passed.");
             await session.First.PauseAllAsync(token);
             expected["after-pause.txt"] = await LiveStressFiles.WriteAsync(
                 LiveStressFiles.FullPath(session.FirstRoot, "after-pause.txt"), 8192, token);
             await session.First.ResumeAllAsync(token);
             await session.ConvergeAsync(expected, token);
-            TestContext.Progress.WriteLine($"Load, eight in-flight mutations, restart, network recovery and pause/resume passed in {elapsed.Elapsed}.");
-            TestContext.Progress.WriteLine($"Test process peak working set: {Process.GetCurrentProcess().PeakWorkingSet64} bytes.");
+            await TestContext.Progress.WriteLineAsync($"Load, eight in-flight mutations, restart, network recovery and pause/resume passed in {elapsed.Elapsed}.");
+            await TestContext.Progress.WriteLineAsync($"Test process peak working set: {Process.GetCurrentProcess().PeakWorkingSet64} bytes.");
         }
 
         private static async Task RestartDuringUploadAsync(LiveStressSession session,
@@ -104,7 +104,7 @@ namespace Cotton.Sync.Desktop.Tests.Live
                 session.FirstGate.Release();
             }
             await session.ConvergeAsync(expected, token);
-            TestContext.Progress.WriteLine("Restart during upload preserved the session and exact file content.");
+            await TestContext.Progress.WriteLineAsync("Restart during upload preserved the session and exact file content.");
         }
 
         private static async Task MutateDuringUploadAsync(LiveStressSession session,
@@ -120,7 +120,7 @@ namespace Cotton.Sync.Desktop.Tests.Live
             {
                 File.Move(staging, source);
                 await session.FirstGate.WaitUntilBlockedAsync(token);
-                TestContext.Progress.WriteLine("Active upload confirmed after a completed chunk: " + action);
+                await TestContext.Progress.WriteLineAsync("Active upload confirmed after a completed chunk: " + action);
                 await ApplyMutationAsync(session.FirstRoot, path, hash, action, expected, token);
             }
             finally
@@ -128,7 +128,7 @@ namespace Cotton.Sync.Desktop.Tests.Live
                 session.FirstGate.Release();
             }
             await session.ConvergeAsync(expected, token);
-            TestContext.Progress.WriteLine("In-flight upload mutation passed: " + action);
+            await TestContext.Progress.WriteLineAsync("In-flight upload mutation passed: " + action);
         }
 
         private static async Task MutateDuringDownloadAsync(LiveStressSession session,
@@ -144,7 +144,7 @@ namespace Cotton.Sync.Desktop.Tests.Live
             {
                 File.Move(staging, source);
                 await session.SecondGate.WaitUntilBlockedAsync(token);
-                TestContext.Progress.WriteLine("Active download confirmed after a completed chunk: " + action);
+                await TestContext.Progress.WriteLineAsync("Active download confirmed after a completed chunk: " + action);
                 await ApplyMutationAsync(session.FirstRoot, path, hash, action, expected, token);
             }
             finally
@@ -152,7 +152,7 @@ namespace Cotton.Sync.Desktop.Tests.Live
                 session.SecondGate.Release();
             }
             await session.ConvergeAsync(expected, token);
-            TestContext.Progress.WriteLine("In-flight download mutation passed: " + action);
+            await TestContext.Progress.WriteLineAsync("In-flight download mutation passed: " + action);
         }
 
         private static async Task ApplyMutationAsync(string root, string path, string originalHash,

@@ -6,18 +6,12 @@ using Cotton.Sync.State;
 
 namespace Cotton.Sync.App.ShellIntegration
 {
-    public class ShellShareLinkTargetResolver : IShellShareLinkTargetResolver
+    public class ShellShareLinkTargetResolver(
+        ISyncPairSettingsStore syncPairs,
+        ISyncStateStore syncState) : IShellShareLinkTargetResolver
     {
-        private readonly ISyncPairSettingsStore _syncPairs;
-        private readonly ISyncStateStore _syncState;
-
-        public ShellShareLinkTargetResolver(
-            ISyncPairSettingsStore syncPairs,
-            ISyncStateStore syncState)
-        {
-            _syncPairs = syncPairs ?? throw new ArgumentNullException(nameof(syncPairs));
-            _syncState = syncState ?? throw new ArgumentNullException(nameof(syncState));
-        }
+        private readonly ISyncPairSettingsStore _syncPairs = syncPairs ?? throw new ArgumentNullException(nameof(syncPairs));
+        private readonly ISyncStateStore _syncState = syncState ?? throw new ArgumentNullException(nameof(syncState));
 
         public async Task<ShellShareLinkTarget> ResolveAsync(
             string localPath,

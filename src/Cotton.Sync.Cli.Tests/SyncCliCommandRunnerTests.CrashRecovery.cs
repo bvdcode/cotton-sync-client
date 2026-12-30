@@ -24,7 +24,7 @@ namespace Cotton.Sync.Cli.Tests
             const string relativePath = "crash-recovery.txt";
             byte[] content = Encoding.UTF8.GetBytes("uploaded before process crash");
             string localFilePath = Path.Combine(localRoot, relativePath);
-            File.WriteAllBytes(localFilePath, content);
+            await File.WriteAllBytesAsync(localFilePath, content);
             File.SetLastWriteTimeUtc(localFilePath, new DateTime(2026, 6, 4, 12, 0, 0, DateTimeKind.Utc));
             string contentHash = Convert.ToHexStringLower(SHA256.HashData(content));
             string databasePath = Path.Combine(_tempDirectory, "process-crash-state.db");

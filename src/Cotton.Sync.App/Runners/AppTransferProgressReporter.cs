@@ -6,18 +6,12 @@ using CoreSyncTransferProgress = Cotton.Sync.SyncTransferProgress;
 
 namespace Cotton.Sync.App.Runners
 {
-    internal class AppTransferProgressReporter : IProgress<CoreSyncTransferProgress>
+    internal class AppTransferProgressReporter(Guid syncPairId, IAppTransferProgressPublisher publisher) : IProgress<CoreSyncTransferProgress>
     {
         private readonly AppTransferProgressEstimator _estimator = new();
-        private readonly IAppTransferProgressPublisher _publisher;
-        private readonly Guid _syncPairId;
+        private readonly IAppTransferProgressPublisher _publisher = publisher ?? throw new ArgumentNullException(nameof(publisher));
+        private readonly Guid _syncPairId = syncPairId;
         private CoreSyncTransferProgress? _latest;
-
-        public AppTransferProgressReporter(Guid syncPairId, IAppTransferProgressPublisher publisher)
-        {
-            _syncPairId = syncPairId;
-            _publisher = publisher ?? throw new ArgumentNullException(nameof(publisher));
-        }
 
         public void Report(CoreSyncTransferProgress value)
         {

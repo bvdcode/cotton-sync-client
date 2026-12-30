@@ -94,18 +94,12 @@ namespace Cotton.Sync.Tests
             }
         }
 
-        private class FakeRemoteTreeProgressCrawler : IRemoteTreeProgressCrawler
+        private class FakeRemoteTreeProgressCrawler(RemoteTreeSnapshot snapshot, params string[] progressPaths) : IRemoteTreeProgressCrawler
         {
-            private readonly RemoteTreeSnapshot _snapshot;
-            private readonly IReadOnlyList<string> _progressPaths;
-
-            public FakeRemoteTreeProgressCrawler(RemoteTreeSnapshot snapshot, params string[] progressPaths)
-            {
-                _snapshot = snapshot;
-                _progressPaths = progressPaths.Length == 0
+            private readonly RemoteTreeSnapshot _snapshot = snapshot;
+            private readonly IReadOnlyList<string> _progressPaths = progressPaths.Length == 0
                     ? snapshot.Files.Select(file => file.RelativePath).ToList()
                     : progressPaths.ToList();
-            }
 
             public Task<RemoteTreeSnapshot> CrawlAsync(Guid rootNodeId, CancellationToken cancellationToken = default)
             {
@@ -141,24 +135,16 @@ namespace Cotton.Sync.Tests
             }
         }
 
-        private class BlockingStreamingRemoteTreeCrawler : IRemoteTreeStreamingCrawler
+        private class BlockingStreamingRemoteTreeCrawler(
+            Guid rootNodeId,
+            IReadOnlyList<RemoteFileSnapshot> files,
+            RemoteTreeSnapshot? snapshotCrawlResult = null,
+            int? entriesExpected = null) : IRemoteTreeStreamingCrawler
         {
-            private readonly Guid _rootNodeId;
-            private readonly IReadOnlyList<RemoteFileSnapshot> _files;
-            private readonly RemoteTreeSnapshot? _snapshotCrawlResult;
-            private readonly int? _entriesExpected;
-
-            public BlockingStreamingRemoteTreeCrawler(
-                Guid rootNodeId,
-                IReadOnlyList<RemoteFileSnapshot> files,
-                RemoteTreeSnapshot? snapshotCrawlResult = null,
-                int? entriesExpected = null)
-            {
-                _rootNodeId = rootNodeId;
-                _files = files;
-                _snapshotCrawlResult = snapshotCrawlResult;
-                _entriesExpected = entriesExpected;
-            }
+            private readonly Guid _rootNodeId = rootNodeId;
+            private readonly IReadOnlyList<RemoteFileSnapshot> _files = files;
+            private readonly RemoteTreeSnapshot? _snapshotCrawlResult = snapshotCrawlResult;
+            private readonly int? _entriesExpected = entriesExpected;
 
             public TaskCompletionSource FirstPlaceholderStarted { get; } =
                 new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -245,21 +231,14 @@ namespace Cotton.Sync.Tests
             }
         }
 
-        private class StreamingRemoteTreeCrawler : IRemoteTreeStreamingCrawler
+        private class StreamingRemoteTreeCrawler(
+            Guid rootNodeId,
+            IReadOnlyList<RemoteFileSnapshot> files,
+            IReadOnlyList<RemoteDirectorySnapshot>? directories = null) : IRemoteTreeStreamingCrawler
         {
-            private readonly Guid _rootNodeId;
-            private readonly IReadOnlyList<RemoteFileSnapshot> _files;
-            private readonly IReadOnlyList<RemoteDirectorySnapshot> _directories;
-
-            public StreamingRemoteTreeCrawler(
-                Guid rootNodeId,
-                IReadOnlyList<RemoteFileSnapshot> files,
-                IReadOnlyList<RemoteDirectorySnapshot>? directories = null)
-            {
-                _rootNodeId = rootNodeId;
-                _files = files;
-                _directories = directories ?? [];
-            }
+            private readonly Guid _rootNodeId = rootNodeId;
+            private readonly IReadOnlyList<RemoteFileSnapshot> _files = files;
+            private readonly IReadOnlyList<RemoteDirectorySnapshot> _directories = directories ?? [];
 
             public int SnapshotCrawlCalls { get; private set; }
 

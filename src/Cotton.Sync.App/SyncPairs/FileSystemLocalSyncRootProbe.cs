@@ -10,17 +10,9 @@ namespace Cotton.Sync.App.SyncPairs
     /// <summary>
     /// Checks local sync roots using the host file system.
     /// </summary>
-    public class FileSystemLocalSyncRootProbe : ILocalSyncRootProbe
+    public class FileSystemLocalSyncRootProbe(ILogger<FileSystemLocalSyncRootProbe>? logger = null) : ILocalSyncRootProbe
     {
-        private readonly ILogger<FileSystemLocalSyncRootProbe> _logger;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="FileSystemLocalSyncRootProbe" /> class.
-        /// </summary>
-        public FileSystemLocalSyncRootProbe(ILogger<FileSystemLocalSyncRootProbe>? logger = null)
-        {
-            _logger = logger ?? NullLogger<FileSystemLocalSyncRootProbe>.Instance;
-        }
+        private readonly ILogger<FileSystemLocalSyncRootProbe> _logger = logger ?? NullLogger<FileSystemLocalSyncRootProbe>.Instance;
 
         /// <inheritdoc />
         public Task<bool> CanUseAsync(string localRootPath, CancellationToken cancellationToken = default)

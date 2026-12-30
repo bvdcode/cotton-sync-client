@@ -5,22 +5,16 @@ using Cotton.Sync.App.Runners;
 
 namespace Cotton.Sync.App.LocalChanges
 {
-    internal class PendingLocalSyncRequest
+    internal class PendingLocalSyncRequest(
+        CancellationTokenSource cancellation,
+        DateTimeOffset createdAt)
     {
         public const int MaxScopedChangedPaths = 1024;
         public const int MaxWindowsVirtualFilesScopedChangedPaths = 4_096;
 
-        public PendingLocalSyncRequest(
-            CancellationTokenSource cancellation,
-            DateTimeOffset createdAt)
-        {
-            Cancellation = cancellation;
-            CreatedAt = createdAt;
-        }
+        public CancellationTokenSource Cancellation { get; } = cancellation;
 
-        public CancellationTokenSource Cancellation { get; }
-
-        public DateTimeOffset CreatedAt { get; }
+        public DateTimeOffset CreatedAt { get; } = createdAt;
 
         public string ChangedPath { get; private set; } = string.Empty;
 

@@ -6,19 +6,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Cotton.Sync.State
 {
-    internal class SqliteSyncStateCompactor
+    internal class SqliteSyncStateCompactor(SyncStateDbContextFactory contextFactory)
     {
         private const long MinimumFreelistBytes = 4L * 1024 * 1024;
         private const double MinimumFreelistRatio = 0.25d;
         private const int MaintenanceTimeoutSeconds = 120;
         private const int CopyBatchSize = 500;
 
-        private readonly SyncStateDbContextFactory _contextFactory;
-
-        public SqliteSyncStateCompactor(SyncStateDbContextFactory contextFactory)
-        {
-            _contextFactory = contextFactory ?? throw new ArgumentNullException(nameof(contextFactory));
-        }
+        private readonly SyncStateDbContextFactory _contextFactory = contextFactory ?? throw new ArgumentNullException(nameof(contextFactory));
 
         public async Task TryCompactAsync(CancellationToken cancellationToken)
         {

@@ -13,33 +13,21 @@ namespace Cotton.Sync.App.Auth
     /// <summary>
     /// Implements browser app-code authentication through the Cotton SDK.
     /// </summary>
-    public class AppCodeBrowserAuthFlow : IAppCodeBrowserAuthFlow
+    public class AppCodeBrowserAuthFlow(
+        ICottonAuthClient authClient,
+        IPlatformCommandService platformCommands,
+        Func<TimeSpan, CancellationToken, Task>? delayAsync = null,
+        ILogger<AppCodeBrowserAuthFlow>? logger = null,
+        Func<DateTime>? utcNow = null) : IAppCodeBrowserAuthFlow
     {
         private static readonly TimeSpan DefaultPollDelay = TimeSpan.FromSeconds(2);
         private const int StartSessionMaxAttempts = 3;
 
-        private readonly ICottonAuthClient _authClient;
-        private readonly Func<TimeSpan, CancellationToken, Task> _delayAsync;
-        private readonly ILogger<AppCodeBrowserAuthFlow> _logger;
-        private readonly IPlatformCommandService _platformCommands;
-        private readonly Func<DateTime> _utcNow;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="AppCodeBrowserAuthFlow" /> class.
-        /// </summary>
-        public AppCodeBrowserAuthFlow(
-            ICottonAuthClient authClient,
-            IPlatformCommandService platformCommands,
-            Func<TimeSpan, CancellationToken, Task>? delayAsync = null,
-            ILogger<AppCodeBrowserAuthFlow>? logger = null,
-            Func<DateTime>? utcNow = null)
-        {
-            _authClient = authClient ?? throw new ArgumentNullException(nameof(authClient));
-            _platformCommands = platformCommands ?? throw new ArgumentNullException(nameof(platformCommands));
-            _delayAsync = delayAsync ?? Task.Delay;
-            _logger = logger ?? NullLogger<AppCodeBrowserAuthFlow>.Instance;
-            _utcNow = utcNow ?? (() => DateTime.UtcNow);
-        }
+        private readonly ICottonAuthClient _authClient = authClient ?? throw new ArgumentNullException(nameof(authClient));
+        private readonly Func<TimeSpan, CancellationToken, Task> _delayAsync = delayAsync ?? Task.Delay;
+        private readonly ILogger<AppCodeBrowserAuthFlow> _logger = logger ?? NullLogger<AppCodeBrowserAuthFlow>.Instance;
+        private readonly IPlatformCommandService _platformCommands = platformCommands ?? throw new ArgumentNullException(nameof(platformCommands));
+        private readonly Func<DateTime> _utcNow = utcNow ?? (() => DateTime.UtcNow);
 
         /// <inheritdoc />
         public async Task<AuthSession> SignInAsync(

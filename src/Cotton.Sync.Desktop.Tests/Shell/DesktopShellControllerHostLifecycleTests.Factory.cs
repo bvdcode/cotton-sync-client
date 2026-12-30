@@ -71,7 +71,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             string propertyName)
         {
             string archivePath = await controller.ExportDiagnosticsAsync();
-            using ZipArchive archive = ZipFile.OpenRead(archivePath);
+            await using ZipArchive archive = await ZipFile.OpenReadAsync(archivePath);
             string diagnosticsJson = ReadEntry(archive, "diagnostics.json");
             using JsonDocument document = JsonDocument.Parse(diagnosticsJson);
             return document.RootElement.GetProperty(propertyName).Clone();
@@ -118,14 +118,9 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 "Development fallback");
         }
 
-        private class QueueingDesktopSyncApplicationFactory : IDesktopSyncApplicationFactory
+        private class QueueingDesktopSyncApplicationFactory(params DesktopSyncApplicationHost[] hosts) : IDesktopSyncApplicationFactory
         {
-            private readonly Queue<DesktopSyncApplicationHost> _hosts;
-
-            public QueueingDesktopSyncApplicationFactory(params DesktopSyncApplicationHost[] hosts)
-            {
-                _hosts = new Queue<DesktopSyncApplicationHost>(hosts);
-            }
+            private readonly Queue<DesktopSyncApplicationHost> _hosts = new Queue<DesktopSyncApplicationHost>(hosts);
 
             public TransferBandwidth Bandwidth { get; } = new();
 

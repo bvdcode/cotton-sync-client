@@ -201,23 +201,16 @@ namespace Cotton.Sync.Desktop.Composition
             }
         }
 
-        internal class ConnectAttempt : IDisposable
+        internal class ConnectAttempt(IPAddress address, Socket socket, Task connectTask) : IDisposable
         {
             private readonly long _started = Stopwatch.GetTimestamp();
             private bool _completed;
 
-            public ConnectAttempt(IPAddress address, Socket socket, Task connectTask)
-            {
-                Address = address;
-                Socket = socket;
-                ConnectTask = connectTask;
-            }
+            public IPAddress Address { get; } = address;
 
-            public IPAddress Address { get; }
+            public Socket Socket { get; } = socket;
 
-            public Socket Socket { get; }
-
-            public Task ConnectTask { get; }
+            public Task ConnectTask { get; } = connectTask;
 
             public Task CleanupTask { get; private set; } = Task.CompletedTask;
 

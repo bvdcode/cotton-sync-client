@@ -3,18 +3,12 @@
 
 namespace Cotton.Sync.Desktop.Platform
 {
-    internal class WindowsVirtualFilesRootSafetyPolicy
+    internal class WindowsVirtualFilesRootSafetyPolicy(
+        Func<Environment.SpecialFolder, string>? getSpecialFolderPath = null,
+        Func<string>? getCurrentDirectory = null)
     {
-        private readonly Func<string> _getCurrentDirectory;
-        private readonly Func<Environment.SpecialFolder, string> _getSpecialFolderPath;
-
-        public WindowsVirtualFilesRootSafetyPolicy(
-            Func<Environment.SpecialFolder, string>? getSpecialFolderPath = null,
-            Func<string>? getCurrentDirectory = null)
-        {
-            _getSpecialFolderPath = getSpecialFolderPath ?? Environment.GetFolderPath;
-            _getCurrentDirectory = getCurrentDirectory ?? Directory.GetCurrentDirectory;
-        }
+        private readonly Func<string> _getCurrentDirectory = getCurrentDirectory ?? Directory.GetCurrentDirectory;
+        private readonly Func<Environment.SpecialFolder, string> _getSpecialFolderPath = getSpecialFolderPath ?? Environment.GetFolderPath;
 
         public WindowsVirtualFilesRootSafetyResult Validate(string localRootPath)
         {

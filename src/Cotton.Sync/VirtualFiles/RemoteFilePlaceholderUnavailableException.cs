@@ -8,26 +8,19 @@ namespace Cotton.Sync.VirtualFiles
     /// <summary>
     /// Indicates that a virtual-files placeholder cannot be created for a recoverable, user-actionable reason.
     /// </summary>
-    public class RemoteFilePlaceholderUnavailableException : Exception
+    public class RemoteFilePlaceholderUnavailableException(string relativePath, string reason) : Exception(CreateMessage(relativePath, reason))
     {
-        public RemoteFilePlaceholderUnavailableException(string relativePath, string reason)
-            : base(CreateMessage(relativePath, reason))
-        {
-            RelativePath = SyncPath.Normalize(relativePath);
-            Reason = string.IsNullOrWhiteSpace(reason)
-                ? "Virtual-files placeholder creation is unavailable."
-                : reason.Trim();
-        }
-
         /// <summary>
         /// Gets the normalized placeholder path.
         /// </summary>
-        public string RelativePath { get; }
+        public string RelativePath { get; } = SyncPath.Normalize(relativePath);
 
         /// <summary>
         /// Gets the user-actionable reason.
         /// </summary>
-        public string Reason { get; }
+        public string Reason { get; } = string.IsNullOrWhiteSpace(reason)
+                ? "Virtual-files placeholder creation is unavailable."
+                : reason.Trim();
 
         private static string CreateMessage(string relativePath, string reason)
         {

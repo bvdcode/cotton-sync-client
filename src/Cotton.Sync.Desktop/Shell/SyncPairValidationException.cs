@@ -5,15 +5,9 @@ using Cotton.Sync.App.SyncPairs;
 
 namespace Cotton.Sync.Desktop.Shell
 {
-    internal class SyncPairValidationException : Exception
+    internal class SyncPairValidationException(IReadOnlyList<SyncPairValidationError> errors) : Exception(CreateMessage(errors))
     {
-        public SyncPairValidationException(IReadOnlyList<SyncPairValidationError> errors)
-            : base(CreateMessage(errors))
-        {
-            Errors = errors ?? throw new ArgumentNullException(nameof(errors));
-        }
-
-        public IReadOnlyList<SyncPairValidationError> Errors { get; }
+        public IReadOnlyList<SyncPairValidationError> Errors { get; } = errors ?? throw new ArgumentNullException(nameof(errors));
 
         private static string CreateMessage(IReadOnlyList<SyncPairValidationError> errors)
         {

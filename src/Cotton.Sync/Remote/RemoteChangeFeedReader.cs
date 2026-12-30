@@ -12,19 +12,10 @@ namespace Cotton.Sync.Remote
     /// <summary>
     /// Reads durable remote changes through the SDK and stores per-pair checkpoints.
     /// </summary>
-    public class RemoteChangeFeedReader : IRemoteChangeFeedReader
+    public class RemoteChangeFeedReader(ICottonSyncClient syncClient, ISyncStateStore stateStore) : IRemoteChangeFeedReader
     {
-        private readonly ICottonSyncClient _syncClient;
-        private readonly ISyncStateStore _stateStore;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="RemoteChangeFeedReader" /> class.
-        /// </summary>
-        public RemoteChangeFeedReader(ICottonSyncClient syncClient, ISyncStateStore stateStore)
-        {
-            _syncClient = syncClient ?? throw new ArgumentNullException(nameof(syncClient));
-            _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
-        }
+        private readonly ICottonSyncClient _syncClient = syncClient ?? throw new ArgumentNullException(nameof(syncClient));
+        private readonly ISyncStateStore _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
 
         /// <inheritdoc />
         public async Task<RemoteChangeFeedBatch> ReadAsync(

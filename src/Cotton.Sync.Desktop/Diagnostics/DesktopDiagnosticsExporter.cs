@@ -56,7 +56,7 @@ namespace Cotton.Sync.Desktop.Diagnostics
             CancellationToken cancellationToken)
         {
             ZipArchiveEntry entry = archive.CreateEntry(DiagnosticsJsonEntryName);
-            await using Stream entryStream = entry.Open();
+            await using Stream entryStream = await entry.OpenAsync(cancellationToken).ConfigureAwait(false);
             DesktopDiagnosticsBundle exportBundle = options.IncludePrivateSupportData
                 ? bundle
                 : DesktopDiagnosticsPublicSanitizer.SanitizeBundle(paths, bundle);
@@ -120,7 +120,7 @@ namespace Cotton.Sync.Desktop.Diagnostics
             }
 
             ZipArchiveEntry entry = archive.CreateEntry(LogEntryPrefix + entryName);
-            await using Stream entryStream = entry.Open();
+            await using Stream entryStream = await entry.OpenAsync(cancellationToken).ConfigureAwait(false);
             string logContent;
             await using (FileStream sourceStream = new(
                 sourcePath,

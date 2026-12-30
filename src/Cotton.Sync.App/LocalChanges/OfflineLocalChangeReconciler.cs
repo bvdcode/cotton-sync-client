@@ -7,21 +7,14 @@ using Microsoft.Extensions.Logging;
 
 namespace Cotton.Sync.App.LocalChanges
 {
-    internal class OfflineLocalChangeReconciler
+    internal class OfflineLocalChangeReconciler(
+        ILocalOfflineChangeDetector detector,
+        SyncRequestConnectionRetry syncRequest,
+        ILogger logger)
     {
-        private readonly ILocalOfflineChangeDetector _detector;
-        private readonly ILogger _logger;
-        private readonly SyncRequestConnectionRetry _syncRequest;
-
-        public OfflineLocalChangeReconciler(
-            ILocalOfflineChangeDetector detector,
-            SyncRequestConnectionRetry syncRequest,
-            ILogger logger)
-        {
-            _detector = detector ?? throw new ArgumentNullException(nameof(detector));
-            _syncRequest = syncRequest ?? throw new ArgumentNullException(nameof(syncRequest));
-            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        }
+        private readonly ILocalOfflineChangeDetector _detector = detector ?? throw new ArgumentNullException(nameof(detector));
+        private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        private readonly SyncRequestConnectionRetry _syncRequest = syncRequest ?? throw new ArgumentNullException(nameof(syncRequest));
 
         public async Task ReconcileAsync(SyncPairSettings syncPair, CancellationToken cancellationToken)
         {

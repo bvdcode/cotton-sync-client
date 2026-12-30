@@ -123,14 +123,9 @@ namespace Cotton.Sync.Desktop.Tests.Startup
             };
         }
 
-        private class RecordingHttpHandler : HttpMessageHandler
+        private class RecordingHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> handler) : HttpMessageHandler
         {
-            private readonly Func<HttpRequestMessage, HttpResponseMessage> _handler;
-
-            public RecordingHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> handler)
-            {
-                _handler = handler;
-            }
+            private readonly Func<HttpRequestMessage, HttpResponseMessage> _handler = handler;
 
             public List<HttpRequestMessage> Requests { get; } = [];
 
@@ -181,14 +176,9 @@ namespace Cotton.Sync.Desktop.Tests.Startup
             }
         }
 
-        private class FakeAuthClient : ICottonAuthClient
+        private class FakeAuthClient(ICottonTokenStore tokenStore) : ICottonAuthClient
         {
-            private readonly ICottonTokenStore _tokenStore;
-
-            public FakeAuthClient(ICottonTokenStore tokenStore)
-            {
-                _tokenStore = tokenStore;
-            }
+            private readonly ICottonTokenStore _tokenStore = tokenStore;
 
             public int RefreshCalls { get; private set; }
 

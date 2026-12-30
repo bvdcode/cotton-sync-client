@@ -48,7 +48,7 @@ namespace Cotton.Sync.Tests.Local
                 Assert.That(!Directory.Exists(deletedRoot) || !Directory.EnumerateFileSystemEntries(deletedRoot).Any(), Is.True);
             });
             await writer.MoveDirectoryAsync(_root, "Docs", "Archive");
-            Assert.That(File.ReadAllText(Path.Combine(_root, "Archive", "open.txt")), Is.EqualTo("open"));
+            Assert.That(await File.ReadAllTextAsync(Path.Combine(_root, "Archive", "open.txt")), Is.EqualTo("open"));
         }
 
         private static void AssertUnavailable(Func<Task> operation)

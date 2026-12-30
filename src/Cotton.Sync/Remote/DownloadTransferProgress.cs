@@ -3,23 +3,16 @@
 
 namespace Cotton.Sync.Remote
 {
-    internal class DownloadTransferProgress : IProgress<long>
+    internal class DownloadTransferProgress(
+        IProgress<SyncTransferProgress> progress,
+        string relativePath,
+        long? totalBytes) : IProgress<long>
     {
-        private readonly IProgress<SyncTransferProgress> _progress;
-        private readonly string _relativePath;
-        private readonly long? _totalBytes;
+        private readonly IProgress<SyncTransferProgress> _progress = progress;
+        private readonly string _relativePath = relativePath;
+        private readonly long? _totalBytes = totalBytes;
         private readonly object _gate = new();
         private long _lastTransferredBytes;
-
-        public DownloadTransferProgress(
-            IProgress<SyncTransferProgress> progress,
-            string relativePath,
-            long? totalBytes)
-        {
-            _progress = progress;
-            _relativePath = relativePath;
-            _totalBytes = totalBytes;
-        }
 
         public long LastTransferredBytes
         {

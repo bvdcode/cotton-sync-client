@@ -3,16 +3,11 @@
 
 namespace Cotton.Sync.Remote
 {
-    internal class DownloadChunkProgress : IProgress<long>
+    internal class DownloadChunkProgress(Action<long> reportDelta) : IProgress<long>
     {
-        private readonly Action<long> _reportDelta;
+        private readonly Action<long> _reportDelta = reportDelta;
         private readonly object _gate = new();
         private long _reportedBytes;
-
-        public DownloadChunkProgress(Action<long> reportDelta)
-        {
-            _reportDelta = reportDelta;
-        }
 
         public void Report(long value)
         {

@@ -339,7 +339,7 @@ namespace Cotton.Sync.Tests
             WriteFile(sourcePath, localContent);
             string targetDirectoryPath = Path.Combine(_root, targetPath.Replace('/', Path.DirectorySeparatorChar));
             Directory.CreateDirectory(targetDirectoryPath);
-            File.WriteAllText(Path.Combine(targetDirectoryPath, "local-child.txt"), "local child");
+            await File.WriteAllTextAsync(Path.Combine(targetDirectoryPath, "local-child.txt"), "local child");
             LocalFileSnapshot local = LocalFile(sourcePath, localContent);
             NodeFileManifestDto remote = RemoteFile(
                 targetPath,

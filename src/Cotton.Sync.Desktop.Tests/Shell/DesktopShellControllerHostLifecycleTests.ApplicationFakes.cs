@@ -101,14 +101,9 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             }
         }
 
-        private class FakeSyncApplicationService : ISyncApplicationService
+        private class FakeSyncApplicationService(ICottonTokenStore tokenStore) : ISyncApplicationService
         {
-            private readonly ICottonTokenStore _tokenStore;
-
-            public FakeSyncApplicationService(ICottonTokenStore tokenStore)
-            {
-                _tokenStore = tokenStore;
-            }
+            private readonly ICottonTokenStore _tokenStore = tokenStore;
 
             public int RestoreSessionCalls { get; private set; }
 

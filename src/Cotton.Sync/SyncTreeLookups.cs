@@ -7,30 +7,21 @@ using Cotton.Sync.Remote;
 
 namespace Cotton.Sync
 {
-    internal class SyncTreeLookups
+    internal class SyncTreeLookups(
+        Dictionary<string, LocalDirectorySnapshot> localDirectoriesByPath,
+        Dictionary<string, RemoteDirectorySnapshot> remoteDirectoriesByPath,
+        Dictionary<string, LocalFileSnapshot> localFilesByPath,
+        Dictionary<string, RemoteFileSnapshot> remoteFilesByPath,
+        NodeDto remoteRootNode)
     {
-        public SyncTreeLookups(
-            Dictionary<string, LocalDirectorySnapshot> localDirectoriesByPath,
-            Dictionary<string, RemoteDirectorySnapshot> remoteDirectoriesByPath,
-            Dictionary<string, LocalFileSnapshot> localFilesByPath,
-            Dictionary<string, RemoteFileSnapshot> remoteFilesByPath,
-            NodeDto remoteRootNode)
-        {
-            LocalDirectoriesByPath = localDirectoriesByPath;
-            RemoteDirectoriesByPath = remoteDirectoriesByPath;
-            LocalFilesByPath = localFilesByPath;
-            RemoteFilesByPath = remoteFilesByPath;
-            RemoteRootNode = remoteRootNode;
-        }
+        public Dictionary<string, LocalDirectorySnapshot> LocalDirectoriesByPath { get; } = localDirectoriesByPath;
 
-        public Dictionary<string, LocalDirectorySnapshot> LocalDirectoriesByPath { get; }
+        public Dictionary<string, RemoteDirectorySnapshot> RemoteDirectoriesByPath { get; } = remoteDirectoriesByPath;
 
-        public Dictionary<string, RemoteDirectorySnapshot> RemoteDirectoriesByPath { get; }
+        public Dictionary<string, LocalFileSnapshot> LocalFilesByPath { get; } = localFilesByPath;
 
-        public Dictionary<string, LocalFileSnapshot> LocalFilesByPath { get; }
+        public Dictionary<string, RemoteFileSnapshot> RemoteFilesByPath { get; } = remoteFilesByPath;
 
-        public Dictionary<string, RemoteFileSnapshot> RemoteFilesByPath { get; }
-
-        public NodeDto RemoteRootNode { get; }
+        public NodeDto RemoteRootNode { get; } = remoteRootNode;
     }
 }

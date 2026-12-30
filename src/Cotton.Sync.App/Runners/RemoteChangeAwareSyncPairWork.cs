@@ -11,26 +11,15 @@ namespace Cotton.Sync.App.Runners
     /// <summary>
     /// Wraps sync pair work with durable remote change-feed checkpoint handling.
     /// </summary>
-    public partial class RemoteChangeAwareSyncPairWork : ISyncPairWork
+    public partial class RemoteChangeAwareSyncPairWork(
+        ISyncPairWork inner,
+        IRemoteChangeFeedReader remoteChanges,
+        ISyncStateStore? stateStore = null) : ISyncPairWork
     {
-        private readonly ISyncPairWork _inner;
-        private readonly IRemoteChangeFeedReader _remoteChanges;
-        private readonly RemoteChangeScopedSyncPlanner? _scopedSyncPlanner;
-        private readonly ISyncStateStore? _stateStore;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="RemoteChangeAwareSyncPairWork" /> class.
-        /// </summary>
-        public RemoteChangeAwareSyncPairWork(
-            ISyncPairWork inner,
-            IRemoteChangeFeedReader remoteChanges,
-            ISyncStateStore? stateStore = null)
-        {
-            _inner = inner ?? throw new ArgumentNullException(nameof(inner));
-            _remoteChanges = remoteChanges ?? throw new ArgumentNullException(nameof(remoteChanges));
-            _stateStore = stateStore;
-            _scopedSyncPlanner = stateStore is null ? null : new RemoteChangeScopedSyncPlanner(stateStore);
-        }
+        private readonly ISyncPairWork _inner = inner ?? throw new ArgumentNullException(nameof(inner));
+        private readonly IRemoteChangeFeedReader _remoteChanges = remoteChanges ?? throw new ArgumentNullException(nameof(remoteChanges));
+        private readonly RemoteChangeScopedSyncPlanner? _scopedSyncPlanner = stateStore is null ? null : new RemoteChangeScopedSyncPlanner(stateStore);
+        private readonly ISyncStateStore? _stateStore = stateStore;
 
         /// <inheritdoc />
         public async Task RunOnceAsync(SyncPairSettings syncPair, CancellationToken cancellationToken = default)

@@ -11,26 +11,16 @@ namespace Cotton.Sync.App.LocalChanges
     /// <summary>
     /// Compares a metadata-only local snapshot with durable sync state after a watcher gap.
     /// </summary>
-    public class LocalOfflineChangeDetector : ILocalOfflineChangeDetector
+    public class LocalOfflineChangeDetector(
+        ILocalFileMetadataTreeLookupScanner localScanner,
+        ISyncStateStore stateStore,
+        ILocalProviderFileMarker? providerFileMarker = null) : ILocalOfflineChangeDetector
     {
         private static readonly StringComparer PathComparer = StringComparer.OrdinalIgnoreCase;
 
-        private readonly ILocalFileMetadataTreeLookupScanner _localScanner;
-        private readonly ISyncStateStore _stateStore;
-        private readonly ILocalProviderFileMarker? _providerFileMarker;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="LocalOfflineChangeDetector" /> class.
-        /// </summary>
-        public LocalOfflineChangeDetector(
-            ILocalFileMetadataTreeLookupScanner localScanner,
-            ISyncStateStore stateStore,
-            ILocalProviderFileMarker? providerFileMarker = null)
-        {
-            _localScanner = localScanner ?? throw new ArgumentNullException(nameof(localScanner));
-            _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
-            _providerFileMarker = providerFileMarker;
-        }
+        private readonly ILocalFileMetadataTreeLookupScanner _localScanner = localScanner ?? throw new ArgumentNullException(nameof(localScanner));
+        private readonly ISyncStateStore _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
+        private readonly ILocalProviderFileMarker? _providerFileMarker = providerFileMarker;
 
         /// <inheritdoc />
         public async Task<SyncRunRequest?> DetectAsync(

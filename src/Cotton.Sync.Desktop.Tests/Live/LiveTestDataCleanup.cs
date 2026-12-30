@@ -33,7 +33,7 @@ namespace Cotton.Sync.Desktop.Tests.Live
             long before = await ReadUsedBytesAsync(cancellationToken);
             await ClearCoreAsync(null, cancellationToken);
             long after = await ReadUsedBytesAsync(cancellationToken);
-            TestContext.Progress.WriteLine($"Abandoned test cleanup: before={before}, after={after}, reclaimed={before - after} bytes.");
+            await TestContext.Progress.WriteLineAsync($"Abandoned test cleanup: before={before}, after={after}, reclaimed={before - after} bytes.");
         }
 
         public Task ClearAsync(Guid namespaceId, CancellationToken cancellationToken)
@@ -71,7 +71,7 @@ namespace Cotton.Sync.Desktop.Tests.Live
                 }
                 else
                 {
-                    TestContext.Progress.WriteLine("Preserved a release namespace with an unrecognized layout.");
+                    await TestContext.Progress.WriteLineAsync("Preserved a release namespace with an unrecognized layout.");
                 }
             }
         }
@@ -122,7 +122,7 @@ namespace Cotton.Sync.Desktop.Tests.Live
             {
                 await client.Nodes.DeleteAsync(folder.Id, skipTrash: true, cancellationToken);
             }
-            TestContext.Progress.WriteLine($"Test data cleanup: {folders.Count} namespaces/folders and {files.Count} trashed files.");
+            await TestContext.Progress.WriteLineAsync($"Test data cleanup: {folders.Count} namespaces/folders and {files.Count} trashed files.");
         }
 
         private async Task CollectTrashAsync(Guid? namespaceId, List<NodeDto> folders,
@@ -161,7 +161,7 @@ namespace Cotton.Sync.Desktop.Tests.Live
             using JsonDocument quota = await GetAsync<JsonDocument>("api/v1/users/me/storage-quota", cancellationToken);
             long used = quota.RootElement.GetProperty("usedBytes").GetInt64();
             JsonElement available = quota.RootElement.GetProperty("availableBytes");
-            TestContext.Progress.WriteLine($"Test-account storage: used={used}, available={available}, required={requiredBytes} bytes.");
+            await TestContext.Progress.WriteLineAsync($"Test-account storage: used={used}, available={available}, required={requiredBytes} bytes.");
             if (available.ValueKind != JsonValueKind.Null && available.GetInt64() < requiredBytes)
             {
                 throw new InvalidOperationException("The test account does not have enough quota for this scenario.");
@@ -266,7 +266,7 @@ namespace Cotton.Sync.Desktop.Tests.Live
                 catch (HttpRequestException exception) when (exception.StatusCode is null
                     && attempt < ReadAttempts && !cancellationToken.IsCancellationRequested)
                 {
-                    TestContext.Progress.WriteLine($"Test-account GET {path} lost its connection; "
+                    await TestContext.Progress.WriteLineAsync($"Test-account GET {path} lost its connection; "
                         + $"retrying attempt {attempt + 1} of {ReadAttempts}: {exception.Message}");
                     await Task.Delay(ReadRetryDelay, cancellationToken);
                     continue;

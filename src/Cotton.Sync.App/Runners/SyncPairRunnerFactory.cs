@@ -10,24 +10,14 @@ namespace Cotton.Sync.App.Runners
     /// <summary>
     /// Creates sync pair runners using a shared sync-work adapter.
     /// </summary>
-    public class SyncPairRunnerFactory : ISyncPairRunnerFactory
+    public class SyncPairRunnerFactory(
+        ISyncPairWork work,
+        SyncPairRunnerRetryOptions? retryOptions = null,
+        ILoggerFactory? loggerFactory = null) : ISyncPairRunnerFactory
     {
-        private readonly SyncPairRunnerRetryOptions _retryOptions;
-        private readonly ILoggerFactory _loggerFactory;
-        private readonly ISyncPairWork _work;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="SyncPairRunnerFactory" /> class.
-        /// </summary>
-        public SyncPairRunnerFactory(
-            ISyncPairWork work,
-            SyncPairRunnerRetryOptions? retryOptions = null,
-            ILoggerFactory? loggerFactory = null)
-        {
-            _work = work ?? throw new ArgumentNullException(nameof(work));
-            _retryOptions = (retryOptions ?? SyncPairRunnerRetryOptions.Default).Normalize();
-            _loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
-        }
+        private readonly SyncPairRunnerRetryOptions _retryOptions = (retryOptions ?? SyncPairRunnerRetryOptions.Default).Normalize();
+        private readonly ILoggerFactory _loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
+        private readonly ISyncPairWork _work = work ?? throw new ArgumentNullException(nameof(work));
 
         /// <inheritdoc />
         public ISyncPairRunner Create(SyncPairSettings syncPair)

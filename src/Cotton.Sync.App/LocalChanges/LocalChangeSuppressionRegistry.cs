@@ -3,27 +3,19 @@
 
 namespace Cotton.Sync.App.LocalChanges
 {
-    internal class LocalChangeSuppressionRegistry
+    internal class LocalChangeSuppressionRegistry(
+        TimeSpan entryLifetime,
+        int eventBudget,
+        int maxEntriesPerPair,
+        TimeProvider timeProvider)
     {
         private readonly Dictionary<Guid, Dictionary<string, LocalChangeSuppressionEntry>> _entriesByPair = [];
-        private readonly int _eventBudget;
-        private readonly TimeSpan _entryLifetime;
-        private readonly int _maxEntriesPerPair;
+        private readonly int _eventBudget = eventBudget;
+        private readonly TimeSpan _entryLifetime = entryLifetime;
+        private readonly int _maxEntriesPerPair = maxEntriesPerPair;
         private readonly Dictionary<Guid, ProviderWriteBurstScope> _providerWriteBurstsByPair = [];
-        private readonly TimeProvider _timeProvider;
+        private readonly TimeProvider _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         private int _registrationCount;
-
-        public LocalChangeSuppressionRegistry(
-            TimeSpan entryLifetime,
-            int eventBudget,
-            int maxEntriesPerPair,
-            TimeProvider timeProvider)
-        {
-            _entryLifetime = entryLifetime;
-            _eventBudget = eventBudget;
-            _maxEntriesPerPair = maxEntriesPerPair;
-            _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
-        }
 
         public DateTimeOffset UtcNow => _timeProvider.GetUtcNow();
 

@@ -12,14 +12,9 @@ namespace Cotton.Sync.App.Tests.Runners
 {
     public partial class RemoteChangeAwareSyncPairWorkTests
     {
-        private class FakeRemoteChangeFeedReader : IRemoteChangeFeedReader
+        private class FakeRemoteChangeFeedReader(params RemoteChangeFeedBatch[] batches) : IRemoteChangeFeedReader
         {
-            private readonly Queue<RemoteChangeFeedBatch> _batches;
-
-            public FakeRemoteChangeFeedReader(params RemoteChangeFeedBatch[] batches)
-            {
-                _batches = new Queue<RemoteChangeFeedBatch>(batches);
-            }
+            private readonly Queue<RemoteChangeFeedBatch> _batches = new Queue<RemoteChangeFeedBatch>(batches);
 
             public List<string> ReadSyncPairIds { get; } = [];
 

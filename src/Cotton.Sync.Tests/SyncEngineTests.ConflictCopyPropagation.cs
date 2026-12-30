@@ -16,7 +16,7 @@ namespace Cotton.Sync.Tests
             const string relativePath = "Project";
             string directoryPath = Path.Combine(_root, relativePath);
             Directory.CreateDirectory(directoryPath);
-            File.WriteAllText(Path.Combine(directoryPath, "work.txt"), "local work");
+            await File.WriteAllTextAsync(Path.Combine(directoryPath, "work.txt"), "local work");
             NodeFileManifestDto remote = RemoteFile(relativePath, HashText("remote"), sizeBytes: 6);
             FakeRemoteFileSynchronizer remoteFiles = new()
             {

@@ -44,14 +44,9 @@ namespace Cotton.Sync.Tests
             }
         }
 
-        private class RecordingProgress<T> : IProgress<T>
+        private class RecordingProgress<T>(Action<T>? onReport = null) : IProgress<T>
         {
-            private readonly Action<T>? _onReport;
-
-            public RecordingProgress(Action<T>? onReport = null)
-            {
-                _onReport = onReport;
-            }
+            private readonly Action<T>? _onReport = onReport;
 
             public List<T> Values { get; } = [];
 
@@ -193,14 +188,9 @@ namespace Cotton.Sync.Tests
                     LocalLastWriteUtc));
             }
 
-            private class PopulationLease : IDisposable
+            private class PopulationLease(SyncEngineTests.FakeRemoteFilePlaceholderWriter owner) : IDisposable
             {
-                private FakeRemoteFilePlaceholderWriter? _owner;
-
-                public PopulationLease(FakeRemoteFilePlaceholderWriter owner)
-                {
-                    _owner = owner;
-                }
+                private FakeRemoteFilePlaceholderWriter? _owner = owner;
 
                 public void Dispose()
                 {
@@ -213,21 +203,15 @@ namespace Cotton.Sync.Tests
             }
         }
 
-        private class SignalingRemoteFilePlaceholderWriter : IRemoteFilePlaceholderWriter
+        private class SignalingRemoteFilePlaceholderWriter(
+            TaskCompletionSource firstPlaceholderStarted,
+            SyncPlaceholderHydrationState hydrationState = SyncPlaceholderHydrationState.RemoteOnly) : IRemoteFilePlaceholderWriter
         {
             private static readonly byte[] PlaceholderIdentity = [0x43, 0x4F, 0x54, 0x54, 0x4F, 0x4E];
             private readonly object _requestsLock = new();
-            private readonly TaskCompletionSource _firstPlaceholderStarted;
+            private readonly TaskCompletionSource _firstPlaceholderStarted = firstPlaceholderStarted;
 
-            private readonly SyncPlaceholderHydrationState _hydrationState;
-
-            public SignalingRemoteFilePlaceholderWriter(
-                TaskCompletionSource firstPlaceholderStarted,
-                SyncPlaceholderHydrationState hydrationState = SyncPlaceholderHydrationState.RemoteOnly)
-            {
-                _firstPlaceholderStarted = firstPlaceholderStarted;
-                _hydrationState = hydrationState;
-            }
+            private readonly SyncPlaceholderHydrationState _hydrationState = hydrationState;
 
             public List<RemoteFilePlaceholderRequest> Requests { get; } = [];
 

@@ -24,7 +24,7 @@ namespace Cotton.Sync.Cli.Tests
             const string relativePath = "soak.txt";
             byte[] content = Encoding.UTF8.GetBytes("hello from sync soak");
             string localFilePath = Path.Combine(localRoot, relativePath);
-            File.WriteAllBytes(localFilePath, content);
+            await File.WriteAllBytesAsync(localFilePath, content);
             File.SetLastWriteTimeUtc(localFilePath, new DateTime(2026, 6, 4, 12, 0, 0, DateTimeKind.Utc));
             string contentHash = Convert.ToHexStringLower(SHA256.HashData(content));
             string databasePath = Path.Combine(_tempDirectory, "sync-soak-state.db");
@@ -105,7 +105,7 @@ namespace Cotton.Sync.Cli.Tests
             const string relativePath = "soak-browser.txt";
             byte[] content = Encoding.UTF8.GetBytes("hello from browser sync soak");
             string localFilePath = Path.Combine(localRoot, relativePath);
-            File.WriteAllBytes(localFilePath, content);
+            await File.WriteAllBytesAsync(localFilePath, content);
             File.SetLastWriteTimeUtc(localFilePath, new DateTime(2026, 6, 4, 12, 0, 0, DateTimeKind.Utc));
             string contentHash = Convert.ToHexStringLower(SHA256.HashData(content));
             string databasePath = Path.Combine(_tempDirectory, "sync-soak-browser-state.db");
@@ -173,7 +173,7 @@ namespace Cotton.Sync.Cli.Tests
             const string relativePath = "soak-failing.txt";
             byte[] content = Encoding.UTF8.GetBytes("unexpected content hash");
             string localFilePath = Path.Combine(localRoot, relativePath);
-            File.WriteAllBytes(localFilePath, content);
+            await File.WriteAllBytesAsync(localFilePath, content);
             File.SetLastWriteTimeUtc(localFilePath, new DateTime(2026, 6, 4, 12, 0, 0, DateTimeKind.Utc));
             string databasePath = Path.Combine(_tempDirectory, "sync-soak-failing-state.db");
             string syncPairId = Guid.NewGuid().ToString("D");
@@ -251,7 +251,7 @@ namespace Cotton.Sync.Cli.Tests
             const string relativePath = "soak-non-converged.txt";
             byte[] content = Encoding.UTF8.GetBytes("remote never reports this file");
             string localFilePath = Path.Combine(localRoot, relativePath);
-            File.WriteAllBytes(localFilePath, content);
+            await File.WriteAllBytesAsync(localFilePath, content);
             File.SetLastWriteTimeUtc(localFilePath, new DateTime(2026, 6, 4, 12, 0, 0, DateTimeKind.Utc));
             string contentHash = Convert.ToHexStringLower(SHA256.HashData(content));
             string databasePath = Path.Combine(_tempDirectory, "sync-soak-non-converged-state.db");
@@ -314,7 +314,7 @@ namespace Cotton.Sync.Cli.Tests
             const string relativePath = "soak-two-client.txt";
             byte[] content = Encoding.UTF8.GetBytes("hello from client A");
             string firstLocalFilePath = Path.Combine(firstLocalRoot, relativePath);
-            File.WriteAllBytes(firstLocalFilePath, content);
+            await File.WriteAllBytesAsync(firstLocalFilePath, content);
             File.SetLastWriteTimeUtc(firstLocalFilePath, new DateTime(2026, 6, 4, 12, 0, 0, DateTimeKind.Utc));
             string contentHash = Convert.ToHexStringLower(SHA256.HashData(content));
             string firstDatabasePath = Path.Combine(_tempDirectory, "sync-soak-two-client-a.db");

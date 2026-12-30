@@ -62,7 +62,7 @@ namespace Cotton.Sync.Tests.Local
             string temporaryDirectory = Path.Combine(_root, ".cotton-sync", "tmp");
             Directory.CreateDirectory(temporaryDirectory);
             string staleDownload = Path.Combine(temporaryDirectory, "stale.download");
-            File.WriteAllText(staleDownload, "partial", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            await File.WriteAllTextAsync(staleDownload, "partial", new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
             AtomicLocalFileSyncWriter writer = new AtomicLocalFileSyncWriter();
 
             await writer.WriteFileAsync(

@@ -3,20 +3,13 @@
 
 namespace Cotton.Sync.App.LocalChanges
 {
-    internal class ProviderWriteBurstScope
+    internal class ProviderWriteBurstScope(string rootPath)
     {
-        public ProviderWriteBurstScope(string rootPath)
-        {
-            RootPath = rootPath;
-            ActiveCount = 1;
-            ExpiresAt = DateTimeOffset.MaxValue;
-        }
+        public string RootPath { get; set; } = rootPath;
 
-        public string RootPath { get; set; }
+        public int ActiveCount { get; set; } = 1;
 
-        public int ActiveCount { get; set; }
-
-        public DateTimeOffset ExpiresAt { get; set; }
+        public DateTimeOffset ExpiresAt { get; set; } = DateTimeOffset.MaxValue;
 
         public HashSet<string> RegisteredPathKeys { get; } = new(StringComparer.OrdinalIgnoreCase);
     }

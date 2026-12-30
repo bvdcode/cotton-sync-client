@@ -134,7 +134,7 @@ namespace Cotton.Sync.Tests.Local
                 await Task.WhenAll(commit, save);
 
                 Assert.That(
-                    new[] { File.ReadAllText(targetPath), File.ReadAllText(recoveryPath) },
+                    new[] { await File.ReadAllTextAsync(targetPath), await File.ReadAllTextAsync(recoveryPath) },
                     Is.EqualTo(new[] { "remote", "local edit" }).Or.EqualTo(new[] { "local edit", "original" }));
             }
         }

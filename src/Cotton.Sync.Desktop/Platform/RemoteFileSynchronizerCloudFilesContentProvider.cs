@@ -6,14 +6,9 @@ using Cotton.Sync.Remote;
 
 namespace Cotton.Sync.Desktop.Platform
 {
-    internal class RemoteFileSynchronizerCloudFilesContentProvider : IWindowsCloudFilesRemoteContentProvider
+    internal class RemoteFileSynchronizerCloudFilesContentProvider(IRemoteFileSynchronizer remoteFiles) : IWindowsCloudFilesRemoteContentProvider
     {
-        private readonly IRemoteFileSynchronizer _remoteFiles;
-
-        public RemoteFileSynchronizerCloudFilesContentProvider(IRemoteFileSynchronizer remoteFiles)
-        {
-            _remoteFiles = remoteFiles ?? throw new ArgumentNullException(nameof(remoteFiles));
-        }
+        private readonly IRemoteFileSynchronizer _remoteFiles = remoteFiles ?? throw new ArgumentNullException(nameof(remoteFiles));
 
         public Task DownloadAsync(
             WindowsCloudFilesPlaceholderIdentity identity,

@@ -6,17 +6,10 @@ namespace Cotton.Sync
     /// <summary>
     /// Represents a remote folder move blocked by an independently existing local folder.
     /// </summary>
-    public class SyncDirectoryMoveConflictException : IOException
+    public class SyncDirectoryMoveConflictException(string sourcePath, string targetPath) : IOException($"Cloud folder '{sourcePath}' moved to '{targetPath}', but the destination already exists locally. Both local folders were kept. Resolve the folder collision, then retry sync.")
     {
-        public SyncDirectoryMoveConflictException(string sourcePath, string targetPath)
-            : base($"Cloud folder '{sourcePath}' moved to '{targetPath}', but the destination already exists locally. Both local folders were kept. Resolve the folder collision, then retry sync.")
-        {
-            SourcePath = sourcePath;
-            TargetPath = targetPath;
-        }
+        public string SourcePath { get; } = sourcePath;
 
-        public string SourcePath { get; }
-
-        public string TargetPath { get; }
+        public string TargetPath { get; } = targetPath;
     }
 }

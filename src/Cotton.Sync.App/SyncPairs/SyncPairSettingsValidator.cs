@@ -8,14 +8,9 @@ namespace Cotton.Sync.App.SyncPairs
     /// <summary>
     /// Validates sync-pair settings before they are persisted or used by the sync supervisor.
     /// </summary>
-    public class SyncPairSettingsValidator
+    public class SyncPairSettingsValidator(SyncPairModeCapabilitySnapshot? modeCapabilities = null)
     {
-        private readonly SyncPairModeCapabilitySnapshot _modeCapabilities;
-
-        public SyncPairSettingsValidator(SyncPairModeCapabilitySnapshot? modeCapabilities = null)
-        {
-            _modeCapabilities = modeCapabilities ?? SyncPairModeCapabilitySnapshot.FullMirrorOnly;
-        }
+        private readonly SyncPairModeCapabilitySnapshot _modeCapabilities = modeCapabilities ?? SyncPairModeCapabilitySnapshot.FullMirrorOnly;
 
         /// <summary>
         /// Validates a set of sync-pair settings.

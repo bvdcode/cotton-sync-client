@@ -32,7 +32,7 @@ namespace Cotton.Sync.Tests.Local
         {
             LocalFileSnapshot expected = await SnapshotAsync();
             File.Move(_target, _preserved);
-            File.WriteAllText(_preserved, "modified");
+            await File.WriteAllTextAsync(_preserved, "modified");
             File.SetLastWriteTimeUtc(_preserved, expected.LastWriteUtc);
 
             Assert.ThrowsAsync<LocalFileUnavailableException>(() => CompleteAsync(expected));
@@ -50,7 +50,7 @@ namespace Cotton.Sync.Tests.Local
             LocalFileSnapshot expected = await SnapshotAsync();
             File.Move(_target, _preserved);
             using CancellationTokenSource cancellation = new();
-            cancellation.Cancel();
+            await cancellation.CancelAsync();
 
             Assert.ThrowsAsync<OperationCanceledException>(() => CompleteAsync(expected, cancellation.Token));
 
@@ -66,9 +66,9 @@ namespace Cotton.Sync.Tests.Local
         {
             LocalFileSnapshot expected = await SnapshotAsync();
             File.Move(_target, _preserved);
-            File.WriteAllText(_preserved, "modified");
+            await File.WriteAllTextAsync(_preserved, "modified");
             File.SetLastWriteTimeUtc(_preserved, expected.LastWriteUtc);
-            File.WriteAllText(_target, "new target");
+            await File.WriteAllTextAsync(_target, "new target");
 
             LocalFileUnavailableException? exception = Assert.ThrowsAsync<LocalFileUnavailableException>(() => CompleteAsync(expected));
 
@@ -99,7 +99,7 @@ namespace Cotton.Sync.Tests.Local
         public async Task DeleteFileAsync_RestoredContentLeavesNoEmptyQuarantineTree()
         {
             LocalFileSnapshot expected = await SnapshotAsync();
-            File.WriteAllText(_target, "modified");
+            await File.WriteAllTextAsync(_target, "modified");
             File.SetLastWriteTimeUtc(_target, expected.LastWriteUtc);
             AtomicLocalFileSyncWriter writer = new();
 
@@ -125,7 +125,7 @@ namespace Cotton.Sync.Tests.Local
 
             Assert.ThrowsAsync<LocalFileUnavailableException>(() => CompleteAsync(expected));
 
-            Assert.That(File.ReadAllText(_target), Is.EqualTo("original"));
+            Assert.That(await File.ReadAllTextAsync(_target), Is.EqualTo("original"));
         }
 
         [Test]
@@ -149,7 +149,7 @@ namespace Cotton.Sync.Tests.Local
                 Assert.ThrowsAsync<LocalFileUnavailableException>(() => CompleteAsync(expected));
             }
 
-            Assert.That(File.ReadAllText(_target), Is.EqualTo("original"));
+            Assert.That(await File.ReadAllTextAsync(_target), Is.EqualTo("original"));
         }
 
         private async Task<LocalFileSnapshot> SnapshotAsync()

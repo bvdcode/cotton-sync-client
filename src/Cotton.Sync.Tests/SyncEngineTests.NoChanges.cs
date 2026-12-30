@@ -60,7 +60,7 @@ namespace Cotton.Sync.Tests
 
             string fullPath = Path.Combine(_root, relativePath.Replace('/', Path.DirectorySeparatorChar));
             string replacementPath = fullPath + ".replacement";
-            File.WriteAllText(replacementPath, content);
+            await File.WriteAllTextAsync(replacementPath, content);
             File.Move(replacementPath, fullPath, overwrite: true);
 
             SyncRunResult result = await engine.RunOnceAsync(Pair());

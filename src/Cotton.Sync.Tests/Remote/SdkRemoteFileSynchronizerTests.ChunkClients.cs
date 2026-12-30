@@ -34,15 +34,10 @@ namespace Cotton.Sync.Tests.Remote
             }
         }
 
-        private class SignalingProgress<T> : IProgress<T>
+        private class SignalingProgress<T>(Func<T, bool> matches) : IProgress<T>
         {
-            private readonly Func<T, bool> _matches;
+            private readonly Func<T, bool> _matches = matches;
             private readonly TaskCompletionSource<T> _match = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-            public SignalingProgress(Func<T, bool> matches)
-            {
-                _matches = matches;
-            }
 
             public void Report(T value)
             {
@@ -58,16 +53,11 @@ namespace Cotton.Sync.Tests.Remote
             }
         }
 
-        private class FakeCottonCloudClient : ICottonCloudClient
+        private class FakeCottonCloudClient(int chunkSizeBytes) : ICottonCloudClient
         {
-            public FakeCottonCloudClient(int chunkSizeBytes)
-            {
-                SettingsClient = new FakeSettingsClient(chunkSizeBytes);
-            }
-
             public ICottonAuthClient Auth => throw new NotSupportedException();
 
-            public FakeSettingsClient SettingsClient { get; }
+            public FakeSettingsClient SettingsClient { get; } = new FakeSettingsClient(chunkSizeBytes);
 
             public FakeChunkClient ChunksClient { get; } = new();
 
@@ -95,14 +85,9 @@ namespace Cotton.Sync.Tests.Remote
             }
         }
 
-        private class FakeSettingsClient : ICottonSettingsClient
+        private class FakeSettingsClient(int chunkSizeBytes) : ICottonSettingsClient
         {
-            private readonly int _chunkSizeBytes;
-
-            public FakeSettingsClient(int chunkSizeBytes)
-            {
-                _chunkSizeBytes = chunkSizeBytes;
-            }
+            private readonly int _chunkSizeBytes = chunkSizeBytes;
 
             public int Calls { get; private set; }
 

@@ -5,16 +5,10 @@ using Cotton.Sync.Remote;
 
 namespace Cotton.Sync
 {
-    internal class RemoteTreeScanProgressReporter : IProgress<RemoteTreeScanProgress>
+    internal class RemoteTreeScanProgressReporter(SyncRunOptions options, DateTime startedAtUtc) : IProgress<RemoteTreeScanProgress>
     {
-        private readonly SyncRunOptions _options;
-        private readonly DateTime _startedAtUtc;
-
-        public RemoteTreeScanProgressReporter(SyncRunOptions options, DateTime startedAtUtc)
-        {
-            _options = options;
-            _startedAtUtc = startedAtUtc;
-        }
+        private readonly SyncRunOptions _options = options;
+        private readonly DateTime _startedAtUtc = startedAtUtc;
 
         public void Report(RemoteTreeScanProgress value)
         {

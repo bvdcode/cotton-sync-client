@@ -5,27 +5,20 @@ using Cotton.Sync.VirtualFiles;
 
 namespace Cotton.Sync.Cli
 {
-    internal class SyncCliRunProgressWriter : IProgress<SyncRunProgress>
+    internal class SyncCliRunProgressWriter(
+        TextWriter output,
+        TimeSpan? minimumFirstReportElapsed = null,
+        TimeSpan? minimumReportInterval = null) : IProgress<SyncRunProgress>
     {
         private static readonly TimeSpan DefaultMinimumFirstReportElapsed = TimeSpan.FromSeconds(5);
         private static readonly TimeSpan DefaultMinimumReportInterval = TimeSpan.FromSeconds(5);
         private readonly object _gate = new();
-        private readonly TextWriter _output;
-        private readonly TimeSpan _minimumFirstReportElapsed;
-        private readonly TimeSpan _minimumReportInterval;
+        private readonly TextWriter _output = output ?? throw new ArgumentNullException(nameof(output));
+        private readonly TimeSpan _minimumFirstReportElapsed = minimumFirstReportElapsed ?? DefaultMinimumFirstReportElapsed;
+        private readonly TimeSpan _minimumReportInterval = minimumReportInterval ?? DefaultMinimumReportInterval;
         private DateTime? _lastReportedAtUtc;
         private SyncRunProgressStage? _lastReportedStage;
         private bool _hasReported;
-
-        public SyncCliRunProgressWriter(
-            TextWriter output,
-            TimeSpan? minimumFirstReportElapsed = null,
-            TimeSpan? minimumReportInterval = null)
-        {
-            _output = output ?? throw new ArgumentNullException(nameof(output));
-            _minimumFirstReportElapsed = minimumFirstReportElapsed ?? DefaultMinimumFirstReportElapsed;
-            _minimumReportInterval = minimumReportInterval ?? DefaultMinimumReportInterval;
-        }
 
         public void Report(SyncRunProgress value)
         {

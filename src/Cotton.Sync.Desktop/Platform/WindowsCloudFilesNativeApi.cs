@@ -88,31 +88,19 @@ namespace Cotton.Sync.Desktop.Platform
         }
 
         [StructLayout(LayoutKind.Sequential)]
-        private readonly struct CfHydrationPolicy
+        private readonly struct CfHydrationPolicy(WindowsCloudFilesNativeApi.CfHydrationPolicyPrimary primary, ushort modifier)
         {
-            public CfHydrationPolicy(CfHydrationPolicyPrimary primary, ushort modifier)
-            {
-                Primary = primary;
-                Modifier = modifier;
-            }
+            public readonly CfHydrationPolicyPrimary Primary = primary;
 
-            public readonly CfHydrationPolicyPrimary Primary;
-
-            public readonly ushort Modifier;
+            public readonly ushort Modifier = modifier;
         }
 
         [StructLayout(LayoutKind.Sequential)]
-        private readonly struct CfPopulationPolicy
+        private readonly struct CfPopulationPolicy(WindowsCloudFilesNativeApi.CfPopulationPolicyPrimary primary, ushort modifier)
         {
-            public CfPopulationPolicy(CfPopulationPolicyPrimary primary, ushort modifier)
-            {
-                Primary = primary;
-                Modifier = modifier;
-            }
+            public readonly CfPopulationPolicyPrimary Primary = primary;
 
-            public readonly CfPopulationPolicyPrimary Primary;
-
-            public readonly ushort Modifier;
+            public readonly ushort Modifier = modifier;
         }
 
         [Flags]

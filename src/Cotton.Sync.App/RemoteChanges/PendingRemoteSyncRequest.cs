@@ -3,23 +3,16 @@
 
 namespace Cotton.Sync.App.RemoteChanges
 {
-    internal class PendingRemoteSyncRequest
+    internal class PendingRemoteSyncRequest(
+        CancellationTokenSource cancellation,
+        string methodName,
+        DateTimeOffset createdAt)
     {
-        public PendingRemoteSyncRequest(
-            CancellationTokenSource cancellation,
-            string methodName,
-            DateTimeOffset createdAt)
-        {
-            Cancellation = cancellation;
-            MethodName = methodName;
-            CreatedAt = createdAt;
-        }
+        public CancellationTokenSource Cancellation { get; } = cancellation;
 
-        public CancellationTokenSource Cancellation { get; }
+        public DateTimeOffset CreatedAt { get; } = createdAt;
 
-        public DateTimeOffset CreatedAt { get; }
-
-        public string MethodName { get; private set; }
+        public string MethodName { get; private set; } = methodName;
 
         public int ChangeVersion { get; private set; }
 

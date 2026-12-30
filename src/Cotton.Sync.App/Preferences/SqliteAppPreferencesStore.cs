@@ -9,19 +9,11 @@ namespace Cotton.Sync.App.Preferences
     /// <summary>
     /// Persists application preferences in a SQLite database through Entity Framework Core.
     /// </summary>
-    public class SqliteAppPreferencesStore : IAppPreferencesStore
+    public class SqliteAppPreferencesStore(string databasePath) : IAppPreferencesStore
     {
         private const int PreferencesId = 1;
 
-        private readonly SqliteSyncAppDbContextFactory _contextFactory;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="SqliteAppPreferencesStore" /> class.
-        /// </summary>
-        public SqliteAppPreferencesStore(string databasePath)
-        {
-            _contextFactory = new SqliteSyncAppDbContextFactory(databasePath);
-        }
+        private readonly SqliteSyncAppDbContextFactory _contextFactory = new SqliteSyncAppDbContextFactory(databasePath);
 
         /// <inheritdoc />
         public async Task InitializeAsync(CancellationToken cancellationToken = default)

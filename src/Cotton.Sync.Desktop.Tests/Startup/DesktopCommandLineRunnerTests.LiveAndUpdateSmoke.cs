@@ -289,7 +289,7 @@ namespace Cotton.Sync.Desktop.Tests.Startup
         public async Task RunUpdateInstallSmokeAsync_RequiresExplicitDataDirectory()
         {
             string installerPath = Path.Combine(_tempDirectory, "CottonSync-Windows-Setup.cmd");
-            File.WriteAllText(installerPath, "exit /b 0");
+            await File.WriteAllTextAsync(installerPath, "exit /b 0");
             DesktopStartupOptions options = DesktopStartupOptions.Parse(
                 [
                     "--update-install-smoke",
@@ -319,7 +319,7 @@ namespace Cotton.Sync.Desktop.Tests.Startup
         {
             DesktopAppPaths paths = DesktopAppPaths.CreateForDataDirectory(_tempDirectory);
             string installerPath = Path.Combine(_tempDirectory, "CottonSync-Windows-Setup.cmd");
-            File.WriteAllText(installerPath, "exit /b 0");
+            await File.WriteAllTextAsync(installerPath, "exit /b 0");
             DesktopStartupOptions options = DesktopStartupOptions.Parse(
                 [
                     "--update-install-smoke",
@@ -359,7 +359,7 @@ namespace Cotton.Sync.Desktop.Tests.Startup
         {
             DesktopAppPaths paths = DesktopAppPaths.CreateForDataDirectory(_tempDirectory);
             string installerPath = Path.Combine(_tempDirectory, "CottonSync-Windows-Setup.cmd");
-            File.WriteAllText(installerPath, "@echo off\r\nexit /b 0\r\n");
+            await File.WriteAllTextAsync(installerPath, "@echo off\r\nexit /b 0\r\n");
             DesktopStartupOptions options = DesktopStartupOptions.Parse(
                 [
                     "--update-install-smoke",

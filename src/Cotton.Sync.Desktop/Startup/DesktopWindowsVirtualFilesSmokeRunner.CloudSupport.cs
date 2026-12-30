@@ -116,14 +116,9 @@ namespace Cotton.Sync.Desktop.Startup
             }
         }
 
-        private class StaticSmokeContentProvider : IWindowsCloudFilesRemoteContentProvider
+        private class StaticSmokeContentProvider(byte[] content) : IWindowsCloudFilesRemoteContentProvider
         {
-            private byte[] _content;
-
-            public StaticSmokeContentProvider(byte[] content)
-            {
-                _content = content;
-            }
+            private byte[] _content = content;
 
             public int DownloadCount { get; private set; }
 
@@ -160,14 +155,9 @@ namespace Cotton.Sync.Desktop.Startup
             }
         }
 
-        private class DictionarySmokeContentProvider : IWindowsCloudFilesRemoteContentProvider
+        private class DictionarySmokeContentProvider(IReadOnlyDictionary<string, byte[]> contentByPath) : IWindowsCloudFilesRemoteContentProvider
         {
-            private readonly IReadOnlyDictionary<string, byte[]> _contentByPath;
-
-            public DictionarySmokeContentProvider(IReadOnlyDictionary<string, byte[]> contentByPath)
-            {
-                _contentByPath = contentByPath ?? throw new ArgumentNullException(nameof(contentByPath));
-            }
+            private readonly IReadOnlyDictionary<string, byte[]> _contentByPath = contentByPath ?? throw new ArgumentNullException(nameof(contentByPath));
 
             public int DownloadCount { get; private set; }
 

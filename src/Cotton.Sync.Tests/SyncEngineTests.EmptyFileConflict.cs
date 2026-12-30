@@ -104,7 +104,7 @@ namespace Cotton.Sync.Tests
 
             string fullPath = Path.Combine(_root, relativePath.Replace('/', Path.DirectorySeparatorChar));
             string replacementPath = fullPath + ".replacement";
-            File.WriteAllText(replacementPath, localContent);
+            await File.WriteAllTextAsync(replacementPath, localContent);
             File.Move(replacementPath, fullPath, overwrite: true);
 
             SyncRunResult result = await engine.RunOnceAsync(Pair(mode));

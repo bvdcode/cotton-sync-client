@@ -12,44 +12,31 @@ using Cotton.Settings;
 
 namespace Cotton.Sync.Cli.Tests.TestSupport
 {
-    internal class SyncOnceUploadServerHandler : HttpMessageHandler
+    internal class SyncOnceUploadServerHandler(
+        Guid remoteRootId,
+        string expectedRelativePath,
+        string expectedContentHash,
+        byte[] expectedContent,
+        bool exposeCreatedFileInChildren = true,
+        bool allowAppCodeAuth = false,
+        bool expireAccessTokenBeforeChunkExists = false,
+        int appCodeStartNetworkFailuresBeforeSuccess = 0,
+        int chunkUploadRejectionsBeforeSuccess = 0) : HttpMessageHandler
     {
         private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-        private readonly byte[] _expectedContent;
-        private readonly string _expectedContentHash;
-        private readonly string _expectedRelativePath;
-        private readonly bool _exposeCreatedFileInChildren;
-        private readonly bool _allowAppCodeAuth;
-        private readonly bool _expireAccessTokenBeforeChunkExists;
+        private readonly byte[] _expectedContent = expectedContent;
+        private readonly string _expectedContentHash = expectedContentHash;
+        private readonly string _expectedRelativePath = expectedRelativePath;
+        private readonly bool _exposeCreatedFileInChildren = exposeCreatedFileInChildren;
+        private readonly bool _allowAppCodeAuth = allowAppCodeAuth;
+        private readonly bool _expireAccessTokenBeforeChunkExists = expireAccessTokenBeforeChunkExists;
         private readonly Guid _ownerId = Guid.Parse("22222222-2222-2222-2222-222222222222");
-        private readonly Guid _remoteRootId;
-        private int _appCodeStartNetworkFailuresRemaining;
-        private int _chunkUploadRejectionsRemaining;
+        private readonly Guid _remoteRootId = remoteRootId;
+        private int _appCodeStartNetworkFailuresRemaining = appCodeStartNetworkFailuresBeforeSuccess;
+        private int _chunkUploadRejectionsRemaining = chunkUploadRejectionsBeforeSuccess;
         private bool _fileCreated;
         private bool _chunkExistsExpiredOnce;
         private bool _refreshed;
-
-        public SyncOnceUploadServerHandler(
-            Guid remoteRootId,
-            string expectedRelativePath,
-            string expectedContentHash,
-            byte[] expectedContent,
-            bool exposeCreatedFileInChildren = true,
-            bool allowAppCodeAuth = false,
-            bool expireAccessTokenBeforeChunkExists = false,
-            int appCodeStartNetworkFailuresBeforeSuccess = 0,
-            int chunkUploadRejectionsBeforeSuccess = 0)
-        {
-            _remoteRootId = remoteRootId;
-            _expectedRelativePath = expectedRelativePath;
-            _expectedContentHash = expectedContentHash;
-            _expectedContent = expectedContent;
-            _exposeCreatedFileInChildren = exposeCreatedFileInChildren;
-            _allowAppCodeAuth = allowAppCodeAuth;
-            _expireAccessTokenBeforeChunkExists = expireAccessTokenBeforeChunkExists;
-            _appCodeStartNetworkFailuresRemaining = appCodeStartNetworkFailuresBeforeSuccess;
-            _chunkUploadRejectionsRemaining = chunkUploadRejectionsBeforeSuccess;
-        }
 
         public Guid CreatedFileId { get; } = Guid.Parse("33333333-3333-3333-3333-333333333333");
 

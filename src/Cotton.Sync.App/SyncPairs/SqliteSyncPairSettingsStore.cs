@@ -9,17 +9,9 @@ namespace Cotton.Sync.App.SyncPairs
     /// <summary>
     /// Persists sync-pair settings in a SQLite database through Entity Framework Core.
     /// </summary>
-    public class SqliteSyncPairSettingsStore : ISyncPairSettingsStore
+    public class SqliteSyncPairSettingsStore(string databasePath) : ISyncPairSettingsStore
     {
-        private readonly SqliteSyncAppDbContextFactory _contextFactory;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="SqliteSyncPairSettingsStore" /> class.
-        /// </summary>
-        public SqliteSyncPairSettingsStore(string databasePath)
-        {
-            _contextFactory = new SqliteSyncAppDbContextFactory(databasePath);
-        }
+        private readonly SqliteSyncAppDbContextFactory _contextFactory = new SqliteSyncAppDbContextFactory(databasePath);
 
         /// <inheritdoc />
         public async Task InitializeAsync(CancellationToken cancellationToken = default)

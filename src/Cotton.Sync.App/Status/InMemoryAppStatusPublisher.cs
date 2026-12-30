@@ -6,19 +6,11 @@ namespace Cotton.Sync.App.Status
     /// <summary>
     /// Stores the latest application status and publishes snapshots to subscribers.
     /// </summary>
-    public class InMemoryAppStatusPublisher : IAppStatusPublisher
+    public class InMemoryAppStatusPublisher(SyncAppStatus? initialStatus = null) : IAppStatusPublisher
     {
         private readonly object _gate = new();
         private readonly List<IObserver<SyncAppStatus>> _observers = [];
-        private SyncAppStatus _current;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="InMemoryAppStatusPublisher" /> class.
-        /// </summary>
-        public InMemoryAppStatusPublisher(SyncAppStatus? initialStatus = null)
-        {
-            _current = initialStatus ?? SyncAppStatus.CreateEmpty();
-        }
+        private SyncAppStatus _current = initialStatus ?? SyncAppStatus.CreateEmpty();
 
         /// <inheritdoc />
         public SyncAppStatus Current

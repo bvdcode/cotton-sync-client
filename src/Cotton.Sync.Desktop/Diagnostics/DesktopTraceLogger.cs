@@ -6,16 +6,10 @@ using Microsoft.Extensions.Logging;
 
 namespace Cotton.Sync.Desktop.Diagnostics
 {
-    internal class DesktopTraceLogger : ILogger
+    internal class DesktopTraceLogger(string categoryName, LogLevel minimumLevel = LogLevel.Information) : ILogger
     {
-        private readonly string _categoryName;
-        private readonly LogLevel _minimumLevel;
-
-        public DesktopTraceLogger(string categoryName, LogLevel minimumLevel = LogLevel.Information)
-        {
-            _categoryName = string.IsNullOrWhiteSpace(categoryName) ? "Cotton.Sync.Desktop" : categoryName;
-            _minimumLevel = minimumLevel;
-        }
+        private readonly string _categoryName = string.IsNullOrWhiteSpace(categoryName) ? "Cotton.Sync.Desktop" : categoryName;
+        private readonly LogLevel _minimumLevel = minimumLevel;
 
         public IDisposable? BeginScope<TState>(TState state)
             where TState : notnull
