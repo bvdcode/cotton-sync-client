@@ -29,6 +29,7 @@ namespace Cotton.Sync.Tests
                 HashText(remoteContent),
                 remoteFileId,
                 Encoding.UTF8.GetByteCount(remoteContent));
+            currentRemote.UpdatedAt = new DateTime(2026, 12, 30, 0, 0, 0, DateTimeKind.Utc);
             WriteFile(relativePath, localContent);
             LocalFileSnapshot local = LocalFile(relativePath, localContent);
             FakeRemoteFileSynchronizer remoteFiles = new();
@@ -55,6 +56,9 @@ namespace Cotton.Sync.Tests
                 Assert.That(remoteFiles.Uploads, Is.Empty);
                 Assert.That(remoteFiles.DownloadCalls, Is.EqualTo(new[] { remoteFileId }));
                 Assert.That(File.ReadAllText(Path.Combine(_root, relativePath)), Is.EqualTo(remoteContent));
+                Assert.That(
+                    File.GetLastWriteTimeUtc(Path.Combine(_root, relativePath)),
+                    Is.EqualTo(currentRemote.UpdatedAt));
                 Assert.That(conflictFiles, Has.Length.EqualTo(1));
                 Assert.That(File.ReadAllText(conflictFiles[0]), Is.EqualTo(localContent));
                 Assert.That(state?.RemoteContentHash, Is.EqualTo(currentRemote.ContentHash));
