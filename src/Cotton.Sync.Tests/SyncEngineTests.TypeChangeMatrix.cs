@@ -97,8 +97,10 @@ namespace Cotton.Sync.Tests
             });
         }
 
-        [Test]
-        public async Task RunOnceAsync_PreservesDataWhenMoveAndTypeChangeOverlap()
+        [TestCase(SyncPairMaterializationMode.FullMirror)]
+        [TestCase(SyncPairMaterializationMode.WindowsVirtualFiles)]
+        public async Task RunOnceAsync_PreservesDataWhenMoveAndTypeChangeOverlap(
+            SyncPairMaterializationMode materializationMode)
         {
             const string firstPath = "A/a1";
             const string firstRemotePath = "A/a1mq";
@@ -137,7 +139,18 @@ namespace Cotton.Sync.Tests
             FakeRemoteFileSynchronizer remoteFiles = new();
             remoteFiles.Downloads[firstFileId] = Encoding.UTF8.GetBytes(firstContent);
             remoteFiles.Downloads[secondFileId] = Encoding.UTF8.GetBytes(secondContent);
-            SyncEngine engine = CreateEngine(scanner, remoteTree, remoteFiles, out SqliteSyncStateStore stateStore);
+            FakeRemoteFilePlaceholderWriter? placeholders = materializationMode switch
+            {
+                SyncPairMaterializationMode.FullMirror => null,
+                SyncPairMaterializationMode.WindowsVirtualFiles => new FakeRemoteFilePlaceholderWriter(),
+                _ => throw new ArgumentOutOfRangeException(nameof(materializationMode), materializationMode, null),
+            };
+            SyncEngine engine = CreateEngine(
+                scanner,
+                remoteTree,
+                remoteFiles,
+                out SqliteSyncStateStore stateStore,
+                remoteFilePlaceholderWriter: placeholders);
             await InsertDirectoryBaselineAsync(stateStore, "A", firstDirectory.Node);
             await InsertDirectoryBaselineAsync(stateStore, "B", secondDirectory.Node);
             NodeFileManifestDto firstBaseline = RemoteFile(firstPath, HashText(firstContent), firstFileId, firstContent.Length);
@@ -147,7 +160,7 @@ namespace Cotton.Sync.Tests
             await InsertBaselineAsync(stateStore, firstPath, firstBaseline.ContentHash, firstBaseline, firstContent.Length);
             await InsertBaselineAsync(stateStore, secondPath, secondBaseline.ContentHash, secondBaseline, secondContent.Length);
 
-            SyncRunResult result = await engine.RunOnceAsync(Pair());
+            SyncRunResult result = await engine.RunOnceAsync(Pair(materializationMode));
 
             Assert.Multiple(() =>
             {
@@ -158,15 +171,24 @@ namespace Cotton.Sync.Tests
                 Assert.That(File.Exists(Path.Combine(_root, secondLocalPath.Replace('/', Path.DirectorySeparatorChar))), Is.True);
                 Assert.That(File.ReadAllText(Path.Combine(_root, secondLocalPath.Replace('/', Path.DirectorySeparatorChar))),
                     Is.EqualTo(secondContent));
-                Assert.That(File.ReadAllText(Path.Combine(_root, secondPath.Replace('/', Path.DirectorySeparatorChar))),
-                    Is.EqualTo(secondContent));
-                Assert.That(Directory.Exists(Path.Combine(_root, secondPath.Replace('/', Path.DirectorySeparatorChar))), Is.False);
                 Assert.That(remoteFiles.Uploads.Select(upload => upload.RelativePath),
                     Is.EquivalentTo(new[] { firstRemotePath, secondLocalPath }));
                 Assert.That(remoteFiles.Uploads.Single(upload => upload.RelativePath == firstRemotePath)
                     .ExistingRemoteFile?.Id, Is.EqualTo(firstFileId));
                 Assert.That(remoteFiles.Deletes, Is.Empty);
             });
+            string secondFullPath = Path.Combine(_root, secondPath.Replace('/', Path.DirectorySeparatorChar));
+            if (materializationMode == SyncPairMaterializationMode.FullMirror)
+            {
+                Assert.That(File.ReadAllText(secondFullPath), Is.EqualTo(secondContent));
+                Assert.That(Directory.Exists(secondFullPath), Is.False);
+            }
+            else
+            {
+                Assert.That(placeholders, Is.Not.Null);
+                Assert.That(placeholders!.Requests.Select(request => request.RelativePath), Does.Contain(secondPath));
+                Assert.That(File.Exists(secondFullPath), Is.False);
+            }
         }
     }
 }
