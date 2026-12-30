@@ -13,8 +13,10 @@ namespace Cotton.Sync.Tests
 {
     public partial class SyncEngineTests
     {
-        [Test]
-        public async Task RunOnceAsync_RemoteFileReplacesEmptyLocalDirectory()
+        [TestCase(SyncPairMaterializationMode.FullMirror)]
+        [TestCase(SyncPairMaterializationMode.WindowsVirtualFiles)]
+        public async Task RunOnceAsync_RemoteFileReplacesEmptyLocalDirectory(
+            SyncPairMaterializationMode materializationMode)
         {
             const string relativePath = "Shared/item";
             string directoryPath = Path.Combine(_root, relativePath.Replace('/', Path.DirectorySeparatorChar));
@@ -24,24 +26,41 @@ namespace Cotton.Sync.Tests
             {
                 Downloads = { [remote.Id] = Encoding.UTF8.GetBytes("remote") },
             };
+            FakeRemoteFilePlaceholderWriter? placeholders = materializationMode switch
+            {
+                SyncPairMaterializationMode.FullMirror => null,
+                SyncPairMaterializationMode.WindowsVirtualFiles => new FakeRemoteFilePlaceholderWriter(),
+                _ => throw new ArgumentOutOfRangeException(nameof(materializationMode), materializationMode, null),
+            };
             FakeLocalFileScanner scanner = new();
             scanner.Directories.Add(LocalDirectory(relativePath));
             SyncEngine engine = CreateEngine(
                 scanner,
                 RemoteTree(remote),
                 remoteFiles,
-                out SqliteSyncStateStore stateStore);
+                out SqliteSyncStateStore stateStore,
+                remoteFilePlaceholderWriter: placeholders);
 
-            SyncRunResult result = await engine.RunOnceAsync(Pair());
+            SyncRunResult result = await engine.RunOnceAsync(Pair(materializationMode));
 
             SyncStateEntry? entry = await stateStore.GetAsync("pair-a", relativePath);
             Assert.Multiple(() =>
             {
-                Assert.That(File.ReadAllText(Path.Combine(_root, relativePath.Replace('/', Path.DirectorySeparatorChar))), Is.EqualTo("remote"));
-                Assert.That(result.Activities.Select(activity => activity.Kind), Is.EqualTo(new[] { SyncActivityKind.Downloaded }));
                 Assert.That(entry?.Kind, Is.EqualTo(SyncEntryKind.File));
                 Assert.That(Directory.GetFiles(_root, "*Cotton conflict*", SearchOption.AllDirectories), Is.Empty);
             });
+            string fullPath = Path.Combine(_root, relativePath.Replace('/', Path.DirectorySeparatorChar));
+            if (materializationMode == SyncPairMaterializationMode.FullMirror)
+            {
+                Assert.That(File.ReadAllText(fullPath), Is.EqualTo("remote"));
+                Assert.That(result.Activities.Select(activity => activity.Kind), Is.EqualTo(new[] { SyncActivityKind.Downloaded }));
+            }
+            else
+            {
+                Assert.That(placeholders, Is.Not.Null);
+                Assert.That(placeholders!.Requests.Select(request => request.RelativePath), Does.Contain(relativePath));
+                Assert.That(File.Exists(fullPath), Is.False);
+            }
         }
 
         [TestCase(SyncPairMaterializationMode.FullMirror)]
