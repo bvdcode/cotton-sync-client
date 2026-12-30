@@ -62,7 +62,7 @@ namespace Cotton.Sync.App.Runners
 
         private void ActivateRequest(SyncRunRequest request)
         {
-            request = IncludePendingFiles(request);
+            request = IncludeUnresolvedChanges(IncludePendingFiles(request));
             if (request.ApprovedRemoteDeletePlan is not null && _actionRequiredRequest is { MissingOnlineOnlyPaths.Count: 0 })
             {
                 _activeRequest = _actionRequiredRequest.WithApprovedRemoteDeletePlan(
@@ -116,7 +116,7 @@ namespace Cotton.Sync.App.Runners
                 SyncRunRequest? nextRequest = TakeNextPending();
                 if (nextRequest is not null)
                 {
-                    _activeRequest = ResolveRetry(IncludePendingFiles(nextRequest));
+                    _activeRequest = ResolveRetry(IncludeUnresolvedChanges(IncludePendingFiles(nextRequest)));
                     return true;
                 }
 
@@ -148,6 +148,11 @@ namespace Cotton.Sync.App.Runners
                 if (!isTransient)
                 {
                     CompletePendingFilesPass();
+                    if (_activeRequest is not null
+                        && exception is not (SyncActionRequiredException or OperationCanceledException))
+                    {
+                        RetainUnresolvedFailure(_activeRequest);
+                    }
                 }
 
                 if (_failedRequest?.IsFull == true && _pendingRequest?.IsFull == true)
@@ -229,6 +234,7 @@ namespace Cotton.Sync.App.Runners
                     _failedRequest = null;
                     _pendingFilesRequest = null;
                     _pendingRequest = null;
+                    ClearUnresolvedFailures();
                 }
             }
         }

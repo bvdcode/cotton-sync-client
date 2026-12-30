@@ -143,7 +143,10 @@ namespace Cotton.Sync.App.Runners
                         request.LocalChangedPaths.Count + request.MissingOnlineOnlyPaths.Count);
                     _statusController.SetState(SyncPairRunState.Syncing);
                     await _retryExecutor.RunAsync(request, syncCancellation.Token).ConfigureAwait(false);
-                    _statusController.SetSuccessfulSyncState(request, _requestQueue.HasPendingFiles);
+                    _statusController.SetSuccessfulSyncState(
+                        request,
+                        _requestQueue.HasPendingFiles,
+                        _requestQueue.TryResolveEarlierFailures(request, _syncPair.Mode));
                     _logger.LogInformation(
                         "Completed {SyncScope} sync for {SyncPairId}; causes={SyncCauses}; requested paths={RequestedPathCount}.",
                         syncScope,
@@ -344,7 +347,14 @@ namespace Cotton.Sync.App.Runners
             string failureMessage = SyncPairWorkRetryExecutor.CreateFailureMessage(exception);
             if (failureState == SyncPairRunState.Error)
             {
-                _statusController.SetActionRequiredState(failureMessage);
+                if (exception is SyncActionRequiredException)
+                {
+                    _statusController.SetActionRequiredState(failureMessage);
+                }
+                else
+                {
+                    _statusController.SetFailedState(failureMessage);
+                }
             }
             else
             {

@@ -13,6 +13,7 @@ namespace Cotton.Sync.App.Runners
         private DateTime? _lastSuccessfulSyncAtUtc;
         private string? _pendingFilesMessage;
         private string? _retainedActionRequiredError;
+        private string? _retainedFailure;
         private SyncPairStatus _status;
 
         public SyncPairStatusController(SyncPairSettings syncPair)
@@ -38,7 +39,7 @@ namespace Cotton.Sync.App.Runners
             {
                 if (state is SyncPairRunState.Scanning or SyncPairRunState.Syncing)
                 {
-                    lastError ??= _retainedActionRequiredError;
+                    lastError ??= _retainedFailure ?? _retainedActionRequiredError;
                 }
 
                 _status = CreateStatus(state, lastError);
@@ -56,17 +57,22 @@ namespace Cotton.Sync.App.Runners
             string? localRootError = GetLocalRootError(_syncPair.LocalRootPath);
             if (localRootError is not null)
             {
-                SetActionRequiredState(localRootError);
+                SetFailedState(localRootError);
                 return;
             }
 
             SetIdleOrActionRequiredState();
         }
 
-        public void SetSuccessfulSyncState(SyncRunRequest request, bool hasPendingFiles)
+        public void SetSuccessfulSyncState(SyncRunRequest request, bool hasPendingFiles, bool resolvesFailures)
         {
             lock (_gate)
             {
+                if (resolvesFailures)
+                {
+                    _retainedFailure = null;
+                }
+
                 if (request.MissingOnlineOnlyPaths.Count == 0)
                 {
                     _lastSuccessfulSyncAtUtc = DateTime.UtcNow;
@@ -107,6 +113,15 @@ namespace Cotton.Sync.App.Runners
             }
         }
 
+        public void SetFailedState(string message)
+        {
+            lock (_gate)
+            {
+                _retainedFailure = message;
+                _status = CreateStatus(SyncPairRunState.Error, message);
+            }
+        }
+
         private void SetSettledState(SyncRunRequest request)
         {
             if (request.MissingOnlineOnlyPaths.Count != 0
@@ -121,9 +136,10 @@ namespace Cotton.Sync.App.Runners
 
         private SyncPairStatus CreateSettledStatus()
         {
-            if (_retainedActionRequiredError is not null)
+            string? retainedError = _retainedFailure ?? _retainedActionRequiredError;
+            if (retainedError is not null)
             {
-                return CreateStatus(SyncPairRunState.Error, _retainedActionRequiredError);
+                return CreateStatus(SyncPairRunState.Error, retainedError);
             }
 
             return _pendingFilesMessage is null

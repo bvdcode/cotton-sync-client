@@ -136,7 +136,8 @@ namespace Cotton.Sync.App.Tests.Runners
             }
             controller.SetSuccessfulSyncState(
                 SyncRunRequest.ForFull(SyncRunCause.Manual),
-                hasPendingFiles: false);
+                hasPendingFiles: false,
+                resolvesFailures: true);
             Assert.That(controller.Status.LastError, Is.Null);
         }
 
