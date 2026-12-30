@@ -20,6 +20,16 @@ namespace Cotton.Sync
             return exception.StatusCode == HttpStatusCode.Conflict;
         }
 
+        public static bool IsMoveRollbackFailure(HttpRequestException exception)
+        {
+            return exception.StatusCode switch
+            {
+                HttpStatusCode.Forbidden => true,
+                HttpStatusCode.InsufficientStorage => true,
+                _ => false,
+            };
+        }
+
         public static bool IsTransient(HttpRequestException exception)
         {
             return IsTransientStatusCode(exception.StatusCode);

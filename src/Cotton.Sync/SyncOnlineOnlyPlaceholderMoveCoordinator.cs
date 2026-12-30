@@ -346,6 +346,18 @@ namespace Cotton.Sync
 
                 return null;
             }
+            catch (HttpRequestException exception) when (IsMoveRollbackFailure(exception))
+            {
+                context.Result.RecordDeferredLocalPath(match.SourceState.RelativePath);
+                context.Result.RecordDeferredLocalPath(match.Local.RelativePath);
+                SyncActivityReporter.ReportActivity(
+                    context.Result,
+                    context.Options,
+                    SyncActivityKind.Skipped,
+                    match.Local.RelativePath,
+                    "The remote server rejected the move. The placeholder will be re-scanned.");
+                return null;
+            }
         }
 
         private static bool CanCoalesceOnlineOnlyPlaceholderMove(

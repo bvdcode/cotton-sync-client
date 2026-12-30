@@ -397,16 +397,6 @@ namespace Cotton.Sync
                 "The remote server rejected the move. The local file was restored and will be re-scanned.");
         }
 
-        private static bool IsMoveRollbackFailure(HttpRequestException exception)
-        {
-            return exception.StatusCode switch
-            {
-                System.Net.HttpStatusCode.Forbidden => true,
-                System.Net.HttpStatusCode.InsufficientStorage => true,
-                _ => false,
-            };
-        }
-
         private void DeferMove(
             SyncRunResult result,
             SyncRunOptions options,
