@@ -46,18 +46,64 @@ namespace Cotton.Sync
             IReadOnlySet<string> scopedKeys = BuildExactScopedPathKeys(options.Scope.LocalChangedPaths);
             IReadOnlySet<string> excludedKeys = BuildExactScopedPathKeys(options.Scope.LocalDeletedPaths);
             IReadOnlyList<OnlineOnlyPlaceholderMoveSource> sources = FindOnlineOnlyPlaceholderMoveSources(context, excludedKeys);
+            IReadOnlyList<OnlineOnlyPlaceholderMoveTarget> targets = FindOnlineOnlyPlaceholderMoveTargets(context);
+            RecordDeferredExcludedPlaceholderMoves(context, fileIdReader, excludedKeys, targets);
             if (sources.Count == 0)
             {
                 return;
             }
 
-            IReadOnlyList<OnlineOnlyPlaceholderMoveTarget> targets = FindOnlineOnlyPlaceholderMoveTargets(context);
             IReadOnlyList<OnlineOnlyPlaceholderMoveMatch> matches = fileIdReader is null
                 ? FindUnambiguousOnlineOnlyPlaceholderMoveMatches(options, scopedKeys, sources, targets)
                 : FindIdentifiedMoves(context, fileIdReader, sources, targets);
             foreach (OnlineOnlyPlaceholderMoveMatch match in matches)
             {
                 await ApplyOnlineOnlyPlaceholderMoveAsync(context, match).ConfigureAwait(false);
+            }
+        }
+
+        private static void RecordDeferredExcludedPlaceholderMoves(
+            OnlineOnlyPlaceholderMoveContext context,
+            ILocalPlaceholderFileIdReader? fileIdReader,
+            IReadOnlySet<string> excludedKeys,
+            IReadOnlyList<OnlineOnlyPlaceholderMoveTarget> targets)
+        {
+            if (fileIdReader is null || targets.Count == 0)
+            {
+                return;
+            }
+
+            foreach (KeyValuePair<string, SyncStateEntry> state in context.StateByPath)
+            {
+                if (!excludedKeys.Contains(state.Key)
+                    || !IsOnlineOnlyPlaceholderState(state.Value)
+                    || state.Value.PlaceholderIdentity is not { Length: > 0 }
+                    || !context.RemoteByPath.TryGetValue(state.Key, out RemoteFileSnapshot? remote)
+                    || !RemoteMatchesBaseline(remote.File, state.Value))
+                {
+                    continue;
+                }
+
+                bool hasAdoptingTarget = targets.Any(target =>
+                    VirtualFilesPlaceholderAdoptionPolicy.CanAdopt(target.Local, remote.File));
+                if (!hasAdoptingTarget)
+                {
+                    continue;
+                }
+
+                Guid?[] targetIds = targets
+                    .Select(target => fileIdReader.ReadFileId(context.SyncPair, target.Local.RelativePath))
+                    .ToArray();
+                bool hasDuplicateIdentity = targetIds.Count(id => id == remote.File.Id) > 1;
+                bool hasNoIdentity = targetIds.All(static id => !id.HasValue);
+                bool hasSingleForeignIdentity = targetIds is [{ } foreignId]
+                    && foreignId != remote.File.Id;
+                if (!hasDuplicateIdentity && !hasNoIdentity && !hasSingleForeignIdentity)
+                {
+                    continue;
+                }
+
+                context.Result.RecordDeferredLocalPath(state.Value.RelativePath);
             }
         }
 
