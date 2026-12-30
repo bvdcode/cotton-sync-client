@@ -57,5 +57,50 @@ namespace Cotton.Sync.Tests
             Assert.That(await stateStore.GetAsync("pair-a", sourcePath), Is.Not.Null);
             Assert.That(await stateStore.GetAsync("pair-a", targetPath), Is.Null);
         }
+
+        [TestCase(HttpStatusCode.Forbidden, SyncPairMaterializationMode.FullMirror)]
+        [TestCase(HttpStatusCode.InsufficientStorage, SyncPairMaterializationMode.FullMirror)]
+        [TestCase(HttpStatusCode.Forbidden, SyncPairMaterializationMode.WindowsVirtualFiles)]
+        [TestCase(HttpStatusCode.InsufficientStorage, SyncPairMaterializationMode.WindowsVirtualFiles)]
+        public async Task RunOnceAsync_RetriesLocalRenameAfterRemoteMoveRejection(
+            HttpStatusCode statusCode, SyncPairMaterializationMode materializationMode)
+        {
+            const string sourcePath = "shared/source.txt";
+            const string targetPath = "own/renamed.txt";
+            const string content = "same-content";
+            WriteFile(targetPath, content);
+            LocalFileSnapshot local = LocalFile(targetPath, content);
+            NodeFileManifestDto remote = RemoteFile(sourcePath, HashText(content), sizeBytes: content.Length);
+            FakeRemoteFileSynchronizer remoteFiles = new();
+            remoteFiles.MoveFailureStatuses[remote.Id] = statusCode;
+            SyncEngine engine = CreateEngine(
+                new FakeLocalFileScanner(local),
+                RemoteTree(remote),
+                remoteFiles,
+                out SqliteSyncStateStore stateStore);
+            await InsertBaselineAsync(stateStore, sourcePath, remote.ContentHash, remote, local.SizeBytes);
+            SyncRunOptions options = new()
+            {
+                Scope = SyncRunScope.ForLocalChangedPaths(
+                    [sourcePath, targetPath],
+                    [],
+                    [new LocalPathRename(sourcePath, targetPath)]),
+            };
+
+            SyncRunResult deferred = await engine.RunOnceAsync(Pair(materializationMode), options);
+            remoteFiles.MoveFailureStatuses.Clear();
+
+            SyncRunResult retried = await engine.RunOnceAsync(Pair(materializationMode), options);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(deferred.DeferredLocalPaths, Is.EquivalentTo(new[] { sourcePath, targetPath }));
+                Assert.That(retried.DeferredLocalPaths, Is.Empty);
+                Assert.That(remoteFiles.Moves, Has.Count.EqualTo(1));
+                Assert.That(remoteFiles.Moves[0].RelativePath, Is.EqualTo(targetPath));
+            });
+            Assert.That(await stateStore.GetAsync("pair-a", sourcePath), Is.Null);
+            Assert.That((await stateStore.GetAsync("pair-a", targetPath))?.RemoteFileId, Is.EqualTo(remote.Id));
+        }
     }
 }
