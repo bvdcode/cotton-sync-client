@@ -132,7 +132,9 @@ namespace Cotton.Sync.App.Runners
                 case RemoteChangeAction.Created:
                 case RemoteChangeAction.Restored:
                     return ResolveCreatedOrRestoredPath(
+                        existingPath,
                         currentResolved,
+                        currentStatus,
                         currentPath,
                         hasIgnoredPath,
                         hasRelation,
@@ -191,7 +193,9 @@ namespace Cotton.Sync.App.Runners
         }
 
         private static RemoteChangePathDisposition ResolveCreatedOrRestoredPath(
+            string? existingPath,
             bool currentResolved,
+            RemoteNamedPathStatus currentStatus,
             string? currentPath,
             bool hasIgnoredPath,
             bool hasRelation,
@@ -200,6 +204,12 @@ namespace Cotton.Sync.App.Runners
             if (currentResolved)
             {
                 paths.Add(currentPath!);
+                return RemoteChangePathDisposition.Mapped;
+            }
+
+            if (currentStatus == RemoteNamedPathStatus.UnknownParent && existingPath is not null)
+            {
+                paths.Add(existingPath);
                 return RemoteChangePathDisposition.Mapped;
             }
 
@@ -231,6 +241,12 @@ namespace Cotton.Sync.App.Runners
                 }
 
                 return RemoteChangePathDisposition.Ignored;
+            }
+
+            if (currentStatus == RemoteNamedPathStatus.UnknownParent && existingPath is not null)
+            {
+                paths.Add(existingPath);
+                return RemoteChangePathDisposition.Mapped;
             }
 
             return ResolveUnmappedDisposition(hasIgnoredPath: false, hasRelation: hasRelation);

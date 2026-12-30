@@ -181,7 +181,8 @@ namespace Cotton.Sync.App.Tests.Runners
                 cursorExpired: true,
                 earliestAvailableCursor: 15,
                 changes: Array.Empty<SyncChangeDto>());
-            FakeRemoteChangeFeedReader remoteChanges = new FakeRemoteChangeFeedReader(expiredBatch);
+            RemoteChangeFeedBatch endBatch = new(syncPair.Id.ToString("D"), 15, 15, false, false, 15, []);
+            FakeRemoteChangeFeedReader remoteChanges = new FakeRemoteChangeFeedReader(expiredBatch, endBatch);
             RemoteChangeAwareSyncPairWork work = new RemoteChangeAwareSyncPairWork(inner, remoteChanges);
 
             SyncRunRequest scopedRequest = SyncRunRequest.ForLocalChangedPaths(["local-change.txt"]);
@@ -195,7 +196,7 @@ namespace Cotton.Sync.App.Tests.Runners
                     inner.LastRequest?.Causes,
                     Is.EqualTo(SyncRunCause.LocalChange | SyncRunCause.RemoteCursorExpired));
                 Assert.That(remoteChanges.AcknowledgedBatches, Is.Empty);
-                Assert.That(remoteChanges.FullResyncAcknowledgedBatches, Is.EqualTo(new[] { expiredBatch }));
+                Assert.That(remoteChanges.FullResyncAcknowledgedBatches, Is.EqualTo(new[] { endBatch }));
             });
         }
 

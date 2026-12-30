@@ -13,7 +13,6 @@ namespace Cotton.Sync.App.Runners
     /// </summary>
     public partial class RemoteChangeAwareSyncPairWork : ISyncPairWork
     {
-        private const int MaximumAccumulatedRemoteChanges = 1_000;
         private readonly ISyncPairWork _inner;
         private readonly IRemoteChangeFeedReader _remoteChanges;
         private readonly RemoteChangeScopedSyncPlanner? _scopedSyncPlanner;
@@ -52,9 +51,6 @@ namespace Cotton.Sync.App.Runners
                 await _inner.RunOnceAsync(syncPair, request, cancellationToken).ConfigureAwait(false);
                 return;
             }
-            RemoteChangeFeedReadResult remoteRead = await ReadRemoteChangesAsync(syncPair, cancellationToken)
-                .ConfigureAwait(false);
-            RemoteChangeFeedBatch remoteBatch = remoteRead.Batch;
             SyncRunRequest effectiveRequest = await AddPendingFullReconcileCauseAsync(
                     syncPair,
                     request,
@@ -63,9 +59,15 @@ namespace Cotton.Sync.App.Runners
 
             effectiveRequest = await AddPendingMetadataPathsAsync(syncPair, effectiveRequest, cancellationToken)
                 .ConfigureAwait(false);
+            RemoteChangeFeedReadResult remoteRead = await ReadRemoteChangesAsync(
+                    syncPair,
+                    effectiveRequest,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            RemoteChangeFeedBatch remoteBatch = remoteRead.Batch;
             List<SyncFileMetadataPendingException> metadataFailures = [];
 
-            if (remoteBatch.CursorExpired)
+            if (remoteRead.CursorExpired)
             {
                 await RunInnerAsync(
                         syncPair,
@@ -206,45 +208,6 @@ namespace Cotton.Sync.App.Runners
             await _stateStore.SaveChangeCursorAsync(cursor, cancellationToken).ConfigureAwait(false);
         }
 
-        private async Task<RemoteChangeFeedReadResult> ReadRemoteChangesAsync(
-            SyncPairSettings syncPair,
-            CancellationToken cancellationToken)
-        {
-            string syncPairId = syncPair.Id.ToString("D");
-            RemoteChangeFeedBatch batch = await _remoteChanges
-                .ReadAsync(syncPairId, cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
-            if (batch.Changes.Count > MaximumAccumulatedRemoteChanges)
-            {
-                throw new InvalidOperationException(
-                    "Remote change feed returned more changes than the maximum accumulation limit.");
-            }
-
-            List<SyncChangeDto> changes = new List<SyncChangeDto>(batch.Changes);
-
-            while (ShouldReadNextPage(batch) && changes.Count < MaximumAccumulatedRemoteChanges)
-            {
-                int remainingCapacity = MaximumAccumulatedRemoteChanges - changes.Count;
-                int pageSize = Math.Min(RemoteChangeFeedDefaults.PageSize, remainingCapacity);
-                batch = await _remoteChanges
-                    .ReadFromCursorAsync(
-                        syncPairId,
-                        batch.NextCursor,
-                        pageSize,
-                        cancellationToken)
-                    .ConfigureAwait(false);
-                if (batch.Changes.Count > remainingCapacity)
-                {
-                    throw new InvalidOperationException(
-                        "Remote change feed returned more changes than the requested page limit.");
-                }
-
-                changes.AddRange(batch.Changes);
-            }
-
-            return new RemoteChangeFeedReadResult(batch, RemoteChangeFeedSnapshot.FromChanges(changes));
-        }
-
         private static bool CanSkipInnerSync(
             SyncPairSettings syncPair,
             SyncRunRequest request,
@@ -258,21 +221,6 @@ namespace Cotton.Sync.App.Runners
                 && !remoteRead.Batch.CursorExpired
                 && !remoteRead.Batch.HasMore
                 && !remoteRead.HasObservedChanges;
-        }
-
-        private static bool ShouldReadNextPage(RemoteChangeFeedBatch batch)
-        {
-            if (!batch.HasMore || batch.CursorExpired)
-            {
-                return false;
-            }
-
-            if (batch.NextCursor <= batch.SinceCursor)
-            {
-                throw new InvalidOperationException("Remote change feed reported more pages without advancing the cursor.");
-            }
-
-            return true;
         }
 
         private async Task<InnerRequestPlan> CreateInnerRequestAsync(
@@ -307,7 +255,7 @@ namespace Cotton.Sync.App.Runners
                 return new InnerRequestPlan(localPlan, RemoteChangesCovered: true);
             }
 
-            if (RequiresFullReconcileForWindowsVirtualFiles(request))
+            if (RequiresFullReconcileForWindowsVirtualFiles(syncPair, request))
             {
                 return new InnerRequestPlan(request, RemoteChangesCovered: true);
             }
@@ -358,9 +306,10 @@ namespace Cotton.Sync.App.Runners
                 + "Refresh the sync folder to rebuild its state.");
         }
 
-        private static bool RequiresFullReconcileForWindowsVirtualFiles(SyncRunRequest request)
+        private static bool RequiresFullReconcileForWindowsVirtualFiles(SyncPairSettings syncPair, SyncRunRequest request)
         {
-            return request.IsFull
+            return syncPair.Mode == SyncPairMode.WindowsVirtualFiles
+                && request.IsFull
                 && (request.Causes & SyncRunCause.InitialPopulation) != SyncRunCause.None;
         }
 
@@ -385,11 +334,6 @@ namespace Cotton.Sync.App.Runners
             // An empty VFS feed page can be a high-water snapshot before another client's mutation is visible.
             // Keep the cursor pinned unless a full sync actually reconciled the tree.
             return false;
-        }
-
-        private record RemoteChangeFeedReadResult(RemoteChangeFeedBatch Batch, RemoteChangeFeedSnapshot Snapshot)
-        {
-            public bool HasObservedChanges => !Snapshot.IsEmpty;
         }
 
         private record InnerRequestPlan(SyncRunRequest? Request, bool RemoteChangesCovered);

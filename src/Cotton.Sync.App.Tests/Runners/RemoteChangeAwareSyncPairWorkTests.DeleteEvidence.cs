@@ -54,7 +54,8 @@ namespace Cotton.Sync.App.Tests.Runners
                     ItemId = Guid.NewGuid(), ParentNodeId = pair.RemoteRootNodeId, LayoutId = Guid.NewGuid(),
                 },
             ]);
-            FakeRemoteChangeFeedReader feed = new(batch);
+            RemoteChangeFeedBatch end = new(pair.Id.ToString("D"), 20, 20, false, false, 20, []);
+            FakeRemoteChangeFeedReader feed = new(batch, end);
             RemoteChangeAwareSyncPairWork work = new(inner, feed, new FakeSyncStateStore());
 
             await work.RunOnceAsync(pair, SyncRunRequest.ForFull(SyncRunCause.Periodic));
@@ -62,7 +63,7 @@ namespace Cotton.Sync.App.Tests.Runners
             Assert.Multiple(() =>
             {
                 Assert.That(inner.LastRequest?.RemoteChanges.IsEmpty, Is.True);
-                Assert.That(feed.FullResyncAcknowledgedBatches, Is.EqualTo(new[] { batch }));
+                Assert.That(feed.FullResyncAcknowledgedBatches, Is.EqualTo(new[] { end }));
             });
         }
     }
