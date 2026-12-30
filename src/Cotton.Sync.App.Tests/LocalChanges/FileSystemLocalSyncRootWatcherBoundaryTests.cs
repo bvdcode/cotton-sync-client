@@ -57,7 +57,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 await watcher.StartAsync();
                 File.WriteAllText(changedPath, "inside");
 
-                LocalSyncRootChange change = await observed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                LocalSyncRootChange change = await observed.Task.WaitAsync(TestTimeouts.Completion);
 
                 Assert.That(change.FullPath, Is.EqualTo(changedPath));
             }
@@ -91,7 +91,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 await watcher.StartAsync();
                 File.SetLastWriteTimeUtc(changedPath, DateTime.UtcNow.AddMinutes(1));
 
-                await observed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await observed.Task.WaitAsync(TestTimeouts.Completion);
 
                 Assert.That(observed.Task.IsCompletedSuccessfully, Is.True);
             }
@@ -128,7 +128,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                     stream.SetLength(0);
                 }
 
-                await observed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await observed.Task.WaitAsync(TestTimeouts.Completion);
 
                 Assert.That(new FileInfo(changedPath).Length, Is.EqualTo(0));
             }

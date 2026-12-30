@@ -54,7 +54,7 @@ namespace Cotton.Sync.Tests.Remote
 
             public async Task<T> WaitForMatchAsync()
             {
-                return await _match.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+                return await _match.Task.WaitAsync(TestTimeouts.Completion).ConfigureAwait(false);
             }
         }
 
@@ -156,7 +156,7 @@ namespace Cotton.Sync.Tests.Remote
                     throw new InvalidOperationException("No blocked upload was registered for " + hash + ".");
                 }
 
-                await attempt.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+                await attempt.Task.WaitAsync(TestTimeouts.Completion).ConfigureAwait(false);
             }
 
             public void ReleaseUpload(string hash)

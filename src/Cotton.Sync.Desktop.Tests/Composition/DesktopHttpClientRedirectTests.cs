@@ -21,7 +21,7 @@ namespace Cotton.Sync.Desktop.Tests.Composition
             target.Start();
             int sourcePort = ((IPEndPoint)source.LocalEndpoint).Port;
             int targetPort = ((IPEndPoint)target.LocalEndpoint).Port;
-            using CancellationTokenSource cancellation = new(TimeSpan.FromSeconds(5));
+            using CancellationTokenSource cancellation = new(TestTimeouts.Completion);
             Task sourceResponse = RespondAsync(source,
                 $"HTTP/1.1 {statusCode} Redirect\r\nLocation: http://127.0.0.1:{targetPort}/download\r\n"
                 + "Set-Cookie: session=source-marker; Path=/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
@@ -54,7 +54,7 @@ namespace Cotton.Sync.Desktop.Tests.Composition
             target.Start();
             int sourcePort = ((IPEndPoint)source.LocalEndpoint).Port;
             int targetPort = ((IPEndPoint)target.LocalEndpoint).Port;
-            using CancellationTokenSource cancellation = new(TimeSpan.FromSeconds(5));
+            using CancellationTokenSource cancellation = new(TestTimeouts.Completion);
             Task sourceResponse = RespondAsync(source,
                 $"HTTP/1.1 {statusCode} Redirect\r\nLocation: http://127.0.0.1:{targetPort}/other\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
                 cancellation.Token);

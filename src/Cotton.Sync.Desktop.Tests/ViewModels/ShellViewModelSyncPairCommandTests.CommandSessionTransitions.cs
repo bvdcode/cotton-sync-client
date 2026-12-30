@@ -173,7 +173,7 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
             try
             {
                 viewModel.ServerUrl = "https://cloud.example.test/";
-                await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await ready.Task.WaitAsync(TestTimeouts.Completion);
             }
             finally
             {

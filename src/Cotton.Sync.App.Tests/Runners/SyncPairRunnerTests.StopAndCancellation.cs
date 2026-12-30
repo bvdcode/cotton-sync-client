@@ -22,14 +22,14 @@ namespace Cotton.Sync.App.Tests.Runners
             SyncPairRunner runner = CreateRunner(CreatePair(isEnabled: true), work);
 
             Task firstSync = runner.SyncNowAsync();
-            await work.WaitForRunAsync(TimeSpan.FromSeconds(2));
+            await work.WaitForRunAsync(TestTimeouts.Completion);
             await runner.SyncNowAsync();
             Task stop = runner.StopAsync();
             work.ReleaseRun();
 
             OperationCanceledException? exception = Assert.CatchAsync<OperationCanceledException>(
                 async () => await firstSync);
-            await stop.WaitAsync(TimeSpan.FromSeconds(2));
+            await stop.WaitAsync(TestTimeouts.Completion);
 
             Assert.Multiple(() =>
             {
@@ -46,12 +46,12 @@ namespace Cotton.Sync.App.Tests.Runners
             SyncPairRunner runner = CreateRunner(CreatePair(isEnabled: true), work);
 
             Task sync = runner.SyncNowAsync();
-            await work.WaitForRunAsync(TimeSpan.FromSeconds(2));
+            await work.WaitForRunAsync(TestTimeouts.Completion);
             Task stop = runner.StopAsync();
-            bool cancellationObserved = await work.WaitForCancellationAsync(TimeSpan.FromSeconds(2));
+            bool cancellationObserved = await work.WaitForCancellationAsync(TestTimeouts.Completion);
             OperationCanceledException? exception = Assert.CatchAsync<OperationCanceledException>(
                 async () => await sync);
-            await stop.WaitAsync(TimeSpan.FromSeconds(2));
+            await stop.WaitAsync(TestTimeouts.Completion);
 
             Assert.Multiple(() =>
             {
@@ -70,12 +70,12 @@ namespace Cotton.Sync.App.Tests.Runners
             SyncPairRunner runner = CreateRunner(CreatePair(isEnabled: true), work, logger: logger);
 
             Task sync = runner.SyncNowAsync();
-            await work.WaitForRunAsync(TimeSpan.FromSeconds(2));
+            await work.WaitForRunAsync(TestTimeouts.Completion);
             Task stop = runner.StopAsync();
-            bool cancellationObserved = await work.WaitForCancellationAsync(TimeSpan.FromSeconds(2));
+            bool cancellationObserved = await work.WaitForCancellationAsync(TestTimeouts.Completion);
             OperationCanceledException? exception = Assert.CatchAsync<OperationCanceledException>(
                 async () => await sync);
-            await stop.WaitAsync(TimeSpan.FromSeconds(2));
+            await stop.WaitAsync(TestTimeouts.Completion);
 
             Assert.Multiple(() =>
             {
@@ -99,13 +99,13 @@ namespace Cotton.Sync.App.Tests.Runners
             using CancellationTokenSource cancellation = new CancellationTokenSource();
 
             Task firstSync = runner.SyncNowAsync();
-            await work.WaitForRunAsync(TimeSpan.FromSeconds(2));
+            await work.WaitForRunAsync(TestTimeouts.Completion);
             await cancellation.CancelAsync();
 
             OperationCanceledException? exception = Assert.CatchAsync<OperationCanceledException>(
                 async () => await runner.PauseAsync(cancellation.Token));
             work.ReleaseRun();
-            await firstSync.WaitAsync(TimeSpan.FromSeconds(2));
+            await firstSync.WaitAsync(TestTimeouts.Completion);
             await runner.SyncNowAsync();
 
             Assert.Multiple(() =>
@@ -124,13 +124,13 @@ namespace Cotton.Sync.App.Tests.Runners
             using CancellationTokenSource cancellation = new CancellationTokenSource();
 
             Task firstSync = runner.SyncNowAsync();
-            await work.WaitForRunAsync(TimeSpan.FromSeconds(2));
+            await work.WaitForRunAsync(TestTimeouts.Completion);
             await cancellation.CancelAsync();
 
             OperationCanceledException? exception = Assert.CatchAsync<OperationCanceledException>(
                 async () => await runner.StopAsync(cancellation.Token));
             work.ReleaseRun();
-            await firstSync.WaitAsync(TimeSpan.FromSeconds(2));
+            await firstSync.WaitAsync(TestTimeouts.Completion);
             await runner.SyncNowAsync();
 
             Assert.Multiple(() =>

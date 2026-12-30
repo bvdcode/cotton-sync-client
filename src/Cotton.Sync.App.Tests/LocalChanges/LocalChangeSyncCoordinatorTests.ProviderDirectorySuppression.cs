@@ -62,7 +62,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
 
             watcherFactory.CreatedWatchers[syncPair.Id].Raise(FullPath(syncPair, "Cloud/user-edit.txt"));
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await coordinator.StopAsync();
 
             Assert.Multiple(() =>

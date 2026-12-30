@@ -17,8 +17,10 @@ namespace Cotton.Sync.Tests.Remote
             byte[] bytes = Encoding.UTF8.GetBytes("abcdefghijklmnopqrstuvwxyz0123456789");
             LocalFileSnapshot local = WriteLocalFile("Docs/parallel-cancelled.bin", bytes);
             FakeCottonCloudClient client = new FakeCottonCloudClient(chunkSizeBytes: 4);
-            string blockedHash = Hash(bytes[..4].ToArray());
-            client.ChunksClient.BlockUpload(blockedHash);
+            string firstBlockedHash = Hash(bytes[..4].ToArray());
+            string secondBlockedHash = Hash(bytes[4..8].ToArray());
+            client.ChunksClient.BlockUpload(firstBlockedHash);
+            client.ChunksClient.BlockUpload(secondBlockedHash);
             SdkRemoteFileSynchronizer synchronizer = new SdkRemoteFileSynchronizer(
                 client,
                 new SdkRemoteFileSynchronizerOptions { MaxConcurrentChunkUploads = 3 });
@@ -29,11 +31,12 @@ namespace Cotton.Sync.Tests.Remote
                 local.RelativePath,
                 local,
                 cancellationToken: cancellation.Token);
-            await client.ChunksClient.WaitForUploadAttemptAsync(blockedHash);
+            await client.ChunksClient.WaitForUploadAttemptAsync(firstBlockedHash);
+            await client.ChunksClient.WaitForUploadAttemptAsync(secondBlockedHash);
 
             await cancellation.CancelAsync();
 
-            Assert.CatchAsync<OperationCanceledException>(async () => await upload.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.CatchAsync<OperationCanceledException>(async () => await upload.WaitAsync(TestTimeouts.Completion));
             Assert.Multiple(() =>
             {
                 Assert.That(client.ChunksClient.MaxConcurrentOperations, Is.GreaterThanOrEqualTo(2));

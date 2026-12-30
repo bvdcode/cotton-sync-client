@@ -114,7 +114,7 @@ namespace Cotton.Sync.App.Tests.Runners
 
                 locked.Dispose();
                 locked = null;
-                await sync.WaitAsync(TimeSpan.FromSeconds(2));
+                await sync.WaitAsync(TestTimeouts.Completion);
 
                 Assert.Multiple(() =>
                 {
@@ -177,7 +177,7 @@ namespace Cotton.Sync.App.Tests.Runners
 
                 openWorkbook.Dispose();
                 openWorkbook = null;
-                await sync.WaitAsync(TimeSpan.FromSeconds(2));
+                await sync.WaitAsync(TestTimeouts.Completion);
 
                 Assert.Multiple(() =>
                 {
@@ -228,8 +228,8 @@ namespace Cotton.Sync.App.Tests.Runners
 
                 Assert.That(runner.Status.State, Is.EqualTo(SyncPairRunState.Waiting));
 
-                await runner.PauseAsync().WaitAsync(TimeSpan.FromSeconds(2));
-                await sync.WaitAsync(TimeSpan.FromSeconds(2));
+                await runner.PauseAsync().WaitAsync(TestTimeouts.Completion);
+                await sync.WaitAsync(TestTimeouts.Completion);
 
                 Assert.Multiple(() =>
                 {

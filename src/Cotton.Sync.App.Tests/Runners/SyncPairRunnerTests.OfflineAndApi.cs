@@ -106,13 +106,13 @@ namespace Cotton.Sync.App.Tests.Runners
             });
 
             Stopwatch stopwatch = System.Diagnostics.Stopwatch.StartNew();
-            await runner.PauseAsync().WaitAsync(TimeSpan.FromSeconds(2));
-            await activeSync.WaitAsync(TimeSpan.FromSeconds(2));
+            await runner.PauseAsync().WaitAsync(TestTimeouts.Completion);
+            await activeSync.WaitAsync(TestTimeouts.Completion);
             stopwatch.Stop();
 
             Assert.Multiple(() =>
             {
-                Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(2)));
+                Assert.That(stopwatch.Elapsed, Is.LessThan(retryOptions.InitialDelay));
                 Assert.That(work.RunCount, Is.EqualTo(1));
                 Assert.That(runner.Status.State, Is.EqualTo(SyncPairRunState.Paused));
                 Assert.That(runner.Status.LastError, Is.Null);

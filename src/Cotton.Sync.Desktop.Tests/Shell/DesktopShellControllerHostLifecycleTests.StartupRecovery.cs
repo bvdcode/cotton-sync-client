@@ -41,7 +41,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             };
 
             await controller.SignInWithBrowserAsync(serverUrl.AbsoluteUri);
-            DesktopSyncPairStatusSnapshot failedPair = await failure.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            DesktopSyncPairStatusSnapshot failedPair = await failure.Task.WaitAsync(TestTimeouts.Completion);
             Assert.That(failedPair.LastError, Does.Contain("Sync could not start."));
             Assert.That((await store.GetAsync(pair.Id))!.IsEnabled, Is.True);
             JsonElement failedLifecycle = await ReadSyncLifecycleDiagnosticsAsync(controller);

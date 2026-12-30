@@ -70,7 +70,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 FullPath(syncPair, "Target/moved.txt"),
                 LocalSyncRootChangeKind.Created);
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await coordinator.StopAsync();
 
             Assert.Multiple(() =>
@@ -143,7 +143,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 FullPath(syncPair, "Cloud/finalized.txt"),
                 LocalSyncRootChangeKind.Changed);
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await coordinator.StopAsync();
 
             Assert.Multiple(() =>
@@ -181,7 +181,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             await Task.Delay(DebounceInterval * 4);
             watcherFactory.CreatedWatchers[syncPair.Id].Raise(fullPath, LocalSyncRootChangeKind.Changed);
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await coordinator.StopAsync();
 
             Assert.Multiple(() =>
@@ -321,7 +321,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 FullPath(syncPair, "Docs/user (Cotton conflict 20260803T200000Z).txt"),
                 LocalSyncRootChangeKind.Created);
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await coordinator.StopAsync();
 
             Assert.Multiple(() =>
@@ -383,7 +383,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 Assert.That(supervisor.SyncNowCallCount, Is.Zero);
 
                 await File.AppendAllTextAsync(fullPath, "-user-edit");
-                bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(5));
+                bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
 
                 Assert.Multiple(() =>
                 {
@@ -420,11 +420,11 @@ namespace Cotton.Sync.App.Tests.LocalChanges
 
             Task raiseTask = Task.Run(() => watcherFactory.CreatedWatchers[syncPair.Id].Raise(
                 "/home/user/Cotton/user-edit.txt"));
-            await suppression.Entered.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            await suppression.Entered.Task.WaitAsync(TestTimeouts.Completion);
 
             await coordinator.StopAsync();
             suppression.Release();
-            await raiseTask.WaitAsync(TimeSpan.FromSeconds(2));
+            await raiseTask.WaitAsync(TestTimeouts.Completion);
 
             Assert.That(supervisor.SyncNowCallCount, Is.Zero);
         }

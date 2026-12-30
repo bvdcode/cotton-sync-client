@@ -29,7 +29,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             watcherFactory.CreatedWatchers[syncPair.Id].Raise("/home/user/Cotton/a.txt");
             watcherFactory.CreatedWatchers[syncPair.Id].Raise("/home/user/Cotton/b.txt");
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await Task.Delay(DebounceInterval * 3);
             await coordinator.StopAsync();
 
@@ -61,7 +61,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 "/home/user/Cotton/deleted.txt",
                 LocalSyncRootChangeKind.Deleted);
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await coordinator.StopAsync();
 
             Assert.Multiple(() =>
@@ -96,7 +96,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             await coordinator.StartAsync();
 
             watcherFactory.CreatedWatchers[syncPair.Id].Raise(FullPath(syncPair, "first.txt"));
-            await retryDelayStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            await retryDelayStarted.Task.WaitAsync(TestTimeouts.Completion);
             watcherFactory.CreatedWatchers[syncPair.Id].Raise(FullPath(syncPair, "second.txt"));
             await Task.Delay(TimeSpan.FromMilliseconds(50));
 
@@ -143,7 +143,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
 
             watcherFactory.CreatedWatchers[syncPair.Id].Raise(FullPath(syncPair, "invalid.txt"));
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await Task.Delay(TimeSpan.FromMilliseconds(50));
             await coordinator.StopAsync();
 
@@ -179,9 +179,9 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             await coordinator.StartAsync();
 
             watcherFactory.CreatedWatchers[syncPair.Id].Raise(FullPath(syncPair, "offline-edit.txt"));
-            await retryDelayStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            await retryDelayStarted.Task.WaitAsync(TestTimeouts.Completion);
 
-            await coordinator.StopAsync().WaitAsync(TimeSpan.FromSeconds(2));
+            await coordinator.StopAsync().WaitAsync(TestTimeouts.Completion);
 
             Assert.Multiple(() =>
             {
@@ -208,7 +208,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 "/home/user/Cotton/renamed.txt",
                 LocalSyncRootChangeKind.Renamed);
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await coordinator.StopAsync();
 
             Assert.Multiple(() =>
@@ -240,7 +240,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 FullPath(syncPair, "Budget (1).xlsx.222222.tmp"),
                 FullPath(syncPair, "Budget (1).xlsx"));
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await coordinator.StopAsync();
 
             Assert.Multiple(() =>
@@ -271,7 +271,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 FullPath(syncPair, "Budget.xlsx"),
                 FullPath(syncPair, "Budget.xlsx.111111.tmp"));
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await coordinator.StopAsync();
 
             Assert.Multiple(() =>
@@ -302,7 +302,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 FullPath(syncPair, "old.txt"),
                 FullPath(syncPair, "renamed.txt"));
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await coordinator.StopAsync();
 
             Assert.Multiple(() =>
@@ -368,7 +368,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             watcher.Raise("/home/user/Cotton/new.txt", LocalSyncRootChangeKind.Changed);
             watcher.Raise("/home/user/Cotton/new.txt", LocalSyncRootChangeKind.Deleted);
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await Task.Delay(DebounceInterval * 3);
             await coordinator.StopAsync();
 
@@ -400,7 +400,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 "/home/user/Cotton/renamed.txt",
                 LocalSyncRootChangeKind.Renamed);
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await coordinator.StopAsync();
 
             Assert.Multiple(() =>

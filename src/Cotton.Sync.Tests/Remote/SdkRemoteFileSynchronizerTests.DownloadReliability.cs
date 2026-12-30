@@ -82,7 +82,7 @@ namespace Cotton.Sync.Tests.Remote
             try
             {
                 await Task.WhenAll(started.Skip(1).Take(4).Select(signal => signal.Task))
-                    .WaitAsync(TimeSpan.FromSeconds(5));
+                    .WaitAsync(TestTimeouts.Completion);
                 Assert.Multiple(() =>
                 {
                     Assert.That(started[5].Task.IsCompleted, Is.False);
@@ -92,7 +92,7 @@ namespace Cotton.Sync.Tests.Remote
                 foreach (int number in new[] { 4, 2, 3, 1, 5 })
                 {
                     released[number].TrySetResult();
-                    await completed[number].Task.WaitAsync(TimeSpan.FromSeconds(5));
+                    await completed[number].Task.WaitAsync(TestTimeouts.Completion);
                 }
             }
             finally
@@ -101,7 +101,7 @@ namespace Cotton.Sync.Tests.Remote
                 {
                     release.TrySetResult();
                 }
-                await download.WaitAsync(TimeSpan.FromSeconds(5));
+                await download.WaitAsync(TestTimeouts.Completion);
             }
 
             Assert.That(destination.ToArray(), Is.EqualTo(content));
@@ -210,7 +210,7 @@ namespace Cotton.Sync.Tests.Remote
                 new RemoteFileDownloadIdentity(fileId, content.Length, ETag(content)), "progress.bin", destination, progress);
             try
             {
-                await partial.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await partial.Task.WaitAsync(TestTimeouts.Completion);
                 Assert.Multiple(() =>
                 {
                     Assert.That(progress.Values[^1].TransferredBytes, Is.EqualTo(3));
@@ -221,7 +221,7 @@ namespace Cotton.Sync.Tests.Remote
             finally
             {
                 release.TrySetResult();
-                await download.WaitAsync(TimeSpan.FromSeconds(5));
+                await download.WaitAsync(TestTimeouts.Completion);
             }
             Assert.Multiple(() =>
             {

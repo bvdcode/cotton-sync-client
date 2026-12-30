@@ -29,7 +29,7 @@ namespace Cotton.Sync.App.Tests.RemoteChanges
             try
             {
                 await coordinator.StartAsync();
-                Assert.That(await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2)), Is.True);
+                Assert.That(await supervisor.WaitForSyncAsync(TestTimeouts.Completion), Is.True);
                 Assert.Multiple(() =>
                 {
                     Assert.That(auth.RestoreCalls, Is.EqualTo(1));
@@ -58,11 +58,11 @@ namespace Cotton.Sync.App.Tests.RemoteChanges
                 connectionRetryInterval: TimeSpan.FromMilliseconds(20));
             try
             {
-                await coordinator.StartAsync().WaitAsync(TimeSpan.FromSeconds(2));
+                await coordinator.StartAsync().WaitAsync(TestTimeouts.Completion);
                 Assert.That(realtime.StartCallCount, Is.GreaterThanOrEqualTo(1));
                 Assert.That(realtime.StopCallCount, Is.Zero);
                 realtime.StartException = null;
-                Assert.That(await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2)), Is.True);
+                Assert.That(await supervisor.WaitForSyncAsync(TestTimeouts.Completion), Is.True);
                 Assert.That(auth.RestoreCalls, Is.GreaterThanOrEqualTo(2));
             }
             finally
@@ -95,9 +95,9 @@ namespace Cotton.Sync.App.Tests.RemoteChanges
             };
             FakeCottonRealtimeClient realtime = new();
             RealtimeRemoteChangeSyncCoordinator coordinator = new(realtime, new FakeSyncSupervisor(), auth);
-            await coordinator.StartAsync().WaitAsync(TimeSpan.FromSeconds(2));
-            await entered.Task.WaitAsync(TimeSpan.FromSeconds(2));
-            await coordinator.StopAsync().WaitAsync(TimeSpan.FromSeconds(2));
+            await coordinator.StartAsync().WaitAsync(TestTimeouts.Completion);
+            await entered.Task.WaitAsync(TestTimeouts.Completion);
+            await coordinator.StopAsync().WaitAsync(TestTimeouts.Completion);
             Assert.That(realtime.StartCallCount, Is.Zero);
         }
 
@@ -121,7 +121,7 @@ namespace Cotton.Sync.App.Tests.RemoteChanges
             try
             {
                 await coordinator.StartAsync();
-                Assert.That(await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2)), Is.True);
+                Assert.That(await supervisor.WaitForSyncAsync(TestTimeouts.Completion), Is.True);
                 Assert.That(auth.RestoreCalls, Is.EqualTo(2));
             }
             finally

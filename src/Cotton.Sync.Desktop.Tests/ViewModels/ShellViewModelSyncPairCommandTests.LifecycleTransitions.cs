@@ -148,7 +148,7 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
             try
             {
                 command.Execute(null);
-                await completed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await completed.Task.WaitAsync(TestTimeouts.Completion);
             }
             finally
             {

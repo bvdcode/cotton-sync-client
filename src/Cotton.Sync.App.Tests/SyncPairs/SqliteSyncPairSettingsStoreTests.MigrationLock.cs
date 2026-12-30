@@ -21,7 +21,7 @@ namespace Cotton.Sync.App.Tests.SyncPairs
             await using SyncAppDbContext context = factory.Create();
             using IMigrationsDatabaseLock migrationLock = await context.GetService<IHistoryRepository>()
                 .AcquireDatabaseLockAsync(CancellationToken.None);
-            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(5));
+            using CancellationTokenSource timeout = new(TestTimeouts.Completion);
             SqliteSyncPairSettingsStore reopened = CreateStore();
 
             await reopened.InitializeAsync(timeout.Token);

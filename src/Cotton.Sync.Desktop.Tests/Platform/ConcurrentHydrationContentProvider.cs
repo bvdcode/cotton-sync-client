@@ -25,7 +25,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             }
             if (waitForConcurrentDownloads)
             {
-                await _bothStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+                await _bothStarted.Task.WaitAsync(TestTimeouts.Completion, cancellationToken);
             }
             else
             {

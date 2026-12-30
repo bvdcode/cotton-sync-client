@@ -94,7 +94,7 @@ namespace Cotton.Sync.Tests.Remote
 
             await cancellation.CancelAsync();
 
-            Assert.CatchAsync<OperationCanceledException>(async () => await upload.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.CatchAsync<OperationCanceledException>(async () => await upload.WaitAsync(TestTimeouts.Completion));
             Assert.Multiple(() =>
             {
                 Assert.That(client.FilesClient.CreateRequests, Is.Empty);
@@ -356,7 +356,7 @@ namespace Cotton.Sync.Tests.Remote
             });
 
             client.ChunksClient.ReleaseUpload(firstChunkHash);
-            await upload.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+            await upload.WaitAsync(TestTimeouts.Completion).ConfigureAwait(false);
         }
 
         [Test]
@@ -441,7 +441,7 @@ namespace Cotton.Sync.Tests.Remote
             });
 
             client.ChunksClient.ReleaseUpload(firstChunkHash);
-            await upload.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+            await upload.WaitAsync(TestTimeouts.Completion).ConfigureAwait(false);
         }
 
         [Test]

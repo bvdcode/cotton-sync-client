@@ -38,9 +38,9 @@ namespace Cotton.Sync.Tests.Remote
             Task first = new SdkRemoteFileSynchronizer(client, options).DownloadFileAsync(
                 new RemoteFileDownloadIdentity(fileId, content.Length, ETag(content)),
                 "cancel.bin", interrupted, null, cancellation.Token);
-            await partial.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await partial.Task.WaitAsync(TestTimeouts.Completion);
             await cancellation.CancelAsync();
-            Assert.CatchAsync<OperationCanceledException>(async () => await first.WaitAsync(TimeSpan.FromSeconds(5)));
+            Assert.CatchAsync<OperationCanceledException>(async () => await first.WaitAsync(TestTimeouts.Completion));
 
             client.FilesClient.OnChunkDownloadAsync = null;
             client.FilesClient.DownloadChunkSizeBytes = 4;
@@ -86,16 +86,16 @@ namespace Cotton.Sync.Tests.Remote
             Task first = downloader.DownloadFileAsync(identity, "shared.bin", active, null);
             try
             {
-                await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await started.Task.WaitAsync(TestTimeouts.Completion);
                 Task second = downloader.DownloadFileAsync(identity, "shared.bin", waiting, null, cancellation.Token);
                 await cancellation.CancelAsync();
-                Assert.CatchAsync<OperationCanceledException>(async () => await second.WaitAsync(TimeSpan.FromSeconds(5)));
+                Assert.CatchAsync<OperationCanceledException>(async () => await second.WaitAsync(TestTimeouts.Completion));
                 Assert.That(client.FilesClient.ChunkDownloads, Has.Count.EqualTo(1));
             }
             finally
             {
                 release.TrySetResult();
-                await first.WaitAsync(TimeSpan.FromSeconds(5));
+                await first.WaitAsync(TestTimeouts.Completion);
             }
             await using MemoryStream next = new();
             await downloader.DownloadFileAsync(identity, "shared.bin", next, null);

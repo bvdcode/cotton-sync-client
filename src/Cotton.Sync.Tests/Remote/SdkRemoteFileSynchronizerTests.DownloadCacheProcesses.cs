@@ -86,7 +86,7 @@ namespace Cotton.Sync.Tests.Remote
                 }
                 if (download is not null)
                 {
-                    await download.WaitAsync(TimeSpan.FromSeconds(5));
+                    await download.WaitAsync(TestTimeouts.Completion);
                 }
             }
             string errors = await errorOutput;

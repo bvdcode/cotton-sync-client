@@ -13,7 +13,7 @@ namespace Cotton.Sync.Desktop.Tests.Network
         [Test]
         public async Task ExistingConnection_AdjustsReceiveAndSendQueuesIndependently()
         {
-            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(10));
+            using CancellationTokenSource timeout = new(TestTimeouts.Completion);
             using TcpListener listener = new(IPAddress.Loopback, 0);
             listener.Start();
             using Socket socket = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);

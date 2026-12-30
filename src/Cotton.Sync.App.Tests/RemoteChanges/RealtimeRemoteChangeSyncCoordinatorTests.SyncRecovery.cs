@@ -51,7 +51,7 @@ namespace Cotton.Sync.App.Tests.RemoteChanges
             try
             {
                 await coordinator.StartAsync();
-                await recovered.Task.WaitAsync(TimeSpan.FromSeconds(3));
+                await recovered.Task.WaitAsync(TestTimeouts.Completion);
                 Assert.Multiple(() =>
                 {
                     Assert.That(attempts[transientPair], Is.EqualTo(3));
@@ -61,7 +61,7 @@ namespace Cotton.Sync.App.Tests.RemoteChanges
             }
             finally
             {
-                await coordinator.StopAsync().WaitAsync(TimeSpan.FromSeconds(2));
+                await coordinator.StopAsync().WaitAsync(TestTimeouts.Completion);
             }
         }
 
@@ -83,8 +83,8 @@ namespace Cotton.Sync.App.Tests.RemoteChanges
                 new FakeCottonRealtimeClient(), supervisor, new RealtimeTestAuthFlow(), DebounceInterval,
                 connectionRetryInterval: TimeSpan.FromHours(1));
             await coordinator.StartAsync();
-            await attempted.Task.WaitAsync(TimeSpan.FromSeconds(2));
-            await coordinator.StopAsync().WaitAsync(TimeSpan.FromSeconds(2));
+            await attempted.Task.WaitAsync(TestTimeouts.Completion);
+            await coordinator.StopAsync().WaitAsync(TestTimeouts.Completion);
             Assert.That(count, Is.EqualTo(1));
             Assert.That(coordinator.PendingRequestCount, Is.Zero);
         }

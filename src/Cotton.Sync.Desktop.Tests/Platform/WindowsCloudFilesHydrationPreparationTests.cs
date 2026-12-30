@@ -143,7 +143,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             WindowsCloudFilesPlaceholderIdentity identity = WindowsCloudFilesPlaceholderIdentity.Parse(CreateFetchRequest(content, 0, content.Length).FileIdentity);
             using CancellationTokenSource cancellation = new();
             Task<IDisposable> preparing = coordinator.PrepareHydrationAsync(identity, cancellation.Token);
-            await ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await ready.Task.WaitAsync(TestTimeouts.Completion);
             await cancellation.CancelAsync();
             Assert.CatchAsync<OperationCanceledException>(async () => await preparing);
             Assert.Multiple(() =>

@@ -105,12 +105,12 @@ namespace Cotton.Sync.App.Tests.Supervision
             runner.BlockSyncNow = true;
 
             Task resume = supervisor.ResumeAsync(documents.Id);
-            await runner.WaitForSyncNowAsync(TimeSpan.FromSeconds(2));
+            await runner.WaitForSyncNowAsync(TestTimeouts.Completion);
             Task stop = supervisor.StopAsync();
             bool stopReachedRunner = await runner.WaitForStopAsync(TimeSpan.FromMilliseconds(250));
 
             runner.ReleaseSyncNow();
-            await Task.WhenAll(resume, stop).WaitAsync(TimeSpan.FromSeconds(2));
+            await Task.WhenAll(resume, stop).WaitAsync(TestTimeouts.Completion);
 
             Assert.Multiple(() =>
             {
@@ -157,11 +157,11 @@ namespace Cotton.Sync.App.Tests.Supervision
             runner.BlockSyncNow = true;
 
             Task sync = supervisor.SyncNowAsync(documents.Id);
-            await runner.WaitForSyncNowAsync(TimeSpan.FromSeconds(2));
+            await runner.WaitForSyncNowAsync(TestTimeouts.Completion);
             SyncPairRunState publishedWhileRunning = publisher.Current.SyncPairs.Single().State;
 
             runner.ReleaseSyncNow();
-            await sync.WaitAsync(TimeSpan.FromSeconds(2));
+            await sync.WaitAsync(TestTimeouts.Completion);
 
             Assert.Multiple(() =>
             {
@@ -188,7 +188,7 @@ namespace Cotton.Sync.App.Tests.Supervision
             runner.BlockSyncNow = true;
 
             Task sync = supervisor.SyncNowAsync(documents.Id);
-            await runner.WaitForSyncNowAsync(TimeSpan.FromSeconds(2));
+            await runner.WaitForSyncNowAsync(TestTimeouts.Completion);
             await WaitForStatusCountAsync(
                 statusObserver,
                 status => status.SyncPairs.SingleOrDefault()?.State == SyncPairRunState.Syncing,
@@ -196,7 +196,7 @@ namespace Cotton.Sync.App.Tests.Supervision
                 timeout: TimeSpan.FromSeconds(2));
 
             runner.ReleaseSyncNow();
-            await sync.WaitAsync(TimeSpan.FromSeconds(2));
+            await sync.WaitAsync(TestTimeouts.Completion);
 
             Assert.Multiple(() =>
             {
@@ -223,12 +223,12 @@ namespace Cotton.Sync.App.Tests.Supervision
             runner.SyncNowException = new InvalidOperationException("Documents failed.");
 
             Task sync = supervisor.SyncNowAsync(documents.Id);
-            await runner.WaitForSyncNowAsync(TimeSpan.FromSeconds(2));
+            await runner.WaitForSyncNowAsync(TestTimeouts.Completion);
             Assert.That(publisher.Current.SyncPairs.Single().State, Is.EqualTo(SyncPairRunState.Syncing));
 
             runner.ReleaseSyncNow();
             InvalidOperationException? exception = Assert.ThrowsAsync<InvalidOperationException>(
-                async () => await sync.WaitAsync(TimeSpan.FromSeconds(2)));
+                async () => await sync.WaitAsync(TestTimeouts.Completion));
 
             Assert.Multiple(() =>
             {
@@ -253,11 +253,11 @@ namespace Cotton.Sync.App.Tests.Supervision
             runner.BlockSyncNow = true;
 
             Task sync = supervisor.SyncAllAsync();
-            await runner.WaitForSyncNowAsync(TimeSpan.FromSeconds(2));
+            await runner.WaitForSyncNowAsync(TestTimeouts.Completion);
             SyncPairRunState publishedWhileRunning = publisher.Current.SyncPairs.Single().State;
 
             runner.ReleaseSyncNow();
-            await sync.WaitAsync(TimeSpan.FromSeconds(2));
+            await sync.WaitAsync(TestTimeouts.Completion);
 
             Assert.Multiple(() =>
             {

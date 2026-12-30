@@ -222,7 +222,7 @@ namespace Cotton.Sync.Tests
                         try
                         {
                             await FirstPlaceholderStarted.Task
-                                .WaitAsync(TimeSpan.FromSeconds(2), cancellationToken)
+                                .WaitAsync(TestTimeouts.Completion, cancellationToken)
                                 .ConfigureAwait(false);
                             FirstPlaceholderStartedBeforeStreamingCompleted = !StreamingCompleted;
                         }

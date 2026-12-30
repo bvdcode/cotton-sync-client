@@ -154,7 +154,7 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
             await viewModel.InitializeAsync();
 
             viewModel.ExportDiagnosticsCommand.Execute(null);
-            await controller.ExportDiagnosticsStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            await controller.ExportDiagnosticsStarted.Task.WaitAsync(TestTimeouts.Completion);
 
             Assert.Multiple(() =>
             {
@@ -197,7 +197,7 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
             ]));
 
             viewModel.ExportDiagnosticsCommand.Execute(null);
-            await controller.ExportDiagnosticsStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            await controller.ExportDiagnosticsStarted.Task.WaitAsync(TestTimeouts.Completion);
             controller.ReportStatus(new DesktopSyncStatusSnapshot(
             [
                 new DesktopSyncPairStatusSnapshot(syncPairId, "Idle", null),

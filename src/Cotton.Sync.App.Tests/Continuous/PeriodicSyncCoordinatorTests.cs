@@ -19,7 +19,7 @@ namespace Cotton.Sync.App.Tests.Continuous
             PeriodicSyncCoordinator coordinator = new PeriodicSyncCoordinator(supervisor, TimeSpan.FromMinutes(1));
 
             await coordinator.StartAsync();
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await coordinator.StopAsync();
 
             Assert.Multiple(() =>
@@ -40,7 +40,7 @@ namespace Cotton.Sync.App.Tests.Continuous
                 runImmediately: false);
 
             await coordinator.StartAsync();
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await coordinator.StopAsync();
 
             Assert.Multiple(() =>
@@ -84,7 +84,7 @@ namespace Cotton.Sync.App.Tests.Continuous
                 connectionRetryInterval: TimeSpan.FromMilliseconds(20));
 
             await coordinator.StartAsync();
-            bool retried = await supervisor.WaitForSecondSyncAsync(TimeSpan.FromSeconds(2));
+            bool retried = await supervisor.WaitForSecondSyncAsync(TestTimeouts.Completion);
             await coordinator.StopAsync();
 
             Assert.Multiple(() =>

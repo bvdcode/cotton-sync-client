@@ -189,7 +189,7 @@ namespace Cotton.Sync.Desktop.Tests.Composition
             Task cleanupTask = DesktopHttpClientFactory.ObserveConnectCleanupFailureAsync(connectTask.Task);
             connectTask.SetException(new SocketException((int)SocketError.OperationAborted));
 
-            await cleanupTask.WaitAsync(TimeSpan.FromSeconds(5));
+            await cleanupTask.WaitAsync(TestTimeouts.Completion);
             Assert.That(cleanupTask.IsCompletedSuccessfully, Is.True);
         }
 
@@ -217,7 +217,7 @@ namespace Cotton.Sync.Desktop.Tests.Composition
 
             connectTask.SetException(new SocketException((int)SocketError.OperationAborted));
             attempt.Dispose();
-            await attempt.CleanupTask.WaitAsync(TimeSpan.FromSeconds(5));
+            await attempt.CleanupTask.WaitAsync(TestTimeouts.Completion);
             Assert.That(attempt.CleanupTask.IsCompletedSuccessfully, Is.True);
         }
 
@@ -248,7 +248,7 @@ namespace Cotton.Sync.Desktop.Tests.Composition
             secondConnectTask.SetException(new SocketException((int)SocketError.OperationAborted));
 
             await Task.WhenAll(firstAttempt.CleanupTask, secondAttempt.CleanupTask)
-                .WaitAsync(TimeSpan.FromSeconds(5));
+                .WaitAsync(TestTimeouts.Completion);
             Assert.Multiple(() =>
             {
                 Assert.That(firstAttempt.CleanupTask.IsCompletedSuccessfully, Is.True);

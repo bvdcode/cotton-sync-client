@@ -97,7 +97,7 @@ namespace Cotton.Sync.App.Tests.Runners
             Task active = runner.SyncNowAsync(SyncRunRequest.ForFull(SyncRunCause.Periodic));
             try
             {
-                await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await started.Task.WaitAsync(TestTimeouts.Completion);
                 for (int index = 0; index < 7; index++)
                 {
                     await runner.SyncNowAsync(SyncRunRequest.ForFull(SyncRunCause.RealtimeRemoteChange));
@@ -107,7 +107,7 @@ namespace Cotton.Sync.App.Tests.Runners
             finally
             {
                 release.TrySetResult();
-                await active.WaitAsync(TimeSpan.FromSeconds(5));
+                await active.WaitAsync(TestTimeouts.Completion);
             }
 
             Assert.Multiple(() =>

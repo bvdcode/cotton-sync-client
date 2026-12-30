@@ -77,7 +77,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             string changedPath = Path.Combine(_root, "file.txt");
             File.WriteAllText(changedPath, "content");
 
-            LocalSyncRootChange localChange = await observed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            LocalSyncRootChange localChange = await observed.Task.WaitAsync(TestTimeouts.Completion);
             await watcher.DisposeAsync();
 
             Assert.Multiple(() =>
@@ -108,7 +108,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             await watcher.StartAsync();
             File.AppendAllText(changedPath, "updated");
 
-            LocalSyncRootChange localChange = await observed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            LocalSyncRootChange localChange = await observed.Task.WaitAsync(TestTimeouts.Completion);
             await watcher.DisposeAsync();
 
             Assert.Multiple(() =>
@@ -139,7 +139,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             await watcher.StartAsync();
             File.Delete(deletedPath);
 
-            LocalSyncRootChange localChange = await observed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            LocalSyncRootChange localChange = await observed.Task.WaitAsync(TestTimeouts.Completion);
             await watcher.DisposeAsync();
 
             Assert.Multiple(() =>
@@ -189,7 +189,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             await watcher.StartAsync();
             File.Move(oldPath, newPath);
 
-            LocalSyncRootChange localChange = await observed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            LocalSyncRootChange localChange = await observed.Task.WaitAsync(TestTimeouts.Completion);
             await watcher.DisposeAsync();
 
             Assert.Multiple(() =>
@@ -238,7 +238,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 File.WriteAllText(lockPath, "lock");
                 File.WriteAllText(temporaryPath, "updated");
                 File.Replace(temporaryPath, targetPath, destinationBackupFileName: null, ignoreMetadataErrors: true);
-                await targetObserved.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                await targetObserved.Task.WaitAsync(TestTimeouts.Completion);
                 await Task.Delay(TimeSpan.FromMilliseconds(300));
             }
             finally
@@ -307,7 +307,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             await watcher.StartAsync();
             File.Move(oldPath, newPath);
 
-            await targetObserved.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await targetObserved.Task.WaitAsync(TestTimeouts.Completion);
             await Task.Delay(TimeSpan.FromMilliseconds(250));
             await watcher.DisposeAsync();
 
@@ -394,7 +394,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             watcher.HandleError(new IOException("Watcher buffer overflow."));
             File.WriteAllText(changedPath, "content");
 
-            LocalSyncRootChange fileChange = await observedFileChange.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            LocalSyncRootChange fileChange = await observedFileChange.Task.WaitAsync(TestTimeouts.Completion);
             await watcher.DisposeAsync();
 
             Assert.Multiple(() =>

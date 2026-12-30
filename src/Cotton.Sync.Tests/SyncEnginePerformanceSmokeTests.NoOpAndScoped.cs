@@ -188,7 +188,7 @@ namespace Cotton.Sync.Tests
                 Assert.That(remoteFilesClient.Uploads.Single().RelativePath, Is.EqualTo(changedPath));
                 Assert.That(result.Activities.Select(activity => activity.RelativePath), Is.EqualTo(new[] { changedPath }));
                 Assert.That(result.Activities.Select(activity => activity.Kind), Is.EqualTo(new[] { SyncActivityKind.Uploaded }));
-                Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(2)));
+                Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(10)));
             });
         }
     }

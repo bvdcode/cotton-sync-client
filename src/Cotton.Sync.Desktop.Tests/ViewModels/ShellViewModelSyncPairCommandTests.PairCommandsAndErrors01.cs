@@ -194,7 +194,7 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
             await ExecuteAsync(viewModel.RemoveSelectedSyncPairCommand);
 
             viewModel.ConfirmRemoveSelectedSyncPairCommand.Execute(null);
-            await controller.RemoveSyncPairStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            await controller.RemoveSyncPairStarted.Task.WaitAsync(TestTimeouts.Completion);
 
             Assert.Multiple(() =>
             {
@@ -239,7 +239,7 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
 
             int callerThreadId = Environment.CurrentManagedThreadId;
             viewModel.ConfirmRemoveSelectedSyncPairCommand.Execute(null);
-            await controller.RemoveSyncPairStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            await controller.RemoveSyncPairStarted.Task.WaitAsync(TestTimeouts.Completion);
 
             Assert.Multiple(() =>
             {

@@ -16,10 +16,10 @@ namespace Cotton.Sync.App.Tests.RemoteChanges
             RealtimeRemoteChangeSyncCoordinator coordinator = new(realtime, supervisor, auth,
                 DebounceInterval, connectionRetryInterval: TimeSpan.FromMinutes(1));
             await coordinator.StartAsync();
-            Assert.That(await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2)), Is.True);
+            Assert.That(await supervisor.WaitForSyncAsync(TestTimeouts.Completion), Is.True);
             realtime.RaiseClosed(new IOException("Connection lost"));
 
-            await coordinator.StopAsync().WaitAsync(TimeSpan.FromSeconds(2));
+            await coordinator.StopAsync().WaitAsync(TestTimeouts.Completion);
             realtime.RaiseClosed(null);
             realtime.RaiseReconnected();
             await Task.Delay(60);
@@ -53,13 +53,13 @@ namespace Cotton.Sync.App.Tests.RemoteChanges
             try
             {
                 await coordinator.StartAsync();
-                Assert.That(await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2)), Is.True);
+                Assert.That(await supervisor.WaitForSyncAsync(TestTimeouts.Completion), Is.True);
                 realtime.RaiseClosed(null);
-                await restoring.Task.WaitAsync(TimeSpan.FromSeconds(2));
+                await restoring.Task.WaitAsync(TestTimeouts.Completion);
             }
             finally
             {
-                await coordinator.StopAsync().WaitAsync(TimeSpan.FromSeconds(2));
+                await coordinator.StopAsync().WaitAsync(TestTimeouts.Completion);
             }
 
             Assert.That(realtime.StartCallCount, Is.EqualTo(1));

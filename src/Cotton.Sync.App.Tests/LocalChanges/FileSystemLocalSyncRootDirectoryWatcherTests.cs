@@ -50,7 +50,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             File.WriteAllText(nestedFilePath, "nested-content");
             File.WriteAllText(siblingFilePath, "sibling-content");
 
-            LocalSyncRootChange localChange = await observed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            LocalSyncRootChange localChange = await observed.Task.WaitAsync(TestTimeouts.Completion);
             await watcher.DisposeAsync();
 
             Assert.Multiple(() =>
@@ -87,7 +87,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             await watcher.StartAsync();
             Directory.Delete(deletedPath, recursive: true);
 
-            LocalSyncRootChange localChange = await observed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            LocalSyncRootChange localChange = await observed.Task.WaitAsync(TestTimeouts.Completion);
             await watcher.DisposeAsync();
 
             Assert.Multiple(() =>
@@ -121,7 +121,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             await watcher.StartAsync();
             Directory.Move(oldPath, newPath);
 
-            LocalSyncRootChange localChange = await observed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            LocalSyncRootChange localChange = await observed.Task.WaitAsync(TestTimeouts.Completion);
             await watcher.DisposeAsync();
 
             Assert.Multiple(() =>
@@ -159,7 +159,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             await watcher.StartAsync();
             Directory.Move(oldPath, newPath);
 
-            LocalSyncRootChange localChange = await observed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            LocalSyncRootChange localChange = await observed.Task.WaitAsync(TestTimeouts.Completion);
             await watcher.DisposeAsync();
             string movedNestedFilePath = Path.Combine(newPath, "level-one", "level-two", "file.txt");
             string movedSiblingFilePath = Path.Combine(newPath, "sibling.txt");

@@ -51,20 +51,20 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             Task startup = Task.Run(() => coordinator.StartAsync());
             try
             {
-                await scanEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
-                await startup.WaitAsync(TimeSpan.FromSeconds(2));
+                await scanEntered.Task.WaitAsync(TestTimeouts.Completion);
+                await startup.WaitAsync(TestTimeouts.Completion);
                 Assert.Multiple(() =>
                 {
                     Assert.That(watchers.CreatedWatchers[pair.Id].StartCallCount, Is.EqualTo(1));
                     Assert.That(supervisor.SyncNowCallCount, Is.Zero);
                 });
                 releaseScan.Set();
-                Assert.That(await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2)), Is.True);
+                Assert.That(await supervisor.WaitForSyncAsync(TestTimeouts.Completion), Is.True);
             }
             finally
             {
                 releaseScan.Set();
-                await startup.WaitAsync(TimeSpan.FromSeconds(5));
+                await startup.WaitAsync(TestTimeouts.Completion);
                 await coordinator.StopAsync();
             }
         }
@@ -88,7 +88,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 offlineChangeDetector: detector);
 
             await coordinator.StartAsync();
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await coordinator.StopAsync();
 
             Assert.Multiple(() =>
@@ -147,7 +147,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 offlineChangeDetector: detector);
 
             await coordinator.StartAsync();
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await coordinator.StopAsync();
 
             Assert.Multiple(() =>
@@ -195,7 +195,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             await coordinator.StartAsync();
 
             watcherFactory.CreatedWatchers[syncPair.Id].Raise("/home/user/Cotton/a.txt");
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             Task stopTask = coordinator.StopAsync();
             await Task.Delay(TimeSpan.FromMilliseconds(75));
 
@@ -206,7 +206,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             });
 
             supervisor.ReleaseSyncNow();
-            await stopTask.WaitAsync(TimeSpan.FromSeconds(2));
+            await stopTask.WaitAsync(TestTimeouts.Completion);
 
             Assert.That(supervisor.SyncNowCallCount, Is.EqualTo(1));
         }

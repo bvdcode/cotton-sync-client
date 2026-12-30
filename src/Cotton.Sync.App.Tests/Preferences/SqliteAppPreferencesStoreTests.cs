@@ -248,7 +248,7 @@ namespace Cotton.Sync.App.Tests.Preferences
                     await releaseFirst.Task.ConfigureAwait(false);
                 },
                 CancellationToken.None);
-            await firstEntered.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            await firstEntered.Task.WaitAsync(TestTimeouts.Completion);
             Task secondWrite = contextFactory.ExecuteWriteAsync(
                 (_, _) =>
                 {
@@ -261,7 +261,7 @@ namespace Cotton.Sync.App.Tests.Preferences
             Assert.That(secondEntered.Task.IsCompleted, Is.False);
 
             releaseFirst.TrySetResult();
-            await Task.WhenAll(firstWrite, secondWrite).WaitAsync(TimeSpan.FromSeconds(2));
+            await Task.WhenAll(firstWrite, secondWrite).WaitAsync(TestTimeouts.Completion);
             Assert.That(secondEntered.Task.IsCompleted, Is.True);
         }
 

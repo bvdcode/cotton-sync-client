@@ -114,7 +114,7 @@ namespace Cotton.Sync.Tests.Local
             startInfo.ArgumentList.Add("writer");
             startInfo.ArgumentList.Add(targetPath);
             using Process nativeWriter = new() { StartInfo = startInfo };
-            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(15));
+            using CancellationTokenSource timeout = new(TestTimeouts.Completion);
             Assert.That(nativeWriter.Start(), Is.True);
             try
             {

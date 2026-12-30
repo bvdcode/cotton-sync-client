@@ -30,7 +30,7 @@ namespace Cotton.Sync.Tests.Remote
             CottonApiException original = new(HttpStatusCode.NotFound, "Folder not found.", "Folder disappeared.");
             client.ChildrenFailures[(oldId, 1)] = original;
             RemoteTreeCrawler crawler = new(client);
-            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(10));
+            using CancellationTokenSource timeout = new(TestTimeouts.Completion);
 
             RemoteDirectoryListingUnavailableException? failure =
                 Assert.ThrowsAsync<RemoteDirectoryListingUnavailableException>(

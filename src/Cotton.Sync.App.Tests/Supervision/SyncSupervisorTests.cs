@@ -116,11 +116,11 @@ namespace Cotton.Sync.App.Tests.Supervision
             runner.BlockSyncNow = true;
 
             Task syncAll = supervisor.SyncAllAsync();
-            await runner.WaitForSyncNowAsync(TimeSpan.FromSeconds(2));
+            await runner.WaitForSyncNowAsync(TestTimeouts.Completion);
             Task stop = supervisor.StopAsync();
             bool stopReachedRunner = await runner.WaitForStopAsync(TimeSpan.FromMilliseconds(250));
             runner.ReleaseSyncNow();
-            await Task.WhenAll(syncAll, stop).WaitAsync(TimeSpan.FromSeconds(2));
+            await Task.WhenAll(syncAll, stop).WaitAsync(TestTimeouts.Completion);
 
             Assert.Multiple(() =>
             {

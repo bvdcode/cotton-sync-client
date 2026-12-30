@@ -295,9 +295,9 @@ namespace Cotton.Sync.Desktop.Tests.Shell
 
             DesktopShellSnapshot snapshot = await controller
                 .LoadAsync()
-                .WaitAsync(TimeSpan.FromSeconds(10));
+                .WaitAsync(TestTimeouts.Completion);
 
-            await verificationCancelled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await verificationCancelled.Task.WaitAsync(TestTimeouts.Completion);
             Assert.Multiple(() =>
             {
                 Assert.That(verificationCancelled.Task.IsCompletedSuccessfully, Is.True);

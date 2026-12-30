@@ -25,7 +25,7 @@ namespace Cotton.Sync.App.Tests.RemoteChanges
             realtime.RaiseRemoteFileTreeChanged("FileCreated");
             realtime.RaiseRemoteFileTreeChanged("FileUpdated");
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await Task.Delay(DebounceInterval * 3);
             await coordinator.StopAsync();
 
@@ -94,7 +94,7 @@ namespace Cotton.Sync.App.Tests.RemoteChanges
                 }
             }, stormCancellation.Token);
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await stormCancellation.CancelAsync();
             await WaitForCanceledStormAsync(storm);
             await coordinator.StopAsync();
@@ -143,7 +143,7 @@ namespace Cotton.Sync.App.Tests.RemoteChanges
                 Task raiseTask = Task.Run(() => realtime.RaiseRemoteFileTreeChanged("FileUpdated"));
                 Task stopTask = coordinator.StopAsync();
 
-                await Task.WhenAll(raiseTask, stopTask).WaitAsync(TimeSpan.FromSeconds(2));
+                await Task.WhenAll(raiseTask, stopTask).WaitAsync(TestTimeouts.Completion);
             }
         }
 
@@ -162,10 +162,10 @@ namespace Cotton.Sync.App.Tests.RemoteChanges
                 TimeSpan.Zero);
             await coordinator.StartAsync();
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             Task stopTask = coordinator.StopAsync();
-            bool canceled = await supervisor.WaitForSyncCancellationAsync(TimeSpan.FromSeconds(2));
-            await stopTask.WaitAsync(TimeSpan.FromSeconds(2));
+            bool canceled = await supervisor.WaitForSyncCancellationAsync(TestTimeouts.Completion);
+            await stopTask.WaitAsync(TestTimeouts.Completion);
 
             Assert.Multiple(() =>
             {

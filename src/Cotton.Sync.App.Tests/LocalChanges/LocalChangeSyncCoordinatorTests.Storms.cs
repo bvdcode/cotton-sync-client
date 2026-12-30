@@ -30,7 +30,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 "/home/user/Cotton",
                 LocalSyncRootChangeKind.Error);
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await coordinator.StopAsync();
 
             Assert.Multiple(() =>
@@ -126,7 +126,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 }
             }, stormCancellation.Token);
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await stormCancellation.CancelAsync();
             await WaitForCanceledStormAsync(storm);
             supervisor.ReleaseSyncNow();
@@ -191,7 +191,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 watcherFactory.CreatedWatchers[syncPair.Id].Raise($"/home/user/Cotton/storm/file-{index}.txt");
             }
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await coordinator.StopAsync();
 
             Assert.Multiple(() =>
@@ -225,7 +225,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 watcherFactory.CreatedWatchers[syncPair.Id].Raise($"/home/user/Cotton/storm/file-{index}.txt");
             }
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await coordinator.StopAsync();
 
             Assert.Multiple(() =>
@@ -259,7 +259,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 watcherFactory.CreatedWatchers[syncPair.Id].Raise($"/home/user/Cotton/storm/file-{index}.txt");
             }
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await coordinator.StopAsync();
 
             Assert.Multiple(() =>
@@ -288,7 +288,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
 
             watcherFactory.CreatedWatchers[syncPair.Id].Raise(syncPair.LocalRootPath);
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             await coordinator.StopAsync();
 
             Assert.Multiple(() =>

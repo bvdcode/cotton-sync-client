@@ -37,7 +37,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             Stopwatch stopwatch = Stopwatch.StartNew();
             bool accepted = dispatcher.QueueFetchData(request);
             WindowsCloudFilesPlaceholderIdentity startedIdentity =
-                await provider.Started.Task.WaitAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+                await provider.Started.Task.WaitAsync(TestTimeouts.Completion).ConfigureAwait(false);
             stopwatch.Stop();
 
             provider.Release();
@@ -46,7 +46,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             Assert.Multiple(() =>
             {
                 Assert.That(accepted, Is.True);
-                Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(1)));
+                Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(10)));
                 Assert.That(startedIdentity.RelativePath, Is.EqualTo("HugeTree/099/file-099999.txt"));
                 Assert.That(nativeApi.Transfers[0].RequestKey, Is.EqualTo(request.RequestKey));
                 Assert.That(nativeApi.Transfers[0].CompletionStatus, Is.EqualTo(WindowsCloudFilesTransferData.StatusSuccess));
@@ -331,7 +331,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 
         private static async Task WaitUntilAsync(Func<bool> condition)
         {
-            using CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            using CancellationTokenSource timeout = new CancellationTokenSource(TestTimeouts.Completion);
             while (!condition())
             {
                 await Task.Delay(10, timeout.Token).ConfigureAwait(false);

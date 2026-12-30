@@ -121,7 +121,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             };
 
             DesktopShellSnapshot snapshot = await controller.LoadAsync();
-            await completion.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await completion.Task.WaitAsync(TestTimeouts.Completion);
 
             DesktopRunProgressSnapshot[] runSnapshots;
             DesktopTransferProgressSnapshot[] transferSnapshots;
@@ -185,7 +185,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             controller.TransferProgressChanged += (_, progress) => transferProgress.Add(progress);
 
             DesktopShellSnapshot snapshot = await controller.LoadAsync();
-            await completion.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await completion.Task.WaitAsync(TestTimeouts.Completion);
 
             DesktopRunProgressSnapshot[] runSnapshots;
             lock (runProgress)

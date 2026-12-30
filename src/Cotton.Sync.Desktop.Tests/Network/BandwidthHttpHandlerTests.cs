@@ -24,7 +24,7 @@ namespace Cotton.Sync.Desktop.Tests.Network
             bandwidth.Apply(new BandwidthPreferences(mode, 8, 4));
             using HttpClient first = CreateClient(bandwidth, (_, _) => RangeResponseAsync([1]));
             using HttpClient second = CreateClient(bandwidth, (_, _) => RangeResponseAsync([2]));
-            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(5));
+            using CancellationTokenSource timeout = new(TestTimeouts.Completion);
             using HttpResponseMessage a = await OpenChunkAsync(first, timeout.Token);
             using HttpResponseMessage b = await OpenChunkAsync(second, timeout.Token);
             using HttpResponseMessage c = await OpenChunkAsync(first, timeout.Token);
@@ -130,7 +130,7 @@ namespace Cotton.Sync.Desktop.Tests.Network
             await cancellation.CancelAsync();
             Assert.CatchAsync<OperationCanceledException>(async () => await cancelled);
             bandwidth.Apply(new BandwidthPreferences(BandwidthMode.Unlimited, 1, 1));
-            byte[] received = await remaining.WaitAsync(TimeSpan.FromSeconds(2));
+            byte[] received = await remaining.WaitAsync(TestTimeouts.Completion);
             Assert.That(received.Length, Is.EqualTo(bytes.Length));
         }
 
@@ -161,7 +161,7 @@ namespace Cotton.Sync.Desktop.Tests.Network
             using HttpResponseMessage response = await client.PostAsync(RawPath, content);
             Assert.That(response.IsSuccessStatusCode, Is.True);
             Assert.CatchAsync<OperationCanceledException>(async () => await client.GetAsync("/api/v1/nodes")
-                .WaitAsync(TimeSpan.FromSeconds(3)));
+                .WaitAsync(TestTimeouts.Completion));
         }
 
         [Test]

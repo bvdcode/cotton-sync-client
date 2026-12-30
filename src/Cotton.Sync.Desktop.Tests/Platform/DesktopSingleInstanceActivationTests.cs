@@ -57,7 +57,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             Assert.Multiple(() =>
             {
                 Assert.That(requested, Is.True);
-                Assert.That(activated.Wait(TimeSpan.FromSeconds(2)), Is.True);
+                Assert.That(activated.Wait(TestTimeouts.Completion), Is.True);
             });
         }
 

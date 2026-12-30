@@ -171,8 +171,8 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 secondPaths, new QueueingDesktopSyncApplicationFactory(secondHost.Host));
             await firstController.SignInWithBrowserAsync(serverUrl.AbsoluteUri);
             await secondController.SignInWithBrowserAsync(serverUrl.AbsoluteUri);
-            await firstHost.App.StartSyncStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
-            await secondHost.App.StartSyncStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            await firstHost.App.StartSyncStarted.Task.WaitAsync(TestTimeouts.Completion);
+            await secondHost.App.StartSyncStarted.Task.WaitAsync(TestTimeouts.Completion);
             DesktopLiveSyncSmokeSession session = new(firstPaths, secondPaths, firstController, secondController, new(), new())
             {
                 FirstPair = CreateSyncPair(isEnabled: true),

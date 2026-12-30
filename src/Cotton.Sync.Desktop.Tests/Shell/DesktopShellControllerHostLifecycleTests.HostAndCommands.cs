@@ -110,7 +110,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                     " desktop@example.test ",
                     "password",
                     null));
-                await signedInHost.App.StartSyncStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+                await signedInHost.App.StartSyncStarted.Task.WaitAsync(TestTimeouts.Completion);
 
                 Assert.Multiple(() =>
                 {
@@ -125,7 +125,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             await using DesktopShellController restoredController = CreateController(paths, factory);
 
             DesktopShellSnapshot snapshot = await restoredController.LoadAsync();
-            await restoredHost.App.StartSyncStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            await restoredHost.App.StartSyncStarted.Task.WaitAsync(TestTimeouts.Completion);
 
             Assert.Multiple(() =>
             {
@@ -254,9 +254,9 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             {
                 AuthSession session = await controller
                     .SignInWithBrowserAsync(serverUrl.AbsoluteUri)
-                    .WaitAsync(TimeSpan.FromSeconds(2));
+                    .WaitAsync(TestTimeouts.Completion);
 
-                await host.App.StartSyncStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+                await host.App.StartSyncStarted.Task.WaitAsync(TestTimeouts.Completion);
 
                 Assert.Multiple(() =>
                 {
@@ -292,14 +292,14 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 TaskCreationOptions.LongRunning, TaskScheduler.Default);
             try
             {
-                await scanning.Task.WaitAsync(TimeSpan.FromSeconds(5));
-                Task sync = await dispatch.WaitAsync(TimeSpan.FromSeconds(2));
+                await scanning.Task.WaitAsync(TestTimeouts.Completion);
+                Task sync = await dispatch.WaitAsync(TestTimeouts.Completion);
                 Assert.That(sync.IsCompleted, Is.False);
             }
             finally
             {
                 releaseScan.Set();
-                await dispatch.Unwrap().WaitAsync(TimeSpan.FromSeconds(5));
+                await dispatch.Unwrap().WaitAsync(TestTimeouts.Completion);
             }
         }
 
@@ -323,8 +323,8 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                         Path.Combine(_tempDirectory, "Cloud"),
                         "/Cloud",
                         SyncPairMode.WindowsVirtualFiles));
-                SyncPairSettings syncPair = await addTask.WaitAsync(TimeSpan.FromSeconds(2));
-                await host.App.SyncNowStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+                SyncPairSettings syncPair = await addTask.WaitAsync(TestTimeouts.Completion);
+                await host.App.SyncNowStarted.Task.WaitAsync(TestTimeouts.Completion);
 
                 Assert.Multiple(() =>
                 {
@@ -356,7 +356,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             try
             {
                 await controller.SignInWithBrowserAsync(serverUrl.AbsoluteUri);
-                await host.App.StartSyncStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+                await host.App.StartSyncStarted.Task.WaitAsync(TestTimeouts.Completion);
 
                 JsonElement startingLifecycle = await ReadSyncLifecycleDiagnosticsAsync(controller);
                 Assert.Multiple(() =>

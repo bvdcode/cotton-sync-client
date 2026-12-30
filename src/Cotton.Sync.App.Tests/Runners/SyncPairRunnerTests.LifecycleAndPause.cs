@@ -188,7 +188,7 @@ namespace Cotton.Sync.App.Tests.Runners
             SyncPairRunner runner = CreateRunner(CreatePair(isEnabled: true), work);
 
             Task syncTask = runner.SyncNowAsync();
-            await work.WaitForRunAsync(TimeSpan.FromSeconds(2));
+            await work.WaitForRunAsync(TestTimeouts.Completion);
 
             SyncPairStatus runningStatus = runner.Status;
             work.ReleaseCurrentRun();
@@ -226,12 +226,12 @@ namespace Cotton.Sync.App.Tests.Runners
             SyncPairRunner runner = CreateRunner(CreatePair(isEnabled: true), work);
 
             Task firstSync = runner.SyncNowAsync();
-            await work.WaitForRunAsync(TimeSpan.FromSeconds(2));
+            await work.WaitForRunAsync(TestTimeouts.Completion);
             await runner.SyncNowAsync();
             Task pause = runner.PauseAsync();
 
-            await pause.WaitAsync(TimeSpan.FromSeconds(2));
-            await firstSync.WaitAsync(TimeSpan.FromSeconds(2));
+            await pause.WaitAsync(TestTimeouts.Completion);
+            await firstSync.WaitAsync(TestTimeouts.Completion);
 
             Assert.Multiple(() =>
             {
@@ -307,11 +307,11 @@ namespace Cotton.Sync.App.Tests.Runners
             SyncRunRequest localChange = SyncRunRequest.ForLocalChangedPaths(["Docs/during-pause.txt"]);
 
             Task activeSync = runner.SyncNowAsync(SyncRunRequest.ForFull(SyncRunCause.Manual));
-            await work.WaitForRunAsync(TimeSpan.FromSeconds(2));
+            await work.WaitForRunAsync(TestTimeouts.Completion);
             Task pause = runner.PauseAsync();
             await runner.SyncNowAsync(localChange);
-            await pause.WaitAsync(TimeSpan.FromSeconds(2));
-            await activeSync.WaitAsync(TimeSpan.FromSeconds(2));
+            await pause.WaitAsync(TestTimeouts.Completion);
+            await activeSync.WaitAsync(TestTimeouts.Completion);
 
             await runner.ResumeAsync();
             await runner.SyncNowAsync(SyncRunRequest.ForFull(SyncRunCause.Resume));
@@ -334,11 +334,11 @@ namespace Cotton.Sync.App.Tests.Runners
             SyncPairRunner runner = CreateRunner(CreatePair(isEnabled: true), work);
 
             Task sync = runner.SyncNowAsync();
-            await work.WaitForRunAsync(TimeSpan.FromSeconds(2));
+            await work.WaitForRunAsync(TestTimeouts.Completion);
             Task pause = runner.PauseAsync();
-            bool cancellationObserved = await work.WaitForCancellationAsync(TimeSpan.FromSeconds(2));
-            await pause.WaitAsync(TimeSpan.FromSeconds(2));
-            await sync.WaitAsync(TimeSpan.FromSeconds(2));
+            bool cancellationObserved = await work.WaitForCancellationAsync(TestTimeouts.Completion);
+            await pause.WaitAsync(TestTimeouts.Completion);
+            await sync.WaitAsync(TestTimeouts.Completion);
 
             Assert.Multiple(() =>
             {
@@ -356,11 +356,11 @@ namespace Cotton.Sync.App.Tests.Runners
             SyncPairRunner runner = CreateRunner(CreatePair(isEnabled: true), work, logger: logger);
 
             Task sync = runner.SyncNowAsync();
-            await work.WaitForRunAsync(TimeSpan.FromSeconds(2));
+            await work.WaitForRunAsync(TestTimeouts.Completion);
             Task pause = runner.PauseAsync();
-            bool cancellationObserved = await work.WaitForCancellationAsync(TimeSpan.FromSeconds(2));
-            await pause.WaitAsync(TimeSpan.FromSeconds(2));
-            await sync.WaitAsync(TimeSpan.FromSeconds(2));
+            bool cancellationObserved = await work.WaitForCancellationAsync(TestTimeouts.Completion);
+            await pause.WaitAsync(TestTimeouts.Completion);
+            await sync.WaitAsync(TestTimeouts.Completion);
 
             Assert.Multiple(() =>
             {

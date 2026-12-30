@@ -35,10 +35,10 @@ namespace Cotton.Sync.App.Tests.Runners
             BlockingFirstFailureSyncPairWork work = new(new MissingOnlineOnlyFilesException(paths));
             SyncPairRunner runner = CreateRunner(CreatePair(true, mode: SyncPairMode.WindowsVirtualFiles), work);
             Task full = runner.SyncNowAsync();
-            await work.WaitForFirstRunAsync(TimeSpan.FromSeconds(5));
+            await work.WaitForFirstRunAsync(TestTimeouts.Completion);
             await runner.SyncNowAsync(SyncRunRequest.ForLocalChangedPaths(["Courses"], ["Courses"]));
             work.ReleaseFirstRun();
-            await full.WaitAsync(TimeSpan.FromSeconds(5));
+            await full.WaitAsync(TestTimeouts.Completion);
 
             Assert.That(work.Requests, Has.Count.EqualTo(3));
             Assert.That(work.Requests[1].LocalDeletedPaths, Is.EqualTo(new[] { "Courses" }));
@@ -117,13 +117,13 @@ namespace Cotton.Sync.App.Tests.Runners
             SyncRunRequest move = SyncRunRequest.ForLocalChangedPaths([rename.SourcePath, rename.TargetPath],
                 [rename.SourcePath], localRenames: [rename]);
             Task active = runner.SyncNowAsync(alreadyRunning ? move : SyncRunRequest.Full);
-            await work.WaitForRunAsync(TimeSpan.FromSeconds(5));
+            await work.WaitForRunAsync(TestTimeouts.Completion);
             if (!alreadyRunning)
             {
                 await runner.SyncNowAsync(move);
             }
             await runner.PauseAsync();
-            await active.WaitAsync(TimeSpan.FromSeconds(5));
+            await active.WaitAsync(TestTimeouts.Completion);
             Assert.That(work.Requests, Has.Count.EqualTo(1));
             await runner.ResumeAsync();
             await runner.SyncNowAsync(SyncRunRequest.ForFull(SyncRunCause.Resume));

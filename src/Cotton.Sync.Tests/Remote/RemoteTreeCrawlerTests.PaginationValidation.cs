@@ -84,7 +84,7 @@ namespace Cotton.Sync.Tests.Remote
             FakeNodeClient client = CreateIncompleteListingClient(rootId, 500, nextTotalCount);
             RemoteTreeCrawler crawler = new(client);
             RecordingStreamSink sink = new();
-            using CancellationTokenSource cancellation = new(TimeSpan.FromSeconds(10));
+            using CancellationTokenSource cancellation = new(TestTimeouts.Completion);
 
             RemoteDirectoryListingUnavailableException? exception = Assert.ThrowsAsync<RemoteDirectoryListingUnavailableException>(
                 () => crawler.CrawlStreamingAsync(rootId, sink, null, cancellation.Token));
@@ -128,7 +128,7 @@ namespace Cotton.Sync.Tests.Remote
             FakeNodeClient client = CreateIncompleteListingClient(rootId, firstPageCount, 501);
             RemoteTreeCrawler crawler = new(client);
             RecordingStreamSink sink = new();
-            using CancellationTokenSource cancellation = new(TimeSpan.FromSeconds(10));
+            using CancellationTokenSource cancellation = new(TestTimeouts.Completion);
 
             RemoteDirectoryListingUnavailableException? exception = Assert.ThrowsAsync<RemoteDirectoryListingUnavailableException>(
                 () => crawler.CrawlStreamingAsync(rootId, sink, null, cancellation.Token));

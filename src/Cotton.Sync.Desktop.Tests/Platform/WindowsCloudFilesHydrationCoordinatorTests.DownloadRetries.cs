@@ -137,7 +137,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 
             cancellation.Cancel();
 
-            Assert.That(async () => await hydration.WaitAsync(TimeSpan.FromSeconds(2)), Throws.InstanceOf<OperationCanceledException>());
+            Assert.That(async () => await hydration.WaitAsync(TestTimeouts.Completion), Throws.InstanceOf<OperationCanceledException>());
             Assert.Multiple(() =>
             {
                 Assert.That(provider.Requests, Has.Count.EqualTo(1));

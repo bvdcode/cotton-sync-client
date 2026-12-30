@@ -28,8 +28,8 @@ namespace Cotton.Sync.App.Tests.RemoteChanges
 
             realtime.RaiseSessionRevoked();
 
-            bool handled = await sessionRevocationHandler.WaitForCallAsync(TimeSpan.FromSeconds(2));
-            bool stopped = await realtime.WaitForStopAsync(TimeSpan.FromSeconds(2));
+            bool handled = await sessionRevocationHandler.WaitForCallAsync(TestTimeouts.Completion);
+            bool stopped = await realtime.WaitForStopAsync(TestTimeouts.Completion);
 
             Assert.Multiple(() =>
             {
@@ -58,7 +58,7 @@ namespace Cotton.Sync.App.Tests.RemoteChanges
             realtime.RaiseRemoteFileTreeChanged("FileUpdated");
             realtime.RaiseSessionRevoked();
 
-            bool handled = await sessionRevocationHandler.WaitForCallAsync(TimeSpan.FromSeconds(2));
+            bool handled = await sessionRevocationHandler.WaitForCallAsync(TestTimeouts.Completion);
             await Task.Delay(TimeSpan.FromMilliseconds(150));
 
             Assert.Multiple(() =>
@@ -88,13 +88,13 @@ namespace Cotton.Sync.App.Tests.RemoteChanges
                 sessionRevocationHandler);
             await coordinator.StartAsync();
 
-            bool observed = await supervisor.WaitForSyncAsync(TimeSpan.FromSeconds(2));
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
             realtime.RaiseSessionRevoked();
-            bool handled = await sessionRevocationHandler.WaitForCallAsync(TimeSpan.FromSeconds(2));
-            bool canceled = await supervisor.WaitForSyncCancellationAsync(TimeSpan.FromSeconds(2));
+            bool handled = await sessionRevocationHandler.WaitForCallAsync(TestTimeouts.Completion);
+            bool canceled = await supervisor.WaitForSyncCancellationAsync(TestTimeouts.Completion);
 
             sessionRevocationHandler.ReleaseHandler();
-            bool stopped = await realtime.WaitForStopAsync(TimeSpan.FromSeconds(2));
+            bool stopped = await realtime.WaitForStopAsync(TestTimeouts.Completion);
 
             Assert.Multiple(() =>
             {

@@ -58,7 +58,7 @@ namespace Cotton.Sync.Desktop.Tests.Network
 
                 Stopwatch elapsed = Stopwatch.StartNew();
                 await Task.WhenAll(first.HandleFetchDataAsync(full), second.HandleFetchDataAsync(range))
-                    .WaitAsync(TimeSpan.FromSeconds(10));
+                    .WaitAsync(TestTimeouts.Completion);
 
                 Assert.That(elapsed.Elapsed.TotalMilliseconds, Is.GreaterThan(620));
                 Assert.That(bandwidth.ActiveDownloads, Is.Zero);

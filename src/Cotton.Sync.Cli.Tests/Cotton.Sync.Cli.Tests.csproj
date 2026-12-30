@@ -23,7 +23,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../TestSupport/TestTimeouts.cs" Link="TestSupport/TestTimeouts.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="NUnit.Framework" />
+    <Using Include="Cotton.Sync.TestSupport" />
   </ItemGroup>
 
 </Project>

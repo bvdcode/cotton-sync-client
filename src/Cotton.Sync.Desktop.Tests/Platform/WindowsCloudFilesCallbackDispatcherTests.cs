@@ -123,7 +123,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 
             Task<bool> enqueue = Task.Run(() => dispatcher.QueueFetchData(second));
 
-            Assert.That(await enqueue.WaitAsync(TimeSpan.FromSeconds(1)), Is.True);
+            Assert.That(await enqueue.WaitAsync(TestTimeouts.Completion), Is.True);
             Assert.Multiple(() =>
             {
                 Assert.That(dispatcher.PendingFetchCount, Is.EqualTo(2));
@@ -170,7 +170,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 
             Task<bool> enqueue = Task.Run(() => dispatcher.QueueDehydrate(second));
 
-            Assert.That(await enqueue.WaitAsync(TimeSpan.FromSeconds(1)), Is.True);
+            Assert.That(await enqueue.WaitAsync(TestTimeouts.Completion), Is.True);
             Assert.Multiple(() =>
             {
                 Assert.That(dispatcher.PendingDehydrateCount, Is.EqualTo(2));
@@ -295,7 +295,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 
         private static async Task WaitUntilAsync(Func<bool> condition)
         {
-            using CancellationTokenSource timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            using CancellationTokenSource timeout = new CancellationTokenSource(TestTimeouts.Completion);
             while (!condition())
             {
                 await Task.Delay(10, timeout.Token).ConfigureAwait(false);
@@ -392,7 +392,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                         }
                     }
 
-                    await _started.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+                    await _started.WaitAsync(TestTimeouts.Completion).ConfigureAwait(false);
                 }
             }
 
@@ -408,7 +408,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                         }
                     }
 
-                    await _dehydrateStarted.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+                    await _dehydrateStarted.WaitAsync(TestTimeouts.Completion).ConfigureAwait(false);
                 }
             }
         }

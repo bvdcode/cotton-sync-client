@@ -22,7 +22,7 @@ namespace Cotton.Sync.App.Tests.Runners
             SyncPairRunner runner = CreateRunner(CreatePair(isEnabled: true), work);
 
             Task first = runner.SyncNowAsync();
-            await work.WaitForRunAsync(TimeSpan.FromSeconds(2));
+            await work.WaitForRunAsync(TestTimeouts.Completion);
             Task second = runner.SyncNowAsync();
             Task third = runner.SyncNowAsync();
 
@@ -42,7 +42,7 @@ namespace Cotton.Sync.App.Tests.Runners
             SyncPairRunner runner = CreateRunner(CreatePair(isEnabled: true), work);
 
             Task activeSync = runner.SyncNowAsync(SyncRunRequest.ForFull(SyncRunCause.Manual));
-            await work.WaitForRunAsync(TimeSpan.FromSeconds(2));
+            await work.WaitForRunAsync(TestTimeouts.Completion);
             await runner.SyncNowAsync(SyncRunRequest.ForFull(SyncRunCause.RealtimeRemoteChange));
             await runner.SyncNowAsync(SyncRunRequest.ForFull(SyncRunCause.Periodic));
 
@@ -71,7 +71,7 @@ namespace Cotton.Sync.App.Tests.Runners
             SyncRunRequest pinnedEditRequest = SyncRunRequest.ForLocalChangedPaths(["pinned-edit.bin"]);
 
             Task activeSync = runner.SyncNowAsync(blockerRequest);
-            await work.WaitForRunAsync(TimeSpan.FromSeconds(2));
+            await work.WaitForRunAsync(TestTimeouts.Completion);
             await runner.SyncNowAsync(pinnedEditRequest);
             await runner.SyncNowAsync(pinnedEditRequest);
             await runner.SyncNowAsync(pinnedEditRequest);
@@ -103,9 +103,9 @@ namespace Cotton.Sync.App.Tests.Runners
             SyncRunRequest scopedRequest = SyncRunRequest.ForLocalChangedPaths(["Pictures/album"]);
 
             Task backgroundSync = runner.SyncNowAsync(backgroundRequest);
-            await work.WaitForFirstRunAsync(TimeSpan.FromSeconds(2));
+            await work.WaitForFirstRunAsync(TestTimeouts.Completion);
             await runner.SyncNowAsync(scopedRequest);
-            await backgroundSync.WaitAsync(TimeSpan.FromSeconds(2));
+            await backgroundSync.WaitAsync(TestTimeouts.Completion);
 
             Assert.Multiple(() =>
             {
@@ -234,7 +234,7 @@ namespace Cotton.Sync.App.Tests.Runners
             SyncRunRequest secondRequest = SyncRunRequest.ForLocalChangedPaths(["Docs/second.txt"]);
 
             Task first = runner.SyncNowAsync(firstRequest);
-            await work.WaitForFirstRunAsync(TimeSpan.FromSeconds(2));
+            await work.WaitForFirstRunAsync(TestTimeouts.Completion);
             await runner.SyncNowAsync(secondRequest);
             work.ReleaseFirstRun();
             Assert.ThrowsAsync<HttpRequestException>(async () => await first);

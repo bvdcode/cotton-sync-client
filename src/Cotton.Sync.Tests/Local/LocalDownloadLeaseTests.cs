@@ -72,14 +72,14 @@ namespace Cotton.Sync.Tests.Local
             });
             try
             {
-                await firstStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                await firstStarted.Task.WaitAsync(TestTimeouts.Completion);
                 await secondWriter.WriteFileAsync(_root, "second.txt", async (stream, token) =>
                     await stream.WriteAsync(Encoding.UTF8.GetBytes("second content"), token));
             }
             finally
             {
                 releaseFirst.TrySetResult();
-                await first.WaitAsync(TimeSpan.FromSeconds(10));
+                await first.WaitAsync(TestTimeouts.Completion);
             }
 
             Assert.Multiple(() =>

@@ -63,7 +63,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             SyncPairSettings syncPair =
                 await controller.AddSyncPairAsync(new DesktopSyncPairRequest(localPath, "/Downloads"));
             DesktopActivitySnapshot activity =
-                await activityReported.Task.WaitAsync(TimeSpan.FromSeconds(2));
+                await activityReported.Task.WaitAsync(TestTimeouts.Completion);
 
             Assert.Multiple(() =>
             {
@@ -96,7 +96,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 null));
             SyncPairSettings syncPair = await controller.AddSyncPairAsync(
                 new DesktopSyncPairRequest(localPath, "/Desktop", SyncPairMode.WindowsVirtualFiles));
-            await host.App.SyncNowStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            await host.App.SyncNowStarted.Task.WaitAsync(TestTimeouts.Completion);
 
             Assert.Multiple(() =>
             {
@@ -187,7 +187,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 "desktop@example.test",
                 "password",
                 null));
-            await host.App.StartSyncStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            await host.App.StartSyncStarted.Task.WaitAsync(TestTimeouts.Completion);
 
             await controller.RemoveSyncPairAsync(syncPair.Id);
 

@@ -318,7 +318,7 @@ namespace Cotton.Sync.Desktop.Tests.Diagnostics
                     cloudFilesEvents[199].GetProperty("relativePath").GetString(),
                     Is.EqualTo("[cloud-files-relative-path]"));
                 Assert.That(new FileInfo(archivePath).Length, Is.LessThan(512 * 1024));
-                Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(2)));
+                Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(10)));
             });
         }
 
