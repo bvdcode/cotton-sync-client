@@ -57,7 +57,7 @@ namespace Cotton.Sync.Desktop.Tests.Packaging
                 Assert.That(solution, Does.Contain(@"Cotton.Sync.WindowsShell\Cotton.Sync.WindowsShell.csproj"));
                 Assert.That(
                     GetProperty(windowsShellPropertyGroup, "TargetFramework"),
-                    Is.EqualTo("net10.0-windows10.0.19041.0"));
+                    Is.EqualTo("net11.0-windows10.0.19041.0"));
                 Assert.That(GetProperty(windowsShellPropertyGroup, "SelfContained"), Is.EqualTo("true"));
                 Assert.That(GetProperty(windowsShellPropertyGroup, "PublishSingleFile"), Is.EqualTo("true"));
                 Assert.That(GetProperty(windowsShellPropertyGroup, "PublishTrimmed"), Is.EqualTo("false"));

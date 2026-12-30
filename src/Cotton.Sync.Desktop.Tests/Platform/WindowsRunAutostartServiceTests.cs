@@ -28,8 +28,8 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         {
             AutostartLaunchCommand? command = AutostartLaunchCommand.TryCreate(
                 @"C:\Program Files\dotnet\dotnet.exe",
-                [@"C:\repo\cotton\src\Cotton.Sync.Desktop\bin\Debug\net10.0\Cotton.Sync.Desktop.dll"],
-                @"C:\repo\cotton\src\Cotton.Sync.Desktop\bin\Debug\net10.0",
+                [@"C:\repo\cotton\src\Cotton.Sync.Desktop\bin\Debug\net11.0\Cotton.Sync.Desktop.dll"],
+                @"C:\repo\cotton\src\Cotton.Sync.Desktop\bin\Debug\net11.0",
                 startMinimized: true);
 
             Assert.That(command, Is.Null);
@@ -39,9 +39,9 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         public void TryCreateDefaultLaunchCommand_ReturnsNullForDevelopmentBuildOutput()
         {
             AutostartLaunchCommand? command = AutostartLaunchCommand.TryCreate(
-                @"C:\repo\cotton\src\Cotton.Sync.Desktop\bin\Debug\net10.0\Cotton.Sync.Desktop.exe",
-                [@"C:\repo\cotton\src\Cotton.Sync.Desktop\bin\Debug\net10.0\Cotton.Sync.Desktop.exe"],
-                @"C:\repo\cotton\src\Cotton.Sync.Desktop\bin\Debug\net10.0",
+                @"C:\repo\cotton\src\Cotton.Sync.Desktop\bin\Debug\net11.0\Cotton.Sync.Desktop.exe",
+                [@"C:\repo\cotton\src\Cotton.Sync.Desktop\bin\Debug\net11.0\Cotton.Sync.Desktop.exe"],
+                @"C:\repo\cotton\src\Cotton.Sync.Desktop\bin\Debug\net11.0",
                 startMinimized: true);
 
             Assert.That(command, Is.Null);
@@ -51,9 +51,9 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         public void TryCreateDefaultLaunchCommand_AllowsPublishedApphost()
         {
             AutostartLaunchCommand? command = AutostartLaunchCommand.TryCreate(
-                @"C:\repo\cotton\src\Cotton.Sync.Desktop\bin\Release\net10.0\publish\win-x64\Cotton.Sync.Desktop.exe",
-                [@"C:\repo\cotton\src\Cotton.Sync.Desktop\bin\Release\net10.0\publish\win-x64\Cotton.Sync.Desktop.exe"],
-                @"C:\repo\cotton\src\Cotton.Sync.Desktop\bin\Release\net10.0\publish\win-x64",
+                @"C:\repo\cotton\src\Cotton.Sync.Desktop\bin\Release\net11.0\publish\win-x64\Cotton.Sync.Desktop.exe",
+                [@"C:\repo\cotton\src\Cotton.Sync.Desktop\bin\Release\net11.0\publish\win-x64\Cotton.Sync.Desktop.exe"],
+                @"C:\repo\cotton\src\Cotton.Sync.Desktop\bin\Release\net11.0\publish\win-x64",
                 startMinimized: true);
 
             Assert.Multiple(() =>

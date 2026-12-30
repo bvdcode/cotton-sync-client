@@ -67,12 +67,12 @@ namespace Cotton.Sync.Desktop.Tests.Packaging
 
             Assert.Multiple(() =>
             {
-                Assert.That(globalJson, Does.Contain("\"version\": \"10.0.301\""));
+                Assert.That(globalJson, Does.Contain("\"version\": \"11.0.101\""));
                 Assert.That(globalJson, Does.Contain("\"rollForward\": \"disable\""));
                 Assert.That(
                     Regex.Matches(workflow, Regex.Escape("global-json-file: global.json")).Count,
                     Is.EqualTo(5));
-                Assert.That(workflow, Does.Not.Contain("dotnet-version: 10.0.x"));
+                Assert.That(workflow, Does.Not.Contain("dotnet-version: 11.0.x"));
                 Assert.That(
                     GetProperty(propertyGroups[0], "RestorePackagesWithLockFile"),
                     Is.EqualTo("true"));
@@ -158,7 +158,7 @@ namespace Cotton.Sync.Desktop.Tests.Packaging
             {
                 Assert.That(GetProperty(propertyGroup, "PublishProtocol"), Is.EqualTo("FileSystem"));
                 Assert.That(GetProperty(propertyGroup, "Configuration"), Is.EqualTo("Release"));
-                Assert.That(GetProperty(propertyGroup, "TargetFramework"), Is.EqualTo("net10.0"));
+                Assert.That(GetProperty(propertyGroup, "TargetFramework"), Is.EqualTo("net11.0"));
                 Assert.That(GetProperty(propertyGroup, "RuntimeIdentifier"), Is.EqualTo(runtimeIdentifier));
                 Assert.That(GetProperty(propertyGroup, "SelfContained"), Is.EqualTo("true"));
                 Assert.That(GetProperty(propertyGroup, "UseAppHost"), Is.EqualTo("true"));

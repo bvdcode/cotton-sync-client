@@ -2,7 +2,7 @@
 ; Copyright (c) 2025-2026 Vadim Belov <https://belov.us>
 
 #ifndef SourceDir
-#define SourceDir "..\..\bin\Release\net10.0\publish\win-x64"
+#define SourceDir "..\..\bin\Release\net11.0\publish\win-x64"
 #endif
 
 #ifndef OutputDir

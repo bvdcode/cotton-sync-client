@@ -137,13 +137,13 @@ jobs:
         run: dotnet restore src/Cotton.Sync.WindowsShell/Cotton.Sync.WindowsShell.csproj --locked-mode
 
       - name: Publish Windows shell helper for live acceptance
-        run: dotnet publish src/Cotton.Sync.WindowsShell/Cotton.Sync.WindowsShell.csproj --configuration Release --no-restore -p:UseSharedCompilation=false --output src/Cotton.Sync.Desktop/bin/Release/net10.0/WindowsShell
+        run: dotnet publish src/Cotton.Sync.WindowsShell/Cotton.Sync.WindowsShell.csproj --configuration Release --no-restore -p:UseSharedCompilation=false --output src/Cotton.Sync.Desktop/bin/Release/net11.0/WindowsShell
 
       - name: Verify full mirror and Cloud Files against demo server
         shell: pwsh
         run: |
           ./.github/scripts/test-live-sync.ps1 `
-            -DesktopAssembly src/Cotton.Sync.Desktop/bin/Release/net10.0/Cotton.Sync.Desktop.dll `
+            -DesktopAssembly src/Cotton.Sync.Desktop/bin/Release/net11.0/Cotton.Sync.Desktop.dll `
             -OutputDirectory "$env:RUNNER_TEMP/live-sync-acceptance" `
             -ServerUrl $env:COTTON_SYNC_QA_SERVER
         env:
@@ -230,15 +230,15 @@ jobs:
           trap 'rm -rf "$temp_dir"' EXIT
           . src/Cotton.Sync.Desktop/Packaging/linux/start-secret-service.sh
           src/Cotton.Sync.Desktop/Packaging/linux/verify-checksums.sh \
-            src/Cotton.Sync.Desktop/bin/Release/net10.0/publish/linux-x64
-          timeout "$self_test_timeout" src/Cotton.Sync.Desktop/bin/Release/net10.0/publish/linux-x64/Cotton.Sync.Desktop --self-test --data-dir "$temp_dir"
+            src/Cotton.Sync.Desktop/bin/Release/net11.0/publish/linux-x64
+          timeout "$self_test_timeout" src/Cotton.Sync.Desktop/bin/Release/net11.0/publish/linux-x64/Cotton.Sync.Desktop --self-test --data-dir "$temp_dir"
           EOF
 
       - name: Verify KDE tray lifecycle
         run: |
           xvfb-run -a -s "-screen 0 1280x800x24" \
             dbus-run-session -- bash src/Cotton.Sync.Desktop/Packaging/linux/smoke-kde-tray.sh \
-            src/Cotton.Sync.Desktop/bin/Release/net10.0/publish/linux-x64/Cotton.Sync.Desktop \
+            src/Cotton.Sync.Desktop/bin/Release/net11.0/publish/linux-x64/Cotton.Sync.Desktop \
             "$RUNNER_TEMP/linux-kde-tray" 6
 
       - name: Verify Linux full mirror against demo server
@@ -251,7 +251,7 @@ jobs:
           dbus-run-session -- bash -euo pipefail <<'EOF'
           . src/Cotton.Sync.Desktop/Packaging/linux/start-secret-service.sh
           pwsh -NoProfile -File .github/scripts/test-live-sync.ps1 \
-            -DesktopAssembly src/Cotton.Sync.Desktop/bin/Release/net10.0/publish/linux-x64/Cotton.Sync.Desktop.dll \
+            -DesktopAssembly src/Cotton.Sync.Desktop/bin/Release/net11.0/publish/linux-x64/Cotton.Sync.Desktop.dll \
             -OutputDirectory "$RUNNER_TEMP/linux-live-acceptance" \
             -ServerUrl "$COTTON_SYNC_QA_SERVER" -Modes full-mirror
           dotnet test src/Cotton.Sync.Desktop.Tests/Cotton.Sync.Desktop.Tests.csproj -c Release --no-build --no-restore \
@@ -313,7 +313,7 @@ jobs:
             dbus-run-session -- bash -euo pipefail <<'EOF'
           . src/Cotton.Sync.Desktop/Packaging/linux/start-secret-service.sh
           src/Cotton.Sync.Desktop/Packaging/linux/smoke-gui-screenshot-matrix.sh \
-            src/Cotton.Sync.Desktop/bin/Release/net10.0/publish/linux-x64/Cotton.Sync.Desktop \
+            src/Cotton.Sync.Desktop/bin/Release/net11.0/publish/linux-x64/Cotton.Sync.Desktop \
             .
           EOF
 
@@ -328,12 +328,12 @@ jobs:
           if-no-files-found: ignore
 
       - name: Package desktop Linux x64 archive
-        run: tar -czf cotton-sync-desktop-linux-x64-${{ steps.gitversion.outputs.SemVer }}.tar.gz -C src/Cotton.Sync.Desktop/bin/Release/net10.0/publish/linux-x64 .
+        run: tar -czf cotton-sync-desktop-linux-x64-${{ steps.gitversion.outputs.SemVer }}.tar.gz -C src/Cotton.Sync.Desktop/bin/Release/net11.0/publish/linux-x64 .
 
       - name: Package desktop Linux x64 deb
         run: |
           src/Cotton.Sync.Desktop/Packaging/linux/package-deb.sh \
-            src/Cotton.Sync.Desktop/bin/Release/net10.0/publish/linux-x64 \
+            src/Cotton.Sync.Desktop/bin/Release/net11.0/publish/linux-x64 \
             cotton-sync-desktop-linux-x64-${{ steps.gitversion.outputs.SemVer }}.deb \
             '${{ steps.gitversion.outputs.SemVer }}'
 
@@ -417,7 +417,7 @@ jobs:
         run: |
           old_deb="$RUNNER_TEMP/cotton-sync-desktop-linux-x64-old.deb"
           src/Cotton.Sync.Desktop/Packaging/linux/package-deb.sh \
-            src/Cotton.Sync.Desktop/bin/Release/net10.0/publish/linux-x64 \
+            src/Cotton.Sync.Desktop/bin/Release/net11.0/publish/linux-x64 \
             "$old_deb" \
             0.0.1-ci-upgrade
 
@@ -550,23 +550,23 @@ jobs:
           $dataDir = Join-Path $env:RUNNER_TEMP "cotton-sync-smoke"
           New-Item -ItemType Directory -Path $dataDir -Force | Out-Null
           & "src/Cotton.Sync.Desktop/Packaging/windows/verify-checksums.ps1" `
-            -PublishDirectory "src/Cotton.Sync.Desktop/bin/Release/net10.0/publish/win-x64"
+            -PublishDirectory "src/Cotton.Sync.Desktop/bin/Release/net11.0/publish/win-x64"
           & "src/Cotton.Sync.Desktop/Packaging/windows/verify-associated-icon.ps1" `
-            -AppExecutable "src/Cotton.Sync.Desktop/bin/Release/net10.0/publish/win-x64/Cotton.Sync.Desktop.exe" `
+            -AppExecutable "src/Cotton.Sync.Desktop/bin/Release/net11.0/publish/win-x64/Cotton.Sync.Desktop.exe" `
             -ExpectedIcon "src/Cotton.Sync.Desktop/Assets/app.ico"
           & "src/Cotton.Sync.Desktop/Packaging/windows/verify-version-metadata.ps1" `
-            -Executable "src/Cotton.Sync.Desktop/bin/Release/net10.0/publish/win-x64/Cotton.Sync.Desktop.exe" `
+            -Executable "src/Cotton.Sync.Desktop/bin/Release/net11.0/publish/win-x64/Cotton.Sync.Desktop.exe" `
             -ExpectedProductVersion "${{ steps.gitversion.outputs.SemVer }}" `
             -Label "desktop publish executable"
-          src/Cotton.Sync.Desktop/bin/Release/net10.0/publish/win-x64/Cotton.Sync.Desktop.exe --self-test --data-dir "$dataDir"
+          src/Cotton.Sync.Desktop/bin/Release/net11.0/publish/win-x64/Cotton.Sync.Desktop.exe --self-test --data-dir "$dataDir"
 
       - name: Package desktop Windows x64 archive
-        run: tar -czf cotton-sync-desktop-win-x64-${{ steps.gitversion.outputs.SemVer }}.tar.gz -C src/Cotton.Sync.Desktop/bin/Release/net10.0/publish/win-x64 .
+        run: tar -czf cotton-sync-desktop-win-x64-${{ steps.gitversion.outputs.SemVer }}.tar.gz -C src/Cotton.Sync.Desktop/bin/Release/net11.0/publish/win-x64 .
 
       - name: Package desktop Windows x64 zip
         run: >
           python src/Cotton.Sync.Desktop/Packaging/windows/package-zip.py
-          src/Cotton.Sync.Desktop/bin/Release/net10.0/publish/win-x64
+          src/Cotton.Sync.Desktop/bin/Release/net11.0/publish/win-x64
           cotton-sync-desktop-win-x64-${{ steps.gitversion.outputs.SemVer }}.zip
 
       - name: Smoke desktop Windows zip archive
@@ -609,7 +609,7 @@ jobs:
         timeout-minutes: 5
         shell: pwsh
         run: |
-          $publishDir = Resolve-Path "src/Cotton.Sync.Desktop/bin/Release/net10.0/publish/win-x64"
+          $publishDir = Resolve-Path "src/Cotton.Sync.Desktop/bin/Release/net11.0/publish/win-x64"
           $iconFile = Resolve-Path "src/Cotton.Sync.Desktop/Assets/app.ico"
           $outputDir = Resolve-Path "."
           $installerName = "cotton-sync-desktop-win-x64-${{ steps.gitversion.outputs.SemVer }}-setup.exe"
@@ -894,7 +894,7 @@ jobs:
         timeout-minutes: 8
         shell: pwsh
         run: |
-          $publishDir = Resolve-Path "src/Cotton.Sync.Desktop/bin/Release/net10.0/publish/win-x64"
+          $publishDir = Resolve-Path "src/Cotton.Sync.Desktop/bin/Release/net11.0/publish/win-x64"
           $iconFile = Resolve-Path "src/Cotton.Sync.Desktop/Assets/app.ico"
           $oldOutputDir = Join-Path $env:RUNNER_TEMP "cotton-sync-old-installer"
           $installDir = Join-Path $env:RUNNER_TEMP "cotton-sync-upgrade-installed"
@@ -1100,12 +1100,12 @@ jobs:
         run: dotnet restore src/Cotton.Sync.Cli/Cotton.Sync.Cli.csproj --locked-mode
 
       - name: Publish sync CLI Windows x64
-        run: dotnet publish src/Cotton.Sync.Cli/Cotton.Sync.Cli.csproj --no-restore -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:PublishTrimmed=false -p:PublishReadyToRun=false -p:Version='${{ steps.gitversion.outputs.SemVer }}' -p:AssemblyVersion='${{ steps.gitversion.outputs.AssemblyVersion }}' -p:FileVersion='${{ steps.gitversion.outputs.FileVersion }}' -p:InformationalVersion='${{ steps.gitversion.outputs.SemVer }}' -o src/Cotton.Sync.Cli/bin/Release/net10.0/publish/win-x64
+        run: dotnet publish src/Cotton.Sync.Cli/Cotton.Sync.Cli.csproj --no-restore -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:PublishTrimmed=false -p:PublishReadyToRun=false -p:Version='${{ steps.gitversion.outputs.SemVer }}' -p:AssemblyVersion='${{ steps.gitversion.outputs.AssemblyVersion }}' -p:FileVersion='${{ steps.gitversion.outputs.FileVersion }}' -p:InformationalVersion='${{ steps.gitversion.outputs.SemVer }}' -o src/Cotton.Sync.Cli/bin/Release/net11.0/publish/win-x64
 
       - name: Smoke sync CLI Windows package
         shell: pwsh
         run: |
-          $publishDir = Resolve-Path "src/Cotton.Sync.Cli/bin/Release/net10.0/publish/win-x64"
+          $publishDir = Resolve-Path "src/Cotton.Sync.Cli/bin/Release/net11.0/publish/win-x64"
           $cliExe = Join-Path $publishDir "Cotton.Sync.Cli.exe"
           if (-not (Test-Path $cliExe)) {
             throw "Published CLI executable was not found: $cliExe."
@@ -1148,7 +1148,7 @@ jobs:
       - name: Package sync CLI Windows x64 zip
         shell: pwsh
         run: |
-          $publishDir = Resolve-Path "src/Cotton.Sync.Cli/bin/Release/net10.0/publish/win-x64"
+          $publishDir = Resolve-Path "src/Cotton.Sync.Cli/bin/Release/net11.0/publish/win-x64"
           Compress-Archive -Path (Join-Path $publishDir "*") -DestinationPath "cotton-sync-cli-win-x64-${{ steps.gitversion.outputs.SemVer }}.zip" -Force
 
       - name: Smoke sync CLI Windows zip archive
