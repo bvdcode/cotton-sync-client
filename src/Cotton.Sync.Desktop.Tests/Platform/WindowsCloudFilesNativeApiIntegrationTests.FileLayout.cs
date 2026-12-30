@@ -62,7 +62,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 string layout = await DesktopPowerShellFileReader.ReadAsync(
                     "& fsutil file layout /v $env:COTTON_SYNC_EXTERNAL_READ_PATH; "
                     + "if ($LASTEXITCODE -ne 0) { throw 'Reading the test file layout failed.' }",
-                    filePath, TimeSpan.FromSeconds(30), CancellationToken.None);
+                    filePath, TestTimeouts.Completion, CancellationToken.None);
                 await TestContext.Out.WriteLineAsync($"interleaveAllocations={interleaveAllocations}; identityBytes={identity.Length}");
                 await TestContext.Out.WriteLineAsync(layout);
                 if (interleaveAllocations)
@@ -94,7 +94,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                     string optimization = await DesktopPowerShellFileReader.ReadAsync(
                         "& fsutil file optimizemetadata /A $env:COTTON_SYNC_EXTERNAL_READ_PATH; "
                         + "if ($LASTEXITCODE -ne 0) { throw 'Optimizing the test file metadata failed.' }",
-                        filePath, TimeSpan.FromSeconds(30), CancellationToken.None);
+                        filePath, TestTimeouts.Completion, CancellationToken.None);
                     await TestContext.Out.WriteLineAsync(optimization);
                 }
 

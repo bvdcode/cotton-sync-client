@@ -38,7 +38,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 nativeApi.CreatePlaceholder(new(root, identity.RelativePath, identity.ToBytes(), content.Length, timestamp, timestamp));
                 nativeApi.SetPinState(path, WindowsCloudFilesPinState.Pinned);
 
-                await Task.Run(() => nativeApi.HydratePlaceholder(path)).WaitAsync(TimeSpan.FromSeconds(30));
+                await Task.Run(() => nativeApi.HydratePlaceholder(path)).WaitAsync(TestTimeouts.Completion);
 
                 byte[] actualContent = await File.ReadAllBytesAsync(path);
                 Assert.Multiple(() =>

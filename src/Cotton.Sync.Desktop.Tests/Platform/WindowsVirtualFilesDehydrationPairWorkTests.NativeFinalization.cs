@@ -112,7 +112,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 + "$folder=$shell.Namespace([IO.Path]::GetDirectoryName($target)); "
                 + "$item=$folder.ParseName([IO.Path]::GetFileName($target)); "
                 + "$item.ExtendedProperty('System.StorageProviderState')",
-                filePath, TimeSpan.FromSeconds(10), CancellationToken.None);
+                filePath, TestTimeouts.Completion, CancellationToken.None);
             return status.Trim();
         }
     }

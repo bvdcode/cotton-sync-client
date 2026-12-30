@@ -58,16 +58,16 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 if (externalReadFirst)
                 {
                     read = ReadExternallyAsync(readPath);
-                    await provider.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                    await provider.Started.Task.WaitAsync(TestTimeouts.Completion);
                     hydration = Task.Run(() => nativeApi.HydratePlaceholder(path));
                 }
                 else
                 {
                     hydration = Task.Run(() => nativeApi.HydratePlaceholder(path));
-                    await provider.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                    await provider.Started.Task.WaitAsync(TestTimeouts.Completion);
                     read = ReadExternallyAsync(readPath);
                 }
-                await Task.WhenAll(hydration, read).WaitAsync(TimeSpan.FromSeconds(40));
+                await Task.WhenAll(hydration, read).WaitAsync(TestTimeouts.Completion);
                 Assert.That((await read).Trim(), Is.EqualTo(hash));
                 if (differentFile)
                 {
@@ -93,7 +93,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 + "$bytes=[IO.File]::ReadAllBytes($env:COTTON_SYNC_EXTERNAL_READ_PATH); "
                 + "$sha=[Security.Cryptography.SHA256]::Create(); "
                 + "try { [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','') } finally { $sha.Dispose() }",
-                path, TimeSpan.FromSeconds(30), CancellationToken.None);
+                path, TestTimeouts.Completion, CancellationToken.None);
         }
     }
 }
