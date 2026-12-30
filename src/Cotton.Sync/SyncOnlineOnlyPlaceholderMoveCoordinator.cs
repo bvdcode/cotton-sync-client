@@ -44,9 +44,7 @@ namespace Cotton.Sync
                 stateByPath,
                 cancellationToken);
             IReadOnlySet<string> scopedKeys = BuildExactScopedPathKeys(options.Scope.LocalChangedPaths);
-            IReadOnlySet<string>? excludedKeys = fileIdReader is null
-                ? BuildExactScopedPathKeys(options.Scope.LocalDeletedPaths)
-                : null;
+            IReadOnlySet<string> excludedKeys = BuildExactScopedPathKeys(options.Scope.LocalDeletedPaths);
             IReadOnlyList<OnlineOnlyPlaceholderMoveSource> sources = FindOnlineOnlyPlaceholderMoveSources(context, excludedKeys);
             if (sources.Count == 0)
             {
@@ -124,7 +122,7 @@ namespace Cotton.Sync
 
         private static IReadOnlyList<OnlineOnlyPlaceholderMoveSource> FindOnlineOnlyPlaceholderMoveSources(
             OnlineOnlyPlaceholderMoveContext context,
-            IReadOnlySet<string>? excludedKeys)
+            IReadOnlySet<string> excludedKeys)
         {
             List<OnlineOnlyPlaceholderMoveSource> sources = [];
             foreach (KeyValuePair<string, SyncStateEntry> state in context.StateByPath)
@@ -133,7 +131,7 @@ namespace Cotton.Sync
                     && !string.Equals(local.RelativePath, state.Value.RelativePath, StringComparison.Ordinal);
                 if (!IsOnlineOnlyPlaceholderState(state.Value)
                     || state.Value.PlaceholderIdentity is not { Length: > 0 }
-                    || excludedKeys?.Contains(state.Key) == true
+                    || excludedKeys.Contains(state.Key)
                     || (!isCaseOnlyRename && context.LocalByPath.ContainsKey(state.Key))
                     || !context.RemoteByPath.TryGetValue(state.Key, out RemoteFileSnapshot? remote)
                     || !RemoteMatchesBaseline(remote.File, state.Value))
