@@ -113,6 +113,31 @@ namespace Cotton.Sync.Tests
             });
         }
 
+        [TestCase(SyncPairMaterializationMode.FullMirror)]
+        [TestCase(SyncPairMaterializationMode.WindowsVirtualFiles)]
+        public async Task RunOnceAsync_DoesNotDeferLocalUploadWithFutureTimestamp(
+            SyncPairMaterializationMode materializationMode)
+        {
+            LocalFileSnapshot futureLocal = LocalFile("hot/future.txt", "future local content");
+            futureLocal.LastWriteUtc = DateTime.UtcNow.AddMinutes(10);
+            FakeLocalFileScanner scanner = new FakeLocalFileScanner(futureLocal);
+            FakeRemoteFileSynchronizer remoteFiles = new FakeRemoteFileSynchronizer();
+            SyncEngine engine = CreateEngine(scanner, EmptyRemoteTree(), remoteFiles, out SqliteSyncStateStore stateStore);
+            SyncRunOptions options = new SyncRunOptions { MinimumLocalUploadAge = TimeSpan.FromMinutes(5) };
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair(materializationMode), options);
+
+            SyncStateEntry? uploadedEntry = await stateStore.GetAsync("pair-a", futureLocal.RelativePath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.Activities.Select(static activity => activity.Kind), Is.EqualTo(new[] { SyncActivityKind.Uploaded }));
+                Assert.That(result.HasDeferredLocalPaths, Is.False);
+                Assert.That(remoteFiles.Uploads.Select(static upload => upload.RelativePath), Is.EqualTo(new[] { futureLocal.RelativePath }));
+                Assert.That(uploadedEntry, Is.Not.Null);
+                Assert.That(uploadedEntry!.LocalLastWriteUtc, Is.EqualTo(futureLocal.LastWriteUtc));
+            });
+        }
+
         [Test]
         public async Task RunOnceAsync_UploadsAccumulatedLocalChangesAfterTransientUploadFailure()
         {

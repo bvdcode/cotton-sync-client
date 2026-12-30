@@ -19,7 +19,13 @@ namespace Cotton.Sync
             }
 
             DateTime nowUtc = DateTime.UtcNow;
-            TimeSpan age = nowUtc - local.LastWriteUtc.ToUniversalTime();
+            DateTime lastWriteUtc = local.LastWriteUtc.ToUniversalTime();
+            if (lastWriteUtc > nowUtc)
+            {
+                return false;
+            }
+
+            TimeSpan age = nowUtc - lastWriteUtc;
             if (age >= options.MinimumLocalUploadAge)
             {
                 return false;
