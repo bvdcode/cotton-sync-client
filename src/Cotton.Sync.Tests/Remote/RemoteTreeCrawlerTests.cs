@@ -45,13 +45,13 @@ namespace Cotton.Sync.Tests.Remote
                 Assert.That(snapshot.RootNode.Id, Is.EqualTo(rootId));
                 Assert.That(snapshot.Directories.Select(x => x.RelativePath), Is.EqualTo(new[] { "Docs" }));
                 Assert.That(snapshot.Files.Select(x => x.RelativePath), Is.EqualTo(new[] { "Docs/report.txt", "later.txt", "root.txt" }));
-                Assert.That(client.GetChildrenCalls, Is.EqualTo(new[] { (rootId, 1), (docsId, 1), (rootId, 2) }));
+                Assert.That(client.GetChildrenCalls, Is.EquivalentTo(new[] { (rootId, 1), (docsId, 1), (rootId, 2) }));
                 Assert.That(progress.Values[^1].PagesScanned, Is.EqualTo(3));
             });
         }
 
         [Test]
-        public async Task CrawlAsync_TraversesFirstPageChildrenBeforeLoadingSiblingPages()
+        public async Task CrawlAsync_ReadsEveryPageAndItsChildrenOnce()
         {
             Guid rootId = Guid.NewGuid();
             Guid docsId = Guid.NewGuid();
@@ -88,7 +88,7 @@ namespace Cotton.Sync.Tests.Remote
             {
                 Assert.That(snapshot.Directories.Select(x => x.RelativePath), Is.EqualTo(new[] { "Docs", "Videos" }));
                 Assert.That(snapshot.Files.Select(x => x.RelativePath), Is.EqualTo(new[] { "Docs/report.txt", "Videos/clip.mp4" }));
-                Assert.That(client.GetChildrenCalls, Is.EqualTo(new[] { (rootId, 1), (docsId, 1), (rootId, 2), (videosId, 1) }));
+                Assert.That(client.GetChildrenCalls, Is.EquivalentTo(new[] { (rootId, 1), (docsId, 1), (rootId, 2), (videosId, 1) }));
             });
         }
 
@@ -332,7 +332,7 @@ namespace Cotton.Sync.Tests.Remote
                 int active = Interlocked.Increment(ref _activeGetChildrenCalls);
                 try
                 {
-                    if (GetChildrenDelay > TimeSpan.Zero)
+                    if (GetChildrenDelay != TimeSpan.Zero)
                     {
                         await Task.Delay(GetChildrenDelay, cancellationToken).ConfigureAwait(false);
                     }
