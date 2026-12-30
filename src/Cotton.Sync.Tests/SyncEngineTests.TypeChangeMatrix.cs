@@ -13,8 +13,10 @@ namespace Cotton.Sync.Tests
 {
     public partial class SyncEngineTests
     {
-        [Test]
-        public async Task RunOnceAsync_HandlesMultipleFileDirectoryTypeChangesInOnePass()
+        [TestCase(SyncPairMaterializationMode.FullMirror)]
+        [TestCase(SyncPairMaterializationMode.WindowsVirtualFiles)]
+        public async Task RunOnceAsync_HandlesMultipleFileDirectoryTypeChangesInOnePass(
+            SyncPairMaterializationMode materializationMode)
         {
             const string directoryToFilePath = "Shared/directory-to-file";
             const string directoryChildPath = directoryToFilePath + "/local.txt";
@@ -57,14 +59,22 @@ namespace Cotton.Sync.Tests
                 },
             };
             FakeRemoteDirectorySynchronizer remoteDirectories = new();
+            FakeRemoteFilePlaceholderWriter? placeholders = materializationMode switch
+            {
+                SyncPairMaterializationMode.FullMirror => null,
+                SyncPairMaterializationMode.WindowsVirtualFiles => new FakeRemoteFilePlaceholderWriter(),
+                _ => throw new ArgumentOutOfRangeException(nameof(materializationMode), materializationMode, null),
+            };
             FakeLocalFileScanner scanner = new(LocalFile(directoryChildPath, "local child"), LocalFile(fileToDirectoryPath, "local file"));
             scanner.Directories.Add(LocalDirectory(directoryToFilePath));
-            SyncEngine engine = CreateEngine(
+            SqliteSyncStateStore stateStore = new(_databasePath);
+            SyncEngine engine = new(
                 scanner,
-                remoteTree,
+                new FakeRemoteTreeCrawler(remoteTree),
                 remoteFiles,
-                out SqliteSyncStateStore stateStore,
-                remoteDirectories);
+                stateStore,
+                remoteDirectories: remoteDirectories,
+                remoteFilePlaceholderWriter: placeholders);
             await InsertDirectoryBaselineAsync(stateStore, directoryToFilePath, previousDirectory.Node);
             await InsertBaselineAsync(
                 stateStore,
@@ -79,22 +89,33 @@ namespace Cotton.Sync.Tests
                 previousFile,
                 previousFile.SizeBytes);
 
-            SyncRunResult result = await engine.RunOnceAsync(Pair());
-
+            SyncRunResult result = await engine.RunOnceAsync(Pair(materializationMode));
             string directoryToFileFullPath = Path.Combine(_root, directoryToFilePath.Replace('/', Path.DirectorySeparatorChar));
             string fileToDirectoryFullPath = Path.Combine(_root, fileToDirectoryPath.Replace('/', Path.DirectorySeparatorChar));
             string[] conflictDirectories = Directory.GetDirectories(_root, "*Cotton conflict*", SearchOption.AllDirectories);
             Assert.Multiple(() =>
             {
-                Assert.That(File.ReadAllText(directoryToFileFullPath), Is.EqualTo("remote file"));
                 Assert.That(Directory.Exists(fileToDirectoryFullPath), Is.True);
-                Assert.That(File.ReadAllText(Path.Combine(fileToDirectoryFullPath, "remote.txt")), Is.EqualTo("remote child"));
                 Assert.That(conflictDirectories, Has.Length.EqualTo(1));
                 Assert.That(File.ReadAllText(Path.Combine(conflictDirectories[0], "local.txt")), Is.EqualTo("local child"));
                 Assert.That(result.RequiresUserAction, Is.False);
                 Assert.That(result.Activities.Select(activity => activity.Kind), Does.Contain(SyncActivityKind.Conflict));
                 Assert.That(result.Activities.Select(activity => activity.Kind), Does.Contain(SyncActivityKind.Downloaded));
             });
+            if (materializationMode == SyncPairMaterializationMode.FullMirror)
+            {
+                Assert.That(File.ReadAllText(directoryToFileFullPath), Is.EqualTo("remote file"));
+                Assert.That(File.ReadAllText(Path.Combine(fileToDirectoryFullPath, "remote.txt")), Is.EqualTo("remote child"));
+            }
+            else
+            {
+                Assert.That(placeholders, Is.Not.Null);
+                string remoteChildFullPath = Path.Combine(fileToDirectoryFullPath, "remote.txt");
+                Assert.That(placeholders!.Requests.Select(request => request.RelativePath), Does.Contain(directoryToFilePath));
+                Assert.That(placeholders.Requests.Select(request => request.RelativePath), Does.Contain(remoteChildPath));
+                Assert.That(File.Exists(directoryToFileFullPath), Is.False);
+                Assert.That(File.Exists(remoteChildFullPath), Is.False);
+            }
         }
 
         [TestCase(SyncPairMaterializationMode.FullMirror)]
