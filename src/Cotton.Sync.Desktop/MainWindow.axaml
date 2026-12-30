@@ -84,8 +84,9 @@
             </Button>
           </Grid>
           <ProgressBar Grid.Row="1" Height="3" Value="{Binding DashboardTransferValue}"
+                       IsIndeterminate="{Binding IsDashboardTransferIndeterminate}"
                        AutomationProperties.Name="{Binding RecentProgressName}" />
-          <TextBlock Grid.Row="2" Margin="14,12" Text="Recent activity" FontWeight="SemiBold" FontSize="14" />
+          <TextBlock Grid.Row="2" Classes="secondary" Margin="14,6" Text="Recent activity" FontSize="12" />
           <ContentControl Grid.Row="3" Content="{Binding}" ContentTemplate="{StaticResource RecentRows}"
                           HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
           <Border Grid.Row="4" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CottonBorderBrush}" Padding="12">
@@ -114,6 +115,7 @@
         Background="{DynamicResource CottonAppBackgroundBrush}">
     <Border Background="{DynamicResource CottonPrimaryBrush}" IsVisible="{Binding !IsDashboardVisible}" />
     <ProgressBar Height="3" Value="{Binding DashboardTransferValue}" IsVisible="{Binding IsDashboardVisible}"
+                 IsIndeterminate="{Binding IsDashboardTransferIndeterminate}"
                  AutomationProperties.Name="{Binding RecentProgressName}" />
 
     <Border Grid.Row="1"
@@ -676,9 +678,11 @@
                   MinHeight="0">
               <Grid ColumnDefinitions="*,Auto,Auto,Auto"
                     ColumnSpacing="8">
-                <Button Grid.Column="1" Classes="compact" Command="{Binding ToggleFoldersCommand}"
+                <Button Grid.Column="1" Classes="icon" Command="{Binding ToggleFoldersCommand}"
+                        ToolTip.Tip="Recent activity" AutomationProperties.Name="Recent activity" VerticalAlignment="Center"
                         IsVisible="{Binding HasSyncPairs}" IsEnabled="{Binding !IsSelectedSyncPairEditorVisible}">
-                  <TextBlock Text="Recent activity" />
+                  <materialIcons:MaterialIcon Kind="FileClockOutline" Width="16" Height="16"
+                                              Foreground="{DynamicResource CottonTextPrimaryBrush}" />
                 </Button>
                 <TextBlock Text="Folders"
                            FontSize="16"

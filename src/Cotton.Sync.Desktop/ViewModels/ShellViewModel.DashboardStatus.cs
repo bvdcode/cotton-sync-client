@@ -11,13 +11,18 @@ namespace Cotton.Sync.Desktop.ViewModels
             ? 100d * completed / total
             : 0;
 
+        public bool IsDashboardTransferIndeterminate => ShowDashboardProgress
+            && HasOpenEndedCloudFileProgress
+            && !TryCalculateAggregateRunTransferBytes(out _, out _);
+
         public string DashboardTransferText
         {
             get
             {
                 if (HasOpenEndedCloudFileProgress && !HasActionRequired)
                 {
-                    return RecentOperation;
+                    int readyCount = _runProgressByPair.Values.Sum(static progress => progress.FilesCompleted);
+                    return readyCount > 0 ? FormatReadyCloudItems(readyCount) : RecentOperation;
                 }
 
                 return TryCalculateAggregateRunTransferBytes(out long completed, out long total)
@@ -96,6 +101,7 @@ namespace Cotton.Sync.Desktop.ViewModels
         private void RaiseDashboardStatusProperties()
         {
             OnPropertyChanged(nameof(DashboardTransferValue));
+            OnPropertyChanged(nameof(IsDashboardTransferIndeterminate));
             OnPropertyChanged(nameof(DashboardTransferText));
             OnPropertyChanged(nameof(RecentOperation));
             OnPropertyChanged(nameof(RecentProgressName));

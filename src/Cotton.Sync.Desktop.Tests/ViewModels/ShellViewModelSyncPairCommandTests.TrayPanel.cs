@@ -41,6 +41,7 @@ namespace Cotton.Sync.Desktop.Tests.ViewModels
                 controller.ReportRunProgress(new DesktopRunProgressSnapshot(pair, SyncRunProgressStage.ReconcilingFiles,
                     i, 10, $"item-{i}", start, false, start.AddSeconds(i), i * 1000, 10000));
                 Assert.That(model.DashboardTransferValue, Is.EqualTo(i * 10));
+                Assert.That(model.IsDashboardTransferIndeterminate, Is.False);
                 Assert.That(model.IsFoldersVisible, Is.True);
                 Assert.That(model.ShowDashboardStatus, Is.False);
             }
