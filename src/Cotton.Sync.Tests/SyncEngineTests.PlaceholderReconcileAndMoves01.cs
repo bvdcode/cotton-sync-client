@@ -108,6 +108,7 @@ namespace Cotton.Sync.Tests
                 Assert.That(placeholderWriter.Requests, Has.Count.EqualTo(1));
                 Assert.That(placeholderWriter.Requests[0].RelativePath, Is.EqualTo("remote-updated.txt"));
                 Assert.That(placeholderWriter.Requests[0].RemoteFile.ContentHash, Is.EqualTo(changedRemote.ContentHash));
+                Assert.That(placeholderWriter.Requests[0].RemoteFile.UpdatedAt, Is.EqualTo(changedRemote.UpdatedAt));
                 Assert.That(result.RequiresUserAction, Is.False);
                 Assert.That(result.Activities.Select(activity => activity.Kind), Is.EqualTo(new[] { SyncActivityKind.PlaceholderCreated }));
                 Assert.That(entry, Is.Not.Null);
@@ -145,6 +146,7 @@ namespace Cotton.Sync.Tests
                 Assert.That(placeholderWriter.Requests, Has.Count.EqualTo(1));
                 Assert.That(placeholderWriter.Requests[0].RelativePath, Is.EqualTo(relativePath));
                 Assert.That(placeholderWriter.Requests[0].RemoteFile.ContentHash, Is.EqualTo(changedRemote.ContentHash));
+                Assert.That(placeholderWriter.Requests[0].RemoteFile.UpdatedAt, Is.EqualTo(changedRemote.UpdatedAt));
                 Assert.That(result.RequiresUserAction, Is.False);
                 Assert.That(entry, Is.Not.Null);
                 Assert.That(entry!.RemoteContentHash, Is.EqualTo(changedRemote.ContentHash));
