@@ -694,7 +694,7 @@ Status as of 2026-06-16: isolated `<isolated VFS QA root>` Windows virtual-files
 
 ### Clean Installed-App VFS Run In Progress
 
-Current clean-host run started on 2026-06-16 with the GitHub release `v0.0.4` Windows installer, SHA-256 verified against `release-artifact-checksums.sha256`, installed as `Cotton Sync version 0.0.4`, and signed in through the installed GUI against the real account. The stale `ownCloud` SyncRoot registration for `<cloud-files root>`, six old Cotton test SyncRoot registrations, old Cotton state, old Nextcloud state, and old S-drive QA folders were removed before the run; `<cloud-files root>` was recreated cleanly.
+Current clean-host run started on 2026-06-16 with the GitHub release `v0.0.4` Windows installer, SHA-256 verified against `release-artifact-checksums.sha256`, installed as `Cotton Sync version 0.0.4`, and signed in through the installed GUI against the real account. The stale third-party SyncRoot registration for `<cloud-files root>`, six old Cotton test SyncRoot registrations, old Cotton state, old remote-provider state, and old S-drive QA folders were removed before the run; `<cloud-files root>` was recreated cleanly.
 
 The installed GUI was operated through Windows UI automation: `<cloud-files root>` was selected in the folder picker, `Virtual files` was selected, and `Use this folder` created a Windows virtual-files pair.
 
