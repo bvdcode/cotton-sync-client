@@ -34,7 +34,15 @@ namespace Cotton.Sync.App.Tests.Runners
                 cursorExpired: false,
                 earliestAvailableCursor: 5,
                 changes: CreateFileChanges(511, 500, outsideParentNodeId));
-            FakeRemoteChangeFeedReader remoteChanges = new FakeRemoteChangeFeedReader(firstBatch, secondBatch);
+            RemoteChangeFeedBatch feedEnd = new RemoteChangeFeedBatch(
+                syncPair.Id.ToString("D"),
+                sinceCursor: 1_010,
+                nextCursor: 1_010,
+                hasMore: false,
+                cursorExpired: false,
+                earliestAvailableCursor: 5,
+                changes: []);
+            FakeRemoteChangeFeedReader remoteChanges = new FakeRemoteChangeFeedReader(firstBatch, secondBatch, feedEnd);
             RemoteChangeAwareSyncPairWork work = new RemoteChangeAwareSyncPairWork(inner, remoteChanges, stateStore);
 
             await work.RunOnceAsync(
@@ -44,7 +52,7 @@ namespace Cotton.Sync.App.Tests.Runners
             Assert.Multiple(() =>
             {
                 Assert.That(inner.RunCallCount, Is.Zero);
-                Assert.That(remoteChanges.ReadLimits, Is.EqualTo(new[] { 500, 500 }));
+                Assert.That(remoteChanges.ReadLimits, Is.EqualTo(new[] { 500, 500, 500 }));
                 Assert.That(
                     remoteChanges.ReadFromCursorRequests,
                     Is.EqualTo(new[] { (SyncPairId: syncPair.Id.ToString("D"), SinceCursor: 510L) }));
@@ -75,7 +83,15 @@ namespace Cotton.Sync.App.Tests.Runners
                 cursorExpired: false,
                 earliestAvailableCursor: 5,
                 changes: CreateFileChanges(511, 500, syncPair.RemoteRootNodeId));
-            FakeRemoteChangeFeedReader remoteChanges = new FakeRemoteChangeFeedReader(firstBatch, secondBatch);
+            RemoteChangeFeedBatch feedEnd = new RemoteChangeFeedBatch(
+                syncPair.Id.ToString("D"),
+                sinceCursor: 1_010,
+                nextCursor: 1_010,
+                hasMore: false,
+                cursorExpired: false,
+                earliestAvailableCursor: 5,
+                changes: []);
+            FakeRemoteChangeFeedReader remoteChanges = new FakeRemoteChangeFeedReader(firstBatch, secondBatch, feedEnd);
             RemoteChangeAwareSyncPairWork work = new RemoteChangeAwareSyncPairWork(inner, remoteChanges, stateStore);
 
             await work.RunOnceAsync(

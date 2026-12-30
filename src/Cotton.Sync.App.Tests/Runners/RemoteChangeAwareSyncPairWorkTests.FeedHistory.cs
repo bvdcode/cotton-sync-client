@@ -97,6 +97,38 @@ namespace Cotton.Sync.App.Tests.Runners
         }
 
         [Test]
+        public async Task RunOnceAsync_LongBacklogIsCaughtUpWithoutWaitingForTheNextCheck()
+        {
+            SyncPairSettings pair = CreateSyncPair(SyncPairMode.WindowsVirtualFiles);
+            string pairId = pair.Id.ToString("D");
+            RemoteChangeFeedBatch[] pages = Enumerable.Range(0, 5)
+                .Select(page => new RemoteChangeFeedBatch(
+                    pairId,
+                    10 + (page * 500),
+                    10 + ((page + 1) * 500),
+                    page < 4,
+                    false,
+                    5,
+                    CreateFileChanges(11 + (page * 500), 500, pair.RemoteRootNodeId)))
+                .ToArray();
+            FakeSyncPairWork inner = new();
+            FakeRemoteChangeFeedReader feed = new(pages);
+            RemoteChangeAwareSyncPairWork work = new(inner, feed, new FakeSyncStateStore());
+
+            await work.RunOnceAsync(pair, SyncRunRequest.ForFull(SyncRunCause.Periodic));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(inner.RunCallCount, Is.EqualTo(3));
+                Assert.That(inner.LastRequest?.IsFull, Is.False);
+                Assert.That(inner.LastRequest?.LocalChangedPaths, Has.Count.EqualTo(500));
+                Assert.That(
+                    feed.AcknowledgedBatches,
+                    Is.EqualTo(new[] { pages[1], pages[3], pages[4] }));
+            });
+        }
+
+        [Test]
         public async Task RunOnceAsync_ExpiredCursorResumesFromTheEndOfTheRetainedFeed()
         {
             SyncPairSettings pair = CreateSyncPair(SyncPairMode.WindowsVirtualFiles);

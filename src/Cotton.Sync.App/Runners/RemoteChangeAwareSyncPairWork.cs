@@ -51,6 +51,19 @@ namespace Cotton.Sync.App.Runners
                 await _inner.RunOnceAsync(syncPair, request, cancellationToken).ConfigureAwait(false);
                 return;
             }
+
+            SyncRunRequest nextRequest = request;
+            while (await RunRemoteAwarePassAsync(syncPair, nextRequest, cancellationToken).ConfigureAwait(false))
+            {
+                nextRequest = SyncRunRequest.ForFull(SyncRunCause.RealtimeRemoteChange);
+            }
+        }
+
+        private async Task<bool> RunRemoteAwarePassAsync(
+            SyncPairSettings syncPair,
+            SyncRunRequest request,
+            CancellationToken cancellationToken)
+        {
             SyncRunRequest effectiveRequest = await AddPendingFullReconcileCauseAsync(
                     syncPair,
                     request,
@@ -78,7 +91,7 @@ namespace Cotton.Sync.App.Runners
                     .ConfigureAwait(false);
                 await _remoteChanges.AcknowledgeFullResyncAsync(remoteBatch, cancellationToken).ConfigureAwait(false);
                 ThrowPendingMetadataFailure(metadataFailures);
-                return;
+                return false;
             }
 
             InnerRequestPlan innerPlan = await ExecuteInnerPlanAsync(
@@ -89,16 +102,20 @@ namespace Cotton.Sync.App.Runners
                     cancellationToken)
                 .ConfigureAwait(false);
 
-            if (ShouldAcknowledgeRemoteBatch(
-                    syncPair,
-                    remoteRead,
-                    innerPlan.RemoteChangesCovered,
-                    innerPlan.Request?.IsFull == true))
+            bool acknowledged = ShouldAcknowledgeRemoteBatch(
+                syncPair,
+                remoteRead,
+                innerPlan.RemoteChangesCovered,
+                innerPlan.Request?.IsFull == true);
+            if (acknowledged)
             {
                 await _remoteChanges.AcknowledgeAsync(remoteBatch, cancellationToken).ConfigureAwait(false);
             }
 
             ThrowPendingMetadataFailure(metadataFailures);
+            return acknowledged
+                && syncPair.Mode == SyncPairMode.WindowsVirtualFiles
+                && remoteBatch.HasMore;
         }
 
         private async Task<InnerRequestPlan> ExecuteInnerPlanAsync(
