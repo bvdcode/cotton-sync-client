@@ -174,7 +174,7 @@ namespace Cotton.Sync.Desktop.Tests.Packaging
                 Assert.That(script, Does.Contain("[bool]$RequireSettingsActions"));
                 Assert.That(script, Does.Contain("-RequireSettingsActions $false"));
                 Assert.That(script, Does.Contain("[string[]]$ExpectedNames = @()"));
-                Assert.That(script, Does.Contain("-ExpectedNames @(\"Preparing cloud files\")"));
+                Assert.That(script, Does.Contain("-ExpectedNames @(\"118054 cloud items ready\")"));
                 Assert.That(script, Does.Contain("[string]$ExpectedProgressBarName = \"\""));
                 Assert.That(script, Does.Contain("-ExpectedProgressBarName \"Open-ended cloud file progress\""));
                 Assert.That(script, Does.Contain("did not expose expected progress bar"));
