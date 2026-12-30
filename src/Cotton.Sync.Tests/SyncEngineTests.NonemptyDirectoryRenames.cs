@@ -5,6 +5,7 @@ using Cotton.Files;
 using Cotton.Sync.Local;
 using Cotton.Sync.Remote;
 using Cotton.Sync.State;
+using Cotton.Sync.VirtualFiles;
 
 namespace Cotton.Sync.Tests
 {
@@ -174,8 +175,10 @@ namespace Cotton.Sync.Tests
             });
         }
 
-        [Test]
-        public async Task RunOnceAsync_ResolvesLocalAndRemoteDirectoryMovesTogether()
+        [TestCase(SyncPairMaterializationMode.FullMirror)]
+        [TestCase(SyncPairMaterializationMode.WindowsVirtualFiles)]
+        public async Task RunOnceAsync_ResolvesLocalAndRemoteDirectoryMovesTogether(
+            SyncPairMaterializationMode materializationMode)
         {
             const string firstDirectoryPath = "A";
             const string secondDirectoryPath = "B";
@@ -222,13 +225,17 @@ namespace Cotton.Sync.Tests
             FakeRemoteFileSynchronizer remoteFiles = new();
             remoteFiles.Downloads[firstFileId] = System.Text.Encoding.UTF8.GetBytes(firstContent);
             remoteFiles.Downloads[secondFileId] = System.Text.Encoding.UTF8.GetBytes(secondContent);
+            FakeRemoteFilePlaceholderWriter? placeholders = materializationMode == SyncPairMaterializationMode.WindowsVirtualFiles
+                ? new FakeRemoteFilePlaceholderWriter()
+                : null;
             SqliteSyncStateStore stateStore = new(_databasePath);
             SyncEngine engine = new(
                 scanner,
                 new DescendantPathRemoteTreeCrawler(remoteTree),
                 remoteFiles,
                 stateStore,
-                remoteDirectories: remoteDirectories);
+                remoteDirectories: remoteDirectories,
+                remoteFilePlaceholderWriter: placeholders);
             RemoteDirectorySnapshot firstBaselineDirectory = RemoteDirectory(firstDirectoryPath);
             firstBaselineDirectory.Node.Id = firstDirectoryId;
             RemoteDirectorySnapshot secondBaselineDirectory = RemoteDirectory(secondDirectoryPath);
@@ -247,7 +254,7 @@ namespace Cotton.Sync.Tests
                 secondBaselineFile, secondContent.Length);
 
             SyncRunResult result = await engine.RunOnceAsync(
-                Pair(),
+                Pair(materializationMode),
                 new SyncRunOptions
                 {
                     Scope = SyncRunScope.ForLocalChangedPaths(
@@ -278,6 +285,17 @@ namespace Cotton.Sync.Tests
                 Is.EqualTo(firstFileId));
             Assert.That((await stateStore.GetAsync("pair-a", secondLocalFilePath))?.RemoteFileId,
                 Is.Not.Null);
+            if (materializationMode == SyncPairMaterializationMode.WindowsVirtualFiles)
+            {
+                Assert.That(placeholders, Is.Not.Null);
+                Assert.That(placeholders!.Requests.Select(request => request.RelativePath),
+                    Is.EquivalentTo(new[] { secondRemoteFilePath }));
+                Assert.That(remoteFiles.DownloadCalls, Is.Empty);
+            }
+            else
+            {
+                Assert.That(remoteFiles.DownloadCalls, Is.EquivalentTo(new[] { secondFileId }));
+            }
         }
     }
 }
