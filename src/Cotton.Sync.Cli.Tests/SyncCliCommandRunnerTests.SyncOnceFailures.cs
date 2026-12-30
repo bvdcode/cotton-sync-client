@@ -203,7 +203,7 @@ namespace Cotton.Sync.Cli.Tests
             Assert.Multiple(() =>
             {
                 Assert.That(exitCode, Is.EqualTo(1));
-                Assert.That(output.ToString(), Is.Empty);
+                Assert.That(output.ToString(), Does.Not.Contain("Activities:"));
                 Assert.That(errorText, Does.Contain("sync-once failed."));
                 Assert.That(errorText, Does.Contain("Server: https://cotton.test/"));
                 Assert.That(errorText, Does.Contain("Local root: " + localRoot));

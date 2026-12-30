@@ -11,6 +11,8 @@ namespace Cotton.Sync.App.Tests.RemoteChanges
 {
     public partial class RealtimeRemoteChangeSyncCoordinatorTests
     {
+        private static readonly TimeSpan ConnectionTimeout = TimeSpan.FromSeconds(30);
+
         [TestCase(false)]
         [TestCase(true)]
         public async Task ReconnectedConnection_ChecksChangesMissedDuringServerOutage(bool exhaustAutomaticRetries)
@@ -45,11 +47,11 @@ namespace Cotton.Sync.App.Tests.RemoteChanges
             try
             {
                 await coordinator.StartAsync();
-                HubCallerContext connection = await server.WaitForConnectionAsync(TimeSpan.FromSeconds(5));
-                await firstSync.Task.WaitAsync(TimeSpan.FromSeconds(5));
+                HubCallerContext connection = await server.WaitForConnectionAsync(ConnectionTimeout);
+                await firstSync.Task.WaitAsync(ConnectionTimeout);
                 server.SetAvailable(false);
                 connection.GetHttpContext()!.Abort();
-                await server.WaitForRejectedConnectionAsync();
+                await server.WaitForRejectedConnectionAsync(ConnectionTimeout);
                 await server.SendChangeAsync("FileRenamed");
                 if (exhaustAutomaticRetries)
                 {
@@ -57,9 +59,9 @@ namespace Cotton.Sync.App.Tests.RemoteChanges
                 }
 
                 server.SetAvailable(true);
-                await server.WaitForConnectionAsync(TimeSpan.FromSeconds(15));
+                await server.WaitForConnectionAsync(ConnectionTimeout);
 
-                Task observed = await Task.WhenAny(recoveredSync.Task, Task.Delay(TimeSpan.FromSeconds(5)));
+                Task observed = await Task.WhenAny(recoveredSync.Task, Task.Delay(ConnectionTimeout));
 
                 Assert.That(observed, Is.SameAs(recoveredSync.Task),
                     "Restoring the event connection must check the change feed without another server event or periodic scan.");

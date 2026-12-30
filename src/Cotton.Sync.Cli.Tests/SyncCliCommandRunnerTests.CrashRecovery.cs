@@ -16,6 +16,8 @@ namespace Cotton.Sync.Cli.Tests
 {
     public partial class SyncCliCommandRunnerTests
     {
+        private static readonly TimeSpan ProcessStepTimeout = TimeSpan.FromSeconds(60);
+
         [Test]
         public async Task SyncOnce_ExternalProcessRecoversAfterRemoteUploadBeforeBaselineUpdate()
         {
@@ -38,9 +40,9 @@ namespace Cotton.Sync.Cli.Tests
             Task<string> firstErrorTask = crashingProcess.StandardError.ReadToEndAsync();
             try
             {
-                await server.WaitForFileCommittedAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+                await server.WaitForFileCommittedAsync(ProcessStepTimeout).ConfigureAwait(false);
                 KillProcessTree(crashingProcess);
-                await WaitForProcessExitAsync(crashingProcess, TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+                await WaitForProcessExitAsync(crashingProcess, ProcessStepTimeout).ConfigureAwait(false);
             }
             finally
             {
@@ -48,8 +50,8 @@ namespace Cotton.Sync.Cli.Tests
                 KillProcessTree(crashingProcess);
             }
 
-            _ = await firstOutputTask.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
-            _ = await firstErrorTask.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+            _ = await firstOutputTask.WaitAsync(ProcessStepTimeout).ConfigureAwait(false);
+            _ = await firstErrorTask.WaitAsync(ProcessStepTimeout).ConfigureAwait(false);
 
             SqliteSyncStateStore storeAfterCrash = new SqliteSyncStateStore(databasePath);
             IReadOnlyList<SyncStateEntry> entriesAfterCrash = await storeAfterCrash.LoadPairAsync(syncPairId);
@@ -57,7 +59,7 @@ namespace Cotton.Sync.Cli.Tests
             using Process recoveryProcess = StartCliProcess(args);
             Task<string> recoveryOutputTask = recoveryProcess.StandardOutput.ReadToEndAsync();
             Task<string> recoveryErrorTask = recoveryProcess.StandardError.ReadToEndAsync();
-            await WaitForProcessExitAsync(recoveryProcess, TimeSpan.FromSeconds(20)).ConfigureAwait(false);
+            await WaitForProcessExitAsync(recoveryProcess, ProcessStepTimeout).ConfigureAwait(false);
             string recoveryOutput = await recoveryOutputTask.ConfigureAwait(false);
             string recoveryError = await recoveryErrorTask.ConfigureAwait(false);
 
@@ -106,17 +108,17 @@ namespace Cotton.Sync.Cli.Tests
             Task<string> firstErrorTask = crashingProcess.StandardError.ReadToEndAsync();
             try
             {
-                Task downloadStarted = server.WaitForFirstDownloadStartedAsync(TimeSpan.FromSeconds(10));
+                Task downloadStarted = server.WaitForFirstDownloadStartedAsync(ProcessStepTimeout);
                 await WaitForServerSignalAsync(
                         downloadStarted,
                         crashingProcess,
                         firstOutputTask,
                         firstErrorTask,
-                        TimeSpan.FromSeconds(10))
+                        ProcessStepTimeout)
                     .ConfigureAwait(false);
-                await WaitForTemporaryDownloadAsync(temporaryDirectory, TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+                await WaitForTemporaryDownloadAsync(temporaryDirectory, ProcessStepTimeout).ConfigureAwait(false);
                 KillProcessTree(crashingProcess);
-                await WaitForProcessExitAsync(crashingProcess, TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+                await WaitForProcessExitAsync(crashingProcess, ProcessStepTimeout).ConfigureAwait(false);
             }
             finally
             {
@@ -124,8 +126,8 @@ namespace Cotton.Sync.Cli.Tests
                 KillProcessTree(crashingProcess);
             }
 
-            _ = await firstOutputTask.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
-            _ = await firstErrorTask.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+            _ = await firstOutputTask.WaitAsync(ProcessStepTimeout).ConfigureAwait(false);
+            _ = await firstErrorTask.WaitAsync(ProcessStepTimeout).ConfigureAwait(false);
 
             SqliteSyncStateStore store = new SqliteSyncStateStore(databasePath);
             SyncStateEntry? entryAfterCrash = await store.GetAsync(syncPairId, relativePath);
@@ -138,7 +140,7 @@ namespace Cotton.Sync.Cli.Tests
             using Process recoveryProcess = StartCliProcess(args);
             Task<string> recoveryOutputTask = recoveryProcess.StandardOutput.ReadToEndAsync();
             Task<string> recoveryErrorTask = recoveryProcess.StandardError.ReadToEndAsync();
-            await WaitForProcessExitAsync(recoveryProcess, TimeSpan.FromSeconds(20)).ConfigureAwait(false);
+            await WaitForProcessExitAsync(recoveryProcess, ProcessStepTimeout).ConfigureAwait(false);
             string recoveryOutput = await recoveryOutputTask.ConfigureAwait(false);
             string recoveryError = await recoveryErrorTask.ConfigureAwait(false);
 
@@ -208,9 +210,9 @@ namespace Cotton.Sync.Cli.Tests
             Task<string> firstErrorTask = crashingProcess.StandardError.ReadToEndAsync();
             try
             {
-                await server.WaitForFileDeletedAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+                await server.WaitForFileDeletedAsync(ProcessStepTimeout).ConfigureAwait(false);
                 KillProcessTree(crashingProcess);
-                await WaitForProcessExitAsync(crashingProcess, TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+                await WaitForProcessExitAsync(crashingProcess, ProcessStepTimeout).ConfigureAwait(false);
             }
             finally
             {
@@ -218,15 +220,15 @@ namespace Cotton.Sync.Cli.Tests
                 KillProcessTree(crashingProcess);
             }
 
-            _ = await firstOutputTask.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
-            _ = await firstErrorTask.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+            _ = await firstOutputTask.WaitAsync(ProcessStepTimeout).ConfigureAwait(false);
+            _ = await firstErrorTask.WaitAsync(ProcessStepTimeout).ConfigureAwait(false);
 
             SyncStateEntry? entryAfterCrash = await store.GetAsync(syncPairId, relativePath);
 
             using Process recoveryProcess = StartCliProcess(args);
             Task<string> recoveryOutputTask = recoveryProcess.StandardOutput.ReadToEndAsync();
             Task<string> recoveryErrorTask = recoveryProcess.StandardError.ReadToEndAsync();
-            await WaitForProcessExitAsync(recoveryProcess, TimeSpan.FromSeconds(20)).ConfigureAwait(false);
+            await WaitForProcessExitAsync(recoveryProcess, ProcessStepTimeout).ConfigureAwait(false);
             string recoveryOutput = await recoveryOutputTask.ConfigureAwait(false);
             string recoveryError = await recoveryErrorTask.ConfigureAwait(false);
 

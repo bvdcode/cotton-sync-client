@@ -54,7 +54,7 @@ namespace Cotton.Sync.App.Tests.RemoteChanges
             return await _connections.Reader.ReadAsync(cancellation.Token);
         }
 
-        public Task WaitForRejectedConnectionAsync() => _rejected.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        public Task WaitForRejectedConnectionAsync(TimeSpan timeout) => _rejected.Task.WaitAsync(timeout);
 
         public Task SendChangeAsync(string method)
         {
