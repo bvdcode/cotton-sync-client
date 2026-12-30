@@ -9,9 +9,12 @@ namespace Cotton.Sync.Tests
 {
     public partial class SyncEngineTests
     {
-        [TestCase(false)]
-        [TestCase(true)]
-        public async Task RunOnceAsync_RenameEventPendingAndTargetStillChanging_DefersSourceDeletion(bool withinQuietWindow)
+        [TestCase(SyncPairMaterializationMode.FullMirror, false)]
+        [TestCase(SyncPairMaterializationMode.FullMirror, true)]
+        [TestCase(SyncPairMaterializationMode.WindowsVirtualFiles, false)]
+        [TestCase(SyncPairMaterializationMode.WindowsVirtualFiles, true)]
+        public async Task RunOnceAsync_RenameEventPendingAndTargetStillChanging_DefersSourceDeletion(
+            SyncPairMaterializationMode mode, bool withinQuietWindow)
         {
             const string sourcePath = "original.txt";
             const string targetPath = "renamed.txt";
@@ -38,7 +41,7 @@ namespace Cotton.Sync.Tests
             {
                 MinimumLocalUploadAge = withinQuietWindow ? TimeSpan.FromMinutes(1) : TimeSpan.Zero,
             };
-            SyncRunResult deferred = await engine.RunOnceAsync(Pair(), background);
+            SyncRunResult deferred = await engine.RunOnceAsync(Pair(mode), background);
 
             Assert.Multiple(() =>
             {
@@ -54,7 +57,7 @@ namespace Cotton.Sync.Tests
                 Scope = SyncRunScope.ForLocalChangedPaths([sourcePath, targetPath], [],
                     [new LocalPathRename(sourcePath, targetPath)]),
             };
-            await engine.RunOnceAsync(Pair(), options);
+            await engine.RunOnceAsync(Pair(mode), options);
 
             Assert.Multiple(() =>
             {
