@@ -358,7 +358,7 @@ namespace Cotton.Sync.App.Tests.Runners
         }
 
         [Test]
-        public void RunOnceAsync_WithWindowsVirtualFilesRejectsRelatedInvalidPathWithoutFullRun()
+        public async Task RunOnceAsync_ManualFullRunCoversUnmappedRemotePath()
         {
             SyncPairSettings syncPair = CreateSyncPair(SyncPairMode.WindowsVirtualFiles);
             Guid folderId = Guid.NewGuid();
@@ -394,15 +394,13 @@ namespace Cotton.Sync.App.Tests.Runners
             FakeRemoteChangeFeedReader remoteChanges = new(batch);
             RemoteChangeAwareSyncPairWork work = new(inner, remoteChanges, stateStore);
 
-            SyncActionRequiredException? exception = Assert.ThrowsAsync<SyncActionRequiredException>(
-                () => work.RunOnceAsync(syncPair));
+            await work.RunOnceAsync(syncPair);
 
             Assert.Multiple(() =>
             {
-                Assert.That(inner.RunCallCount, Is.Zero);
-                Assert.That(stateStore.RemoteIdLookupCallCount, Is.EqualTo(1));
-                Assert.That(remoteChanges.AcknowledgedBatches, Is.Empty);
-                Assert.That(exception?.Message, Does.Contain("could not be mapped"));
+                Assert.That(inner.RunCallCount, Is.EqualTo(1));
+                Assert.That(inner.LastRequest?.IsFull, Is.True);
+                Assert.That(remoteChanges.AcknowledgedBatches, Is.EqualTo(new[] { batch }));
             });
         }
     }

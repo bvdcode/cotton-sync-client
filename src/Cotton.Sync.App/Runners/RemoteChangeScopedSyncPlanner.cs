@@ -133,7 +133,7 @@ namespace Cotton.Sync.App.Runners
                 request.LocalRenames.Concat(remoteRequest.LocalRenames));
         }
 
-        private static bool CanScopeFullRequest(SyncRunCause causes)
+        internal static bool CanScopeFullRequest(SyncRunCause causes)
         {
             const SyncRunCause scopeEligibleFullCauses = SyncRunCause.Periodic
                 | SyncRunCause.RealtimeRemoteChange

@@ -255,7 +255,7 @@ namespace Cotton.Sync.App.Runners
                 return new InnerRequestPlan(localPlan, RemoteChangesCovered: true);
             }
 
-            if (RequiresFullReconcileForWindowsVirtualFiles(syncPair, request))
+            if (RequiresFullReconcileForWindowsVirtualFiles(request))
             {
                 return new InnerRequestPlan(request, RemoteChangesCovered: true);
             }
@@ -269,6 +269,11 @@ namespace Cotton.Sync.App.Runners
             RemoteChangeScopedSyncPlan scopedPlan = await _scopedSyncPlanner
                 .CreatePlanAsync(syncPair, request, remoteRead.Snapshot, cancellationToken)
                 .ConfigureAwait(false);
+            if (ReconcilesWholeVirtualTree(syncPair, request))
+            {
+                return new InnerRequestPlan(scopedPlan.Request ?? request, RemoteChangesCovered: true);
+            }
+
             return new InnerRequestPlan(scopedPlan.Request, !scopedPlan.HasUnresolvedChanges);
         }
 
@@ -306,10 +311,9 @@ namespace Cotton.Sync.App.Runners
                 + "Refresh the sync folder to rebuild its state.");
         }
 
-        private static bool RequiresFullReconcileForWindowsVirtualFiles(SyncPairSettings syncPair, SyncRunRequest request)
+        private static bool RequiresFullReconcileForWindowsVirtualFiles(SyncRunRequest request)
         {
-            return syncPair.Mode == SyncPairMode.WindowsVirtualFiles
-                && request.IsFull
+            return request.IsFull
                 && (request.Causes & SyncRunCause.InitialPopulation) != SyncRunCause.None;
         }
 

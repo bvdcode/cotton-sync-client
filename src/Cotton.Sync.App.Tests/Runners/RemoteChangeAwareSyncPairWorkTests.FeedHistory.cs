@@ -59,8 +59,11 @@ namespace Cotton.Sync.App.Tests.Runners
             });
         }
 
-        [Test]
-        public async Task RunOnceAsync_InitialPopulationStartsFromTheEndOfALongFeedHistory()
+        [TestCase(false, SyncRunCause.Manual)]
+        [TestCase(true, SyncRunCause.Manual | SyncRunCause.CheckNow)]
+        public async Task RunOnceAsync_WholeTreePassStartsFromTheEndOfALongFeedHistory(
+            bool completedBefore,
+            SyncRunCause causes)
         {
             SyncPairSettings pair = CreateSyncPair(SyncPairMode.WindowsVirtualFiles);
             string pairId = pair.Id.ToString("D");
@@ -76,13 +79,13 @@ namespace Cotton.Sync.App.Tests.Runners
                 .ToArray();
             FakeSyncStateStore state = new()
             {
-                Cursor = new SyncChangeCursor { HasCompletedFullReconcile = false },
+                Cursor = new SyncChangeCursor { HasCompletedFullReconcile = completedBefore },
             };
             FakeSyncPairWork inner = new();
             FakeRemoteChangeFeedReader feed = new(pages);
             RemoteChangeAwareSyncPairWork work = new(inner, feed, state);
 
-            await work.RunOnceAsync(pair, SyncRunRequest.Full);
+            await work.RunOnceAsync(pair, SyncRunRequest.ForFull(causes));
 
             Assert.Multiple(() =>
             {

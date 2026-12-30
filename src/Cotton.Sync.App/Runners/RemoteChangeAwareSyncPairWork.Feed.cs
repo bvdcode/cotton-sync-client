@@ -50,7 +50,7 @@ namespace Cotton.Sync.App.Runners
 
             bool cursorExpired = batch.CursorExpired;
             if (cursorExpired
-                || (batch.HasMore && RequiresFullReconcileForWindowsVirtualFiles(syncPair, request)))
+                || (batch.HasMore && ReconcilesWholeVirtualTree(syncPair, request)))
             {
                 batch = await ReadFeedEndAsync(syncPairId, batch, cancellationToken).ConfigureAwait(false);
                 return new RemoteChangeFeedReadResult(batch, RemoteChangeFeedSnapshot.Empty, cursorExpired);
@@ -87,6 +87,13 @@ namespace Cotton.Sync.App.Runners
             }
 
             return batch;
+        }
+
+        private static bool ReconcilesWholeVirtualTree(SyncPairSettings syncPair, SyncRunRequest request)
+        {
+            return syncPair.Mode == SyncPairMode.WindowsVirtualFiles
+                && request.IsFull
+                && !RemoteChangeScopedSyncPlanner.CanScopeFullRequest(request.Causes);
         }
 
         private static bool ShouldReadNextPage(RemoteChangeFeedBatch batch)
