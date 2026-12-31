@@ -66,6 +66,38 @@ namespace Cotton.Sync.Tests
             });
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task MissingOnlineOnlyFiles_RecoveryRestoresUnlessAMoveIsPossible(bool hasUnidentifiedPlaceholder)
+        {
+            const string path = "lesson.mp4";
+            const string unidentified = "renamed.mp4";
+            NodeFileManifestDto remote = RemoteFile(path, HashText("video"), sizeBytes: 1024);
+            SqliteSyncStateStore store = new(_databasePath);
+            await InsertPlaceholderBaselineAsync(store, path, remote);
+            IdentifiedPlaceholderWriter writer = new(new Dictionary<string, Guid>());
+            FakeLocalFileScanner scanner = hasUnidentifiedPlaceholder
+                ? new(CloudFilesPlaceholderLocal(unidentified, 1024))
+                : new();
+            FakeRemoteFileSynchronizer files = new();
+            SyncEngine engine = new(scanner, new PathOnlyRemoteTreeCrawler(RemoteTree(remote)), files, store,
+                remoteFilePlaceholderWriter: writer);
+
+            SyncRunResult result = await engine.RunOnceAsync(
+                Pair(SyncPairMaterializationMode.WindowsVirtualFiles),
+                new SyncRunOptions { RestoreMissingRemoteOnlyPlaceholders = true });
+
+            string[] expectedDeferred = hasUnidentifiedPlaceholder ? [path] : [];
+            string[] expectedRestored = hasUnidentifiedPlaceholder ? [] : [path];
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.DeferredLocalPaths, Is.EqualTo(expectedDeferred));
+                Assert.That(writer.Requests.Select(request => request.RelativePath), Is.EqualTo(expectedRestored));
+                Assert.That(files.Deletes, Is.Empty);
+                Assert.That(files.Uploads, Is.Empty);
+            });
+        }
+
         [Test]
         public async Task MissingOnlineOnlyFiles_RecheckOnlyClearsVerifiedPaths()
         {
