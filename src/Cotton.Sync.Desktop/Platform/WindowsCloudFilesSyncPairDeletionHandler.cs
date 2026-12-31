@@ -39,6 +39,13 @@ namespace Cotton.Sync.Desktop.Platform
                             cancellationToken)
                         .ConfigureAwait(false));
             WindowsVirtualFilesRootCleanupDecision cleanupDecision = rootCleaner.EvaluateBeforeUnregister(syncPair);
+            if (_syncStateStore is not null)
+            {
+                await _syncStateStore
+                    .RequireFullReconcileAsync(syncPair.Id.ToString("D"), cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
             _cloudFiles.UnregisterSyncRoot(syncPair);
             _logger.LogInformation(
                 "Unregistered Windows Cloud Files sync root for removed sync pair {SyncPairId} at {LocalRootPath}.",

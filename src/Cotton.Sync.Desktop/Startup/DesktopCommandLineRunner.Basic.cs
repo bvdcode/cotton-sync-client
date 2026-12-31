@@ -170,12 +170,9 @@ namespace Cotton.Sync.Desktop.Startup
             TextWriter output,
             CancellationToken cancellationToken)
         {
-            SyncChangeCursor cursor = await syncState
-                .GetChangeCursorAsync(syncPair.Id.ToString("D"), cancellationToken)
+            await syncState
+                .RequireFullReconcileAsync(syncPair.Id.ToString("D"), cancellationToken)
                 .ConfigureAwait(false);
-            cursor.HasCompletedFullReconcile = false;
-            cursor.UpdatedAtUtc = DateTime.UtcNow;
-            await syncState.SaveChangeCursorAsync(cursor, cancellationToken).ConfigureAwait(false);
             await output.WriteLineAsync("Unregistering: " + syncPair.LocalRootPath).ConfigureAwait(false);
             cloudFiles.UnregisterSyncRoot(syncPair);
             await output.WriteLineAsync("Unregistered: " + syncPair.LocalRootPath).ConfigureAwait(false);
