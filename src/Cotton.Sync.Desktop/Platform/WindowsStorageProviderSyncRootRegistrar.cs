@@ -7,7 +7,7 @@ namespace Cotton.Sync.Desktop.Platform
 {
     internal class WindowsStorageProviderSyncRootRegistrar : IWindowsStorageProviderSyncRootRegistrar
     {
-        private const int CommandTimeoutMilliseconds = 30_000;
+        private const int CommandTimeoutMilliseconds = 120_000;
         private const string HelperRelativePath = "WindowsShell";
         private const string HelperExecutableName = "Cotton.Sync.WindowsShell.exe";
 
