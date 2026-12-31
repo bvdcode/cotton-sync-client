@@ -43,6 +43,8 @@ namespace Cotton.Sync.Desktop.Shell
         private static readonly TimeSpan SavedSessionRestoreTimeout = TimeSpan.FromSeconds(15);
         private static readonly TimeSpan SavedSessionRestoreRetryBaseDelay = TimeSpan.FromSeconds(1);
         private static readonly TimeSpan ServerProbeTimeout = TimeSpan.FromSeconds(5);
+        private static readonly TimeSpan SyncStartupRetryBaseDelay = TimeSpan.FromSeconds(10);
+        private static readonly TimeSpan SyncStartupRetryMaxDelay = TimeSpan.FromMinutes(5);
         private const int SavedSessionRestoreMaxAttempts = 3;
         private const long EmptyStateDatabaseFreelistWarningBytes = 4L * 1024 * 1024;
         private const double EmptyStateDatabaseFreelistWarningRatio = 0.50d;
@@ -59,6 +61,7 @@ namespace Cotton.Sync.Desktop.Shell
         private readonly TimeSpan _savedSessionRestoreTimeout;
         private readonly TimeSpan _savedSessionRestoreRetryBaseDelay;
         private readonly TimeSpan _serverProbeTimeout;
+        private readonly TimeSpan _syncStartupRetryBaseDelay;
         private readonly object _progressGate = new();
         private readonly object _syncPairSettingsGate = new();
         private readonly SqliteSyncPairSettingsStore _syncPairStore;
@@ -113,6 +116,10 @@ namespace Cotton.Sync.Desktop.Shell
                 resolvedOptions.ServerProbeTimeout,
                 ServerProbeTimeout,
                 nameof(resolvedOptions.ServerProbeTimeout));
+            _syncStartupRetryBaseDelay = ResolvePositiveTimeout(
+                resolvedOptions.SyncStartupRetryBaseDelay,
+                SyncStartupRetryBaseDelay,
+                nameof(resolvedOptions.SyncStartupRetryBaseDelay));
             _tokenStorageVerificationTimeout = ResolvePositiveTimeout(
                 resolvedOptions.TokenStorageVerificationTimeout,
                 _savedSessionRestoreTimeout,

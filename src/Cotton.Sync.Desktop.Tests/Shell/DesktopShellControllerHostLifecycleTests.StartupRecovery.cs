@@ -12,6 +12,36 @@ namespace Cotton.Sync.Desktop.Tests.Shell
 {
     public partial class DesktopShellControllerHostLifecycleTests
     {
+        [Test]
+        public async Task StartupFailure_RetriesUntilSyncStartsAndReportsOnce()
+        {
+            DesktopAppPaths paths = DesktopAppPaths.CreateForDataDirectory(_tempDirectory);
+            Uri serverUrl = new("https://cotton.example.test/");
+            FakeDesktopApplicationHost host = FakeDesktopApplicationHost.Create(serverUrl);
+            host.App.StartSyncException = new TimeoutException("Windows shell helper timed out.");
+            host.App.StartSyncFailuresRemaining = 2;
+            using DesktopShellController controller = CreateController(paths,
+                new QueueingDesktopSyncApplicationFactory(host.Host),
+                syncStartupRetryBaseDelay: TimeSpan.FromMilliseconds(1));
+            int reportedErrors = 0;
+            controller.ActivityReported += (_, activity) =>
+            {
+                if (activity.Kind == "Error")
+                {
+                    Interlocked.Increment(ref reportedErrors);
+                }
+            };
+
+            await controller.SignInWithBrowserAsync(serverUrl.AbsoluteUri);
+            await host.App.StartSyncSucceeded.Task.WaitAsync(TestTimeouts.Completion);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(host.App.StartSyncCalls, Is.EqualTo(3));
+                Assert.That(reportedErrors, Is.EqualTo(1));
+            });
+        }
+
         [TestCase("sync")]
         [TestCase("resume")]
         [TestCase("enable")]
@@ -29,7 +59,8 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             host.StatusPublisher.Publish(new SyncAppStatus(true,
                 [new SyncPairStatus(pair.Id, pair.DisplayName, SyncPairRunState.Stopped, null, null, DateTime.UtcNow)], DateTime.UtcNow));
             using DesktopShellController controller = CreateController(paths,
-                new QueueingDesktopSyncApplicationFactory(host.Host), syncPairStore: store);
+                new QueueingDesktopSyncApplicationFactory(host.Host), syncPairStore: store,
+                syncStartupRetryBaseDelay: TestTimeouts.Completion);
             TaskCompletionSource<DesktopSyncPairStatusSnapshot> failure = new(TaskCreationOptions.RunContinuationsAsynchronously);
             controller.StatusChanged += (_, status) =>
             {

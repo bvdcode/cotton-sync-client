@@ -23,6 +23,8 @@ namespace Cotton.Sync.Desktop.Shell
 
         public TimeSpan? ServerProbeTimeout { get; init; }
 
+        public TimeSpan? SyncStartupRetryBaseDelay { get; init; }
+
         public TimeSpan? TokenStorageVerificationTimeout { get; init; }
 
         public IDesktopUpdateService? UpdateService { get; init; }

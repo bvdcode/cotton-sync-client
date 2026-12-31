@@ -43,7 +43,8 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             TimeSpan? tokenStorageVerificationTimeout = null,
             TimeSpan? savedSessionRestoreRetryBaseDelay = null,
             IAutostartService? autostartService = null,
-            SqliteSyncPairSettingsStore? syncPairStore = null)
+            SqliteSyncPairSettingsStore? syncPairStore = null,
+            TimeSpan? syncStartupRetryBaseDelay = null)
         {
             return new DesktopShellController(
                 paths,
@@ -58,6 +59,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                     TokenStorageVerifier = tokenStorageVerifier,
                     SavedSessionRestoreRetryBaseDelay = savedSessionRestoreRetryBaseDelay,
                     TokenStorageVerificationTimeout = tokenStorageVerificationTimeout,
+                    SyncStartupRetryBaseDelay = syncStartupRetryBaseDelay,
                 });
         }
 

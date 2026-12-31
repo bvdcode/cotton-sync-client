@@ -40,7 +40,7 @@ namespace Cotton.Sync.Desktop.Shell
                     {
                         _syncCoreFailureMessage = "Sync could not start. "
                             + DesktopActionRequiredMessageResolver.FromException(exception)
-                            + " Use Sync now to retry.";
+                            + " Cotton Sync will retry automatically.";
                         _syncCoreState = SyncCoreStateStartFailed;
                         OnStatusChanged(host.StatusPublisher.Current);
                     }

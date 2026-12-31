@@ -34,34 +34,45 @@ namespace Cotton.Sync.Desktop.Shell
     {
         private void StartSessionSyncInBackground(DesktopSyncApplicationHost host, string source)
         {
-            _ = Task.Run(async () =>
+            _ = Task.Run(() => StartSessionSyncWithRetryAsync(host, source));
+        }
+
+        private async Task StartSessionSyncWithRetryAsync(DesktopSyncApplicationHost host, string source)
+        {
+            TimeSpan delay = _syncStartupRetryBaseDelay;
+            string? reportedMessage = null;
+            while (ReferenceEquals(_host, host))
             {
                 try
                 {
-                    if (!ReferenceEquals(_host, host))
-                    {
-                        return;
-                    }
-
                     await EnsureSyncStartedAsync(host, CancellationToken.None).ConfigureAwait(false);
+                    return;
                 }
                 catch (Exception exception)
                 {
-                    Trace.TraceWarning("Failed to start desktop sync after {0}: {1}", source, exception);
+                    Trace.TraceWarning(
+                        "Failed to start desktop sync after {0}. Retrying after {1} seconds: {2}",
+                        source,
+                        delay.TotalSeconds,
+                        exception);
                     if (!ReferenceEquals(_host, host))
                     {
                         return;
                     }
 
-                    ActivityReported?.Invoke(
-                        this,
-                        new DesktopActivitySnapshot(
-                            "Error",
-                            string.Empty,
-                            DesktopActionRequiredMessageResolver.FromException(exception),
-                            DateTime.UtcNow));
+                    string message = DesktopActionRequiredMessageResolver.FromException(exception);
+                    if (!string.Equals(message, reportedMessage, StringComparison.Ordinal))
+                    {
+                        reportedMessage = message;
+                        ActivityReported?.Invoke(
+                            this,
+                            new DesktopActivitySnapshot("Error", string.Empty, message, DateTime.UtcNow));
+                    }
                 }
-            });
+
+                await Task.Delay(delay).ConfigureAwait(false);
+                delay = TimeSpan.FromTicks(Math.Min(delay.Ticks * 2, SyncStartupRetryMaxDelay.Ticks));
+            }
         }
 
         private void StartInitialSyncInBackground(DesktopSyncApplicationHost host, Guid syncPairId, string localPath)

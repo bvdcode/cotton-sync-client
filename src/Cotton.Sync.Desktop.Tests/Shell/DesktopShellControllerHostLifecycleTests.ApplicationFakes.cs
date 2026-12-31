@@ -279,15 +279,21 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 }
             }
 
+            public int StartSyncFailuresRemaining { get; set; } = int.MaxValue;
+
+            public TaskCompletionSource StartSyncSucceeded { get; } =
+                new(TaskCreationOptions.RunContinuationsAsynchronously);
+
             public Task StartSyncAsync(CancellationToken cancellationToken = default)
             {
                 StartSyncCalls++;
                 StartSyncStarted?.TrySetResult();
-                if (StartSyncException is not null)
+                if (StartSyncException is not null && StartSyncFailuresRemaining-- > 0)
                 {
                     throw StartSyncException;
                 }
 
+                StartSyncSucceeded.TrySetResult();
                 return StartSyncRelease?.Task ?? Task.CompletedTask;
             }
 
