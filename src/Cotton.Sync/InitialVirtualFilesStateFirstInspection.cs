@@ -66,6 +66,37 @@ namespace Cotton.Sync
             return null;
         }
 
+        public string? FindUntrackedLocalContent(
+            LocalTreeLookupSnapshot localTree,
+            IDictionary<string, LocalFileSnapshot> adoptablePlaceholderByPath)
+        {
+            foreach ((string fileKey, LocalFileSnapshot local) in localTree.FilesByPath)
+            {
+                if (FileBaselineByPath.ContainsKey(fileKey))
+                {
+                    continue;
+                }
+
+                if (!local.IsCloudFilesOnlineOnlyPlaceholder)
+                {
+                    return "local file is not tracked yet";
+                }
+
+                adoptablePlaceholderByPath[fileKey] = local;
+            }
+
+            DirectoryContentIndex adoptableChildren = DirectoryContentIndex.Create([], adoptablePlaceholderByPath.Keys);
+            foreach (string directoryKey in localTree.DirectoriesByPath.Keys)
+            {
+                if (!DirectoryStateKeys.Contains(directoryKey) && !adoptableChildren.HasChildren(directoryKey))
+                {
+                    return "local directory is not tracked yet";
+                }
+            }
+
+            return null;
+        }
+
         private string? AddDirectory(SyncStateEntry entry)
         {
             if (entry.RemoteNodeId is null)

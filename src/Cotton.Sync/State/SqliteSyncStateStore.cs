@@ -11,7 +11,7 @@ namespace Cotton.Sync.State
     /// <summary>
     /// Persists sync baselines in a SQLite database through Entity Framework Core.
     /// </summary>
-    public partial class SqliteSyncStateStore : ISyncStateStore, IVirtualFilesResumeStateStore
+    public partial class SqliteSyncStateStore : ISyncStateStore
     {
         private static readonly ConcurrentDictionary<string, SemaphoreSlim> WriteGates = new(StringComparer.OrdinalIgnoreCase);
         private const int DefaultSqliteTimeoutSeconds = 30;
@@ -211,18 +211,6 @@ namespace Cotton.Sync.State
             CancellationToken cancellationToken = default)
         {
             return _lookupReader.LoadEntriesByPathKeysAsync(syncPairId, relativePathKeys, cancellationToken);
-        }
-
-        /// <inheritdoc />
-        public IAsyncEnumerable<SyncVirtualFilesResumeEntry> LoadVirtualFilesResumeEntriesByPathKeysAsync(
-            string syncPairId,
-            IEnumerable<string> relativePathKeys,
-            CancellationToken cancellationToken = default)
-        {
-            return _lookupReader.LoadVirtualFilesResumeEntriesByPathKeysAsync(
-                syncPairId,
-                relativePathKeys,
-                cancellationToken);
         }
 
         /// <inheritdoc />

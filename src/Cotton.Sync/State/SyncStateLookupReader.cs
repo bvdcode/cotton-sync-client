@@ -84,26 +84,6 @@ namespace Cotton.Sync.State
             }
         }
 
-        public async IAsyncEnumerable<SyncVirtualFilesResumeEntry> LoadVirtualFilesResumeEntriesByPathKeysAsync(
-            string syncPairId,
-            IEnumerable<string> relativePathKeys,
-            [EnumeratorCancellation] CancellationToken cancellationToken)
-        {
-            await foreach (IReadOnlyCollection<string> batch in CreatePathKeyBatchesAsync(
-                               syncPairId,
-                               relativePathKeys,
-                               cancellationToken))
-            {
-                IReadOnlyList<SyncVirtualFilesResumeEntry> entries =
-                    await LoadVirtualFilesResumeEntriesByPathKeyBatchAsync(syncPairId, batch, cancellationToken)
-                        .ConfigureAwait(false);
-                foreach (SyncVirtualFilesResumeEntry entry in entries)
-                {
-                    yield return entry;
-                }
-            }
-        }
-
         private async IAsyncEnumerable<IReadOnlyCollection<string>> CreatePathKeyBatchesAsync(
             string syncPairId,
             IEnumerable<string> relativePathKeys,
@@ -206,29 +186,6 @@ namespace Cotton.Sync.State
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
             return entities.Select(SyncStateEntityMapper.ToModel).ToArray();
-        }
-
-        private async Task<IReadOnlyList<SyncVirtualFilesResumeEntry>> LoadVirtualFilesResumeEntriesByPathKeyBatchAsync(
-            string syncPairId,
-            IReadOnlyCollection<string> keys,
-            CancellationToken cancellationToken)
-        {
-            await using SyncStateDbContext context = contextFactory.Create();
-            return await context.SyncEntries
-                .AsNoTracking()
-                .Where(entry => entry.SyncPairId == syncPairId && keys.Contains(entry.RelativePathKey))
-                .OrderBy(entry => entry.RelativePathKey)
-                .Select(entry => new SyncVirtualFilesResumeEntry(
-                    entry.RelativePath,
-                    entry.Kind,
-                    entry.RemoteNodeId,
-                    entry.RemoteFileId,
-                    entry.RemoteContentHash,
-                    entry.RemoteETag,
-                    entry.PlaceholderHydrationState,
-                    entry.PlaceholderIdentity != null && entry.PlaceholderIdentity.Length > 0))
-                .ToArrayAsync(cancellationToken)
-                .ConfigureAwait(false);
         }
     }
 }

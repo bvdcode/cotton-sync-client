@@ -166,6 +166,8 @@ namespace Cotton.Sync.App.Runners
             AppTransferProgressReporter? transferProgressReporter,
             bool allowInitialVirtualFilesStreaming)
         {
+            bool isInitialPopulation = request.IsFull
+                && (request.Causes & SyncRunCause.InitialPopulation) != SyncRunCause.None;
             return new CoreSyncRunOptions
             {
                 Scope = request.IsFull
@@ -179,8 +181,8 @@ namespace Cotton.Sync.App.Runners
                 RestoreMissingLocalFiles = request.ApprovedRemoteDeletePlan?.RestoreMissingLocalFiles == true,
                 RemoteChanges = request.RemoteChanges,
                 AllowInitialVirtualFilesStreaming = allowInitialVirtualFilesStreaming,
-                RestoreMissingRemoteOnlyPlaceholders = request.IsFull
-                    && (request.Causes & SyncRunCause.InitialPopulation) != SyncRunCause.None,
+                InspectLocalTreeBeforeStreaming = isInitialPopulation,
+                RestoreMissingRemoteOnlyPlaceholders = isInitialPopulation,
                 ActivityProgress = _activityPublisher is null ? null : new AppActivityProgressReporter(syncPair.Id, _activityPublisher),
                 TransferProgress = transferProgressReporter,
                 RunProgress = runProgressReporter,

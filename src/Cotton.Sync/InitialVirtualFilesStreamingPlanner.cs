@@ -20,72 +20,6 @@ namespace Cotton.Sync
     {
         private static readonly StringComparer PathComparer = StringComparer.OrdinalIgnoreCase;
 
-        private async Task<InitialVirtualFilesStreamingPlan?> CreatePlanFromLocalTreeAsync(
-            SyncPair syncPair,
-            IReadOnlyDictionary<string, LocalDirectorySnapshot> localDirectoriesByPath,
-            IReadOnlyDictionary<string, LocalFileSnapshot> localFilesByPath,
-            CancellationToken cancellationToken)
-        {
-            if (localDirectoriesByPath.Count == 0 && localFilesByPath.Count == 0)
-            {
-                return new InitialVirtualFilesStreamingPlan(
-                    SkipCurrentPlaceholders: false,
-                    CurrentPlaceholderBaselineByPath: new Dictionary<string, InitialVirtualFilesPlaceholderBaseline>(PathComparer),
-                    CurrentLocalFilesByPath: localFilesByPath,
-                    AdoptableUntrackedPlaceholderByPath: new Dictionary<string, LocalFileSnapshot>(PathComparer));
-            }
-
-            Stopwatch stopwatch = Stopwatch.StartNew();
-            (Dictionary<string, Guid?> directoryStateByPath, Dictionary<string, InitialVirtualFilesPlaceholderBaseline> fileBaselineByPath) =
-                await LoadInitialVirtualFilesResumeStateByPathAsync(
-                        syncPair.SyncPairId,
-                        localDirectoriesByPath.Keys.Concat(localFilesByPath.Keys),
-                        cancellationToken)
-                    .ConfigureAwait(false);
-            stopwatch.Stop();
-            logger.LogInformation(
-                "Loaded Windows virtual-files resume state matching the local tree for pair {SyncPairId} with {DirectoryStateCount} directories and {FileStateCount} files in {ElapsedMilliseconds} ms.",
-                syncPair.SyncPairId,
-                directoryStateByPath.Count,
-                fileBaselineByPath.Count,
-                stopwatch.ElapsedMilliseconds);
-            Dictionary<string, LocalFileSnapshot> adoptableUntrackedPlaceholderByPath = new Dictionary<string, LocalFileSnapshot>(PathComparer);
-            foreach ((string fileKey, LocalFileSnapshot local) in localFilesByPath)
-            {
-                if (fileBaselineByPath.TryGetValue(fileKey, out InitialVirtualFilesPlaceholderBaseline baseline)
-                    && InitialVirtualFilesPlaceholderPolicy.IsResumeCompatible(local, baseline))
-                {
-                    continue;
-                }
-
-                if (local.IsCloudFilesOnlineOnlyPlaceholder)
-                {
-                    adoptableUntrackedPlaceholderByPath[fileKey] = local;
-                    continue;
-                }
-
-                return null;
-            }
-
-            DirectoryContentIndex adoptableChildren = DirectoryContentIndex.Create([], adoptableUntrackedPlaceholderByPath.Keys);
-            foreach (string directoryKey in localDirectoriesByPath.Keys)
-            {
-                bool canResume = directoryStateByPath.TryGetValue(directoryKey, out Guid? remoteNodeId)
-                    ? remoteNodeId.HasValue
-                    : adoptableChildren.HasChildren(directoryKey);
-                if (!canResume)
-                {
-                    return null;
-                }
-            }
-
-            return new InitialVirtualFilesStreamingPlan(
-                SkipCurrentPlaceholders: true,
-                CurrentPlaceholderBaselineByPath: fileBaselineByPath,
-                CurrentLocalFilesByPath: localFilesByPath,
-                AdoptableUntrackedPlaceholderByPath: adoptableUntrackedPlaceholderByPath);
-        }
-
         public bool CanRun(SyncPair syncPair, SyncRunOptions options)
         {
             return syncPair.MaterializationMode == SyncPairMaterializationMode.WindowsVirtualFiles
@@ -128,10 +62,10 @@ namespace Cotton.Sync
                 }
             }
 
-            if (inspection.EntriesSeen == 0)
+            if (inspection.EntriesSeen == 0 || options.InspectLocalTreeBeforeStreaming)
             {
-                LogStateFirstPlanSkipped(syncPair, inspection, stopwatch, "no persisted state entries");
-                return await InspectLocalTreeAsync(syncPair, cancellationToken).ConfigureAwait(false);
+                return await CreatePlanFromLocalTreeAsync(syncPair, inspection, stopwatch, cancellationToken)
+                    .ConfigureAwait(false);
             }
 
             if (localPathScanner is null)
@@ -190,109 +124,68 @@ namespace Cotton.Sync
                 stopwatch.ElapsedMilliseconds);
         }
 
-        private async Task<InitialVirtualFilesStreamingPlan?> InspectLocalTreeAsync(
+        private async Task<InitialVirtualFilesStreamingPlan?> CreatePlanFromLocalTreeAsync(
+            SyncPair syncPair,
+            InitialVirtualFilesStateFirstInspection inspection,
+            Stopwatch stopwatch,
+            CancellationToken cancellationToken)
+        {
+            LocalTreeLookupSnapshot localTree = await ScanLocalTreeAsync(syncPair, cancellationToken).ConfigureAwait(false);
+            Dictionary<string, LocalFileSnapshot> adoptablePlaceholderByPath = new(PathComparer);
+            string? incompatibility = inspection.FindLocalIncompatibility(localTree)
+                ?? inspection.FindUntrackedLocalContent(localTree, adoptablePlaceholderByPath);
+            if (incompatibility is not null)
+            {
+                LogStateFirstPlanSkipped(syncPair, inspection, stopwatch, incompatibility);
+                return null;
+            }
+
+            stopwatch.Stop();
+            logger.LogInformation(
+                "Matched the local tree with persisted Windows virtual-files state for pair {SyncPairId}: {DirectoryStateCount} directories, {FileStateCount} files, {AdoptablePlaceholderCount} untracked placeholders in {ElapsedMilliseconds} ms.",
+                syncPair.SyncPairId,
+                inspection.DirectoryEntries,
+                inspection.FileEntries,
+                adoptablePlaceholderByPath.Count,
+                stopwatch.ElapsedMilliseconds);
+            return new InitialVirtualFilesStreamingPlan(
+                SkipCurrentPlaceholders: localTree.DirectoriesByPath.Count > 0 || localTree.FilesByPath.Count > 0,
+                CurrentPlaceholderBaselineByPath: inspection.FileBaselineByPath,
+                CurrentLocalFilesByPath: localTree.FilesByPath,
+                AdoptableUntrackedPlaceholderByPath: adoptablePlaceholderByPath);
+        }
+
+        private async Task<LocalTreeLookupSnapshot> ScanLocalTreeAsync(
             SyncPair syncPair,
             CancellationToken cancellationToken)
         {
-            LocalTreeLookupSnapshot? localTreeLookups = await treeScanner.ScanLocalTreeLookupsAsync(
+            LocalTreeLookupSnapshot? lookups = await treeScanner.ScanLocalTreeLookupsAsync(
                     syncPair.LocalRootPath,
                     progress: null,
                     cancellationToken)
                 .ConfigureAwait(false);
-            if (localTreeLookups is not null)
+            if (lookups is not null)
             {
-                return await CreatePlanFromLocalTreeAsync(
-                        syncPair,
-                        localTreeLookups.DirectoriesByPath,
-                        localTreeLookups.FilesByPath,
-                        cancellationToken)
-                    .ConfigureAwait(false);
+                return lookups;
             }
 
-            LocalTreeSnapshot localTree = await treeScanner.ScanLocalTreeAsync(
+            LocalTreeSnapshot tree = await treeScanner.ScanLocalTreeAsync(
                     syncPair.LocalRootPath,
                     progress: null,
                     cancellationToken)
                 .ConfigureAwait(false);
-            Dictionary<string, LocalDirectorySnapshot> directoriesByPath = localTree.Directories.ToDictionary(
-                directory => SyncPath.ToKey(directory.RelativePath),
-                PathComparer);
-            Dictionary<string, LocalFileSnapshot> filesByPath = localTree.Files.ToDictionary(
-                file => SyncPath.ToKey(file.RelativePath),
-                PathComparer);
-            return await CreatePlanFromLocalTreeAsync(
-                    syncPair,
-                    directoriesByPath,
-                    filesByPath,
-                    cancellationToken)
-                .ConfigureAwait(false);
-        }
-
-        private async Task<(
-            Dictionary<string, Guid?> DirectoryRemoteNodeIdByPath,
-            Dictionary<string, InitialVirtualFilesPlaceholderBaseline> FileBaselineByPath)> LoadInitialVirtualFilesResumeStateByPathAsync(
-            string syncPairId,
-            IEnumerable<string> keys,
-            CancellationToken cancellationToken)
-        {
-            Dictionary<string, Guid?> directoryStateByPath = new Dictionary<string, Guid?>(PathComparer);
-            Dictionary<string, InitialVirtualFilesPlaceholderBaseline> fileBaselineByPath = new Dictionary<string, InitialVirtualFilesPlaceholderBaseline>(PathComparer);
-            if (stateStore is IVirtualFilesResumeStateStore virtualFilesResumeStateStore)
+            lookups = new LocalTreeLookupSnapshot();
+            foreach (LocalDirectorySnapshot directory in tree.Directories)
             {
-                await foreach (SyncVirtualFilesResumeEntry entry in virtualFilesResumeStateStore.LoadVirtualFilesResumeEntriesByPathKeysAsync(syncPairId, keys, cancellationToken)
-                                   .WithCancellation(cancellationToken)
-                                   .ConfigureAwait(false))
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    if (SyncPathIgnoreRules.ShouldIgnore(entry.RelativePath))
-                    {
-                        await stateStore.DeleteAsync(syncPairId, entry.RelativePath, cancellationToken).ConfigureAwait(false);
-                        continue;
-                    }
-
-                    string stateKey = SyncPath.ToKey(entry.RelativePath);
-                    switch (entry.Kind)
-                    {
-                        case SyncEntryKind.Directory:
-                            directoryStateByPath[stateKey] = entry.RemoteNodeId;
-                            break;
-                        case SyncEntryKind.File:
-                            fileBaselineByPath[stateKey] = InitialVirtualFilesPlaceholderBaseline.FromResumeEntry(entry);
-                            break;
-                        default:
-                            throw new ArgumentOutOfRangeException(nameof(entry), entry.Kind, "Unknown sync state entry kind.");
-                    }
-                }
-
-                return (directoryStateByPath, fileBaselineByPath);
+                SyncPathLookup.Add(lookups.DirectoriesByPath, directory, static item => item.RelativePath);
             }
 
-            await foreach (SyncStateEntry entry in stateStore.LoadEntriesByPathKeysAsync(syncPairId, keys, cancellationToken)
-                               .WithCancellation(cancellationToken)
-                               .ConfigureAwait(false))
+            foreach (LocalFileSnapshot file in tree.Files)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (SyncPathIgnoreRules.ShouldIgnore(entry.RelativePath))
-                {
-                    await stateStore.DeleteAsync(syncPairId, entry.RelativePath, cancellationToken).ConfigureAwait(false);
-                    continue;
-                }
-
-                string stateKey = SyncPath.ToKey(entry.RelativePath);
-                switch (entry.Kind)
-                {
-                    case SyncEntryKind.Directory:
-                        directoryStateByPath[stateKey] = entry.RemoteNodeId;
-                        break;
-                    case SyncEntryKind.File:
-                        fileBaselineByPath[stateKey] = InitialVirtualFilesPlaceholderBaseline.FromState(entry);
-                        break;
-                    default:
-                        throw new ArgumentOutOfRangeException(nameof(entry), entry.Kind, "Unknown sync state entry kind.");
-                }
+                SyncPathLookup.Add(lookups.FilesByPath, file, static item => item.RelativePath);
             }
 
-            return (directoryStateByPath, fileBaselineByPath);
+            return lookups;
         }
     }
 }

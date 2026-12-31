@@ -93,6 +93,12 @@ namespace Cotton.Sync
         public bool AllowInitialVirtualFilesStreaming { get; set; } = true;
 
         /// <summary>
+        /// Gets or sets a value indicating whether the streaming fast path compares the complete local tree with
+        /// persisted state, so files that were never tracked are uploaded instead of being skipped.
+        /// </summary>
+        public bool InspectLocalTreeBeforeStreaming { get; set; }
+
+        /// <summary>
         /// Gets or sets a value indicating whether a full Windows virtual-files recovery pass restores tracked
         /// online-only placeholders that are missing from disk.
         /// </summary>

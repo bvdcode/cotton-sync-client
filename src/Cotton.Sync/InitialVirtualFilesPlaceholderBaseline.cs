@@ -30,19 +30,5 @@ namespace Cotton.Sync
                 state.PlaceholderHydrationState,
                 state.PlaceholderIdentity is { Length: > 0 });
         }
-
-        public static InitialVirtualFilesPlaceholderBaseline FromResumeEntry(SyncVirtualFilesResumeEntry entry)
-        {
-            return new InitialVirtualFilesPlaceholderBaseline(
-                entry.RelativePath,
-                entry.RemoteFileId,
-                entry.RemoteContentHash,
-                entry.RemoteETag,
-                LocalContentHash: null,
-                LocalSizeBytes: null,
-                LocalLastWriteUtc: null,
-                entry.PlaceholderHydrationState,
-                entry.HasPlaceholderIdentity);
-        }
     }
 }

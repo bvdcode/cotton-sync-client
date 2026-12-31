@@ -162,6 +162,7 @@ namespace Cotton.Sync.App.Tests.Runners
             {
                 Assert.That(engine.LastOptions, Is.Not.Null);
                 Assert.That(engine.LastOptions!.Scope.IsFull, Is.True);
+                Assert.That(engine.LastOptions.InspectLocalTreeBeforeStreaming, Is.True);
                 Assert.That(engine.LastOptions.RestoreMissingRemoteOnlyPlaceholders, Is.True);
             });
         }
