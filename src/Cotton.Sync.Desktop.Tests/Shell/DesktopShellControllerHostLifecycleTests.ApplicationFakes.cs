@@ -269,6 +269,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 DeletedSyncPairId = syncPairId;
                 if (DeleteSyncPairException is not null)
                 {
+                    IsSyncStarted = !DeleteStopsSync;
                     throw DeleteSyncPairException;
                 }
 
@@ -277,6 +278,15 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                     await SyncPairStore.InitializeAsync(cancellationToken);
                     await SyncPairStore.DeleteAsync(syncPairId, cancellationToken);
                 }
+            }
+
+            public bool DeleteStopsSync { get; set; }
+
+            public bool IsSyncStarted { get; private set; }
+
+            public bool RequiresSyncStart()
+            {
+                return !IsSyncStarted;
             }
 
             public int StartSyncFailuresRemaining { get; set; } = int.MaxValue;
@@ -293,6 +303,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                     throw StartSyncException;
                 }
 
+                IsSyncStarted = true;
                 StartSyncSucceeded.TrySetResult();
                 return StartSyncRelease?.Task ?? Task.CompletedTask;
             }

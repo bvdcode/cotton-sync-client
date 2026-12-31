@@ -18,7 +18,7 @@ namespace Cotton.Sync.App.Tests.Runners
             {
                 Id = Guid.NewGuid(),
                 DisplayName = "Documents",
-                LocalRootPath = "/home/user/Cotton",
+                LocalRootPath = Path.GetTempPath(),
                 RemoteRootNodeId = Guid.NewGuid(),
                 RemoteDisplayPath = "/Documents",
                 IsEnabled = true,

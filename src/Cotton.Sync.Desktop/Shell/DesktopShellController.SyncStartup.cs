@@ -17,7 +17,7 @@ namespace Cotton.Sync.Desktop.Shell
                     throw new OperationCanceledException("The active session changed.", cancellationToken);
                 }
 
-                if (_syncCoreState == SyncCoreStateRunning)
+                if (_syncCoreState == SyncCoreStateRunning && !host.App.RequiresSyncStart())
                 {
                     return;
                 }

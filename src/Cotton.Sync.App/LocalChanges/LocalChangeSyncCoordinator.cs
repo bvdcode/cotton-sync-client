@@ -30,10 +30,9 @@ namespace Cotton.Sync.App.LocalChanges
         private readonly OfflineLocalChangeReconciler? _offlineReconciler;
         private readonly SyncRequestConnectionRetry _syncRequest;
         private readonly ISyncPairSettingsStore _syncPairs;
-        private readonly ILocalSyncRootWatcherFactory _watcherFactory;
         private readonly Dictionary<Guid, PendingLocalSyncRequest> _pendingSyncs = [];
         private readonly HashSet<PendingLocalSyncRequest> _pendingRequests = [];
-        private readonly Dictionary<Guid, ILocalSyncRootWatcher> _watchers = [];
+        private readonly LocalSyncRootWatcherSet _watchers;
         private readonly Dictionary<Guid, string> _localRootPaths = [];
         private readonly Dictionary<Guid, SyncPairMode> _syncPairModes = [];
         private readonly HashSet<Guid> _loggedProviderSuppressionPairs = [];
@@ -80,7 +79,7 @@ namespace Cotton.Sync.App.LocalChanges
         {
             _syncPairs = syncPairs ?? throw new ArgumentNullException(nameof(syncPairs));
             ArgumentNullException.ThrowIfNull(supervisor);
-            _watcherFactory = watcherFactory ?? throw new ArgumentNullException(nameof(watcherFactory));
+            ArgumentNullException.ThrowIfNull(watcherFactory);
             _changeSuppression = changeSuppression;
             _debounceInterval = debounceInterval ?? DefaultDebounceInterval;
             if (_debounceInterval < TimeSpan.Zero)
@@ -104,6 +103,7 @@ namespace Cotton.Sync.App.LocalChanges
 
             _timeProvider = timeProvider ?? TimeProvider.System;
             _logger = logger ?? NullLogger<LocalChangeSyncCoordinator>.Instance;
+            _watchers = new LocalSyncRootWatcherSet(watcherFactory, OnLocalChange, _logger);
             _syncRequest = new SyncRequestConnectionRetry(
                 supervisor,
                 retryInterval,
@@ -132,12 +132,9 @@ namespace Cotton.Sync.App.LocalChanges
                         .ToList();
                     foreach (SyncPairSettings syncPair in enabledSyncPairs)
                     {
-                        ILocalSyncRootWatcher watcher = _watcherFactory.Create(syncPair);
-                        watcher.Changed += OnLocalChange;
-                        _watchers[syncPair.Id] = watcher;
                         _localRootPaths[syncPair.Id] = syncPair.LocalRootPath;
                         _syncPairModes[syncPair.Id] = syncPair.Mode;
-                        await watcher.StartAsync(cancellationToken).ConfigureAwait(false);
+                        await _watchers.StartAsync(syncPair, cancellationToken).ConfigureAwait(false);
                     }
 
                     if (_offlineReconciler is not null)
@@ -207,14 +204,7 @@ namespace Cotton.Sync.App.LocalChanges
             await WaitForTasksAsync(offlineReconciliationTasks, cancellationToken).ConfigureAwait(false);
             lifetime?.Dispose();
 
-            foreach (ILocalSyncRootWatcher watcher in _watchers.Values)
-            {
-                watcher.Changed -= OnLocalChange;
-                await watcher.StopAsync(cancellationToken).ConfigureAwait(false);
-                await watcher.DisposeAsync().ConfigureAwait(false);
-            }
-
-            _watchers.Clear();
+            await _watchers.StopAsync(cancellationToken).ConfigureAwait(false);
             _localRootPaths.Clear();
             _syncPairModes.Clear();
         }

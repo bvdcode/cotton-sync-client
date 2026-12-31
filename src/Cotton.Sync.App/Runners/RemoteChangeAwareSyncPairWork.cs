@@ -35,6 +35,17 @@ namespace Cotton.Sync.App.Runners
         {
             ArgumentNullException.ThrowIfNull(syncPair);
             ArgumentNullException.ThrowIfNull(request);
+            if (syncPair.Mode == SyncPairMode.WindowsVirtualFiles && !Directory.Exists(syncPair.LocalRootPath))
+            {
+                if (_stateStore is not null)
+                {
+                    await _stateStore.RequireFullReconcileAsync(syncPair.Id.ToString("D"), cancellationToken)
+                        .ConfigureAwait(false);
+                }
+
+                throw new DirectoryNotFoundException($"Local sync root was not found: {syncPair.LocalRootPath}");
+            }
+
             if (request.MissingOnlineOnlyPaths.Count != 0)
             {
                 await _inner.RunOnceAsync(syncPair, request, cancellationToken).ConfigureAwait(false);

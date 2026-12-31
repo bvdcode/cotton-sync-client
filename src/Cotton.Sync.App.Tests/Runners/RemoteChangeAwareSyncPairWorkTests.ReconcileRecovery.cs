@@ -59,6 +59,29 @@ namespace Cotton.Sync.App.Tests.Runners
         }
 
         [Test]
+        public async Task RunOnceAsync_MissingVfsFolderRequiresFullReconcileAfterItReturns()
+        {
+            SyncPairSettings syncPair = CreateSyncPair(SyncPairMode.WindowsVirtualFiles);
+            syncPair.LocalRootPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            string pairId = syncPair.Id.ToString("D");
+            FakeSyncPairWork inner = new();
+            FakeSyncStateStore stateStore = new();
+            await stateStore.SaveChangeCursorAsync(new SyncChangeCursor
+            {
+                SyncPairId = pairId,
+                HasCompletedFullReconcile = true,
+            });
+            FakeRemoteChangeFeedReader remoteChanges = new(new RemoteChangeFeedBatch(pairId, 1, 1, false, false, null, []));
+            RemoteChangeAwareSyncPairWork work = new(inner, remoteChanges, stateStore);
+
+            Assert.ThrowsAsync<DirectoryNotFoundException>(
+                () => work.RunOnceAsync(syncPair, SyncRunRequest.ForFull(SyncRunCause.Periodic)));
+
+            SyncChangeCursor cursor = await stateStore.GetChangeCursorAsync(pairId);
+            Assert.That(cursor.HasCompletedFullReconcile, Is.False);
+        }
+
+        [Test]
         public async Task RunOnceAsync_WithCompletedVfsReconcileSkipsPeriodicFullSyncOnEmptyFeed()
         {
             SyncPairSettings syncPair = CreateSyncPair(SyncPairMode.WindowsVirtualFiles);

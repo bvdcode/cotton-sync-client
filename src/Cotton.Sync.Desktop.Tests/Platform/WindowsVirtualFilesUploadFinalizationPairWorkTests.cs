@@ -152,7 +152,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             {
                 Id = Guid.Parse("11111111-1111-1111-1111-111111111111"),
                 DisplayName = "Desktop",
-                LocalRootPath = Path.Combine(Path.GetTempPath(), "cotton-vfs-upload-finalization"),
+                LocalRootPath = Path.GetTempPath(),
                 RemoteRootNodeId = Guid.Parse("22222222-2222-2222-2222-222222222222"),
                 RemoteDisplayPath = "/Desktop",
                 IsEnabled = true,

@@ -5,11 +5,13 @@ using Cotton.Sync.App.Continuous;
 using Cotton.Sync.App.LocalChanges;
 using Cotton.Sync.App.RemoteChanges;
 using Cotton.Sync.App.Supervision;
+using Cotton.Sync.App.SyncPairs;
 using Microsoft.Extensions.Logging;
 
 namespace Cotton.Sync.App.SyncApplication
 {
     internal class SyncCoreComponentHost(
+        ISyncPairSettingsStore syncPairs,
         ISyncSupervisor supervisor,
         ILocalChangeSyncCoordinator localChanges,
         IRemoteChangeSyncCoordinator remoteChanges,
@@ -23,10 +25,19 @@ namespace Cotton.Sync.App.SyncApplication
         private readonly IRemoteChangeSyncCoordinator _remoteChanges = remoteChanges ?? throw new ArgumentNullException(nameof(remoteChanges));
         private readonly IReadOnlyList<ISyncCoreLifecycleComponent> _lifecycleComponents = lifecycleComponents
                 ?? throw new ArgumentNullException(nameof(lifecycleComponents));
+        private readonly LocalRootAvailabilityTracker _localRoots = new();
+        private readonly ISyncPairSettingsStore _syncPairs = syncPairs ?? throw new ArgumentNullException(nameof(syncPairs));
         private readonly ISyncSupervisor _supervisor = supervisor ?? throw new ArgumentNullException(nameof(supervisor));
+
+        public bool HasRestoredLocalRoot()
+        {
+            return _localRoots.HasRestoredRoot();
+        }
 
         public async Task StartAsync(bool isGloballyPaused, CancellationToken cancellationToken)
         {
+            await _syncPairs.InitializeAsync(cancellationToken).ConfigureAwait(false);
+            _localRoots.Track(await _syncPairs.ListAsync(cancellationToken).ConfigureAwait(false));
             List<StartedSyncComponent> startedComponents = [];
             try
             {

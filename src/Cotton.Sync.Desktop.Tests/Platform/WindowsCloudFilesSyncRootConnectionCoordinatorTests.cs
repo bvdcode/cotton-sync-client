@@ -102,6 +102,31 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             });
         }
 
+        [Test]
+        public async Task StartAsync_ConnectsOtherRootsWhenOneFolderIsMissing()
+        {
+            SyncPairSettings missing = CreatePair("Missing", @"S:\CottonMissing", SyncPairMode.WindowsVirtualFiles);
+            SyncPairSettings available = CreatePair("Available", @"S:\CottonAvailable", SyncPairMode.WindowsVirtualFiles);
+            FakeCloudFilesAdapter adapter = new()
+            {
+                ThrowOnConnectionNumber = 1,
+                ConnectException = new DirectoryNotFoundException("Local sync root was not found."),
+            };
+            WindowsCloudFilesSyncRootConnectionCoordinator coordinator = new(
+                new FakeSyncPairSettingsStore([missing, available]),
+                adapter,
+                new RecordingCallbackHandler());
+
+            await coordinator.StartAsync();
+            await coordinator.StopAsync();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(adapter.ConnectedPairs.Select(static pair => pair.Id), Is.EqualTo(new[] { missing.Id, available.Id }));
+                Assert.That(adapter.DisconnectedKeys, Has.Count.EqualTo(1));
+            });
+        }
+
         private static SyncPairSettings CreatePair(
             string name,
             string localRootPath,

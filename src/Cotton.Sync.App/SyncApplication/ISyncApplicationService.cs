@@ -68,6 +68,11 @@ namespace Cotton.Sync.App.SyncApplication
         Task DeleteSyncPairAsync(Guid syncPairId, CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// Determines whether sync is stopped or must be started again because a missing local folder is back.
+        /// </summary>
+        bool RequiresSyncStart();
+
+        /// <summary>
         /// Starts configured sync runners.
         /// </summary>
         Task StartSyncAsync(CancellationToken cancellationToken = default);

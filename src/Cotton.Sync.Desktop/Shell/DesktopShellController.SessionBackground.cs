@@ -34,22 +34,26 @@ namespace Cotton.Sync.Desktop.Shell
     {
         private void StartSessionSyncInBackground(DesktopSyncApplicationHost host, string source)
         {
-            _ = Task.Run(() => StartSessionSyncWithRetryAsync(host, source));
+            _ = Task.Run(() => KeepSessionSyncStartedAsync(host, source));
         }
 
-        private async Task StartSessionSyncWithRetryAsync(DesktopSyncApplicationHost host, string source)
+        private async Task KeepSessionSyncStartedAsync(DesktopSyncApplicationHost host, string source)
         {
-            TimeSpan delay = _syncStartupRetryBaseDelay;
+            TimeSpan retryDelay = _syncStartupRetryBaseDelay;
             string? reportedMessage = null;
             while (ReferenceEquals(_host, host))
             {
+                TimeSpan delay = _syncStartupRetryBaseDelay;
                 try
                 {
                     await EnsureSyncStartedAsync(host, CancellationToken.None).ConfigureAwait(false);
-                    return;
+                    retryDelay = _syncStartupRetryBaseDelay;
+                    reportedMessage = null;
                 }
                 catch (Exception exception)
                 {
+                    delay = retryDelay;
+                    retryDelay = TimeSpan.FromTicks(Math.Min(delay.Ticks * 2, SyncStartupRetryMaxDelay.Ticks));
                     Trace.TraceWarning(
                         "Failed to start desktop sync after {0}. Retrying after {1} seconds: {2}",
                         source,
@@ -71,7 +75,6 @@ namespace Cotton.Sync.Desktop.Shell
                 }
 
                 await Task.Delay(delay).ConfigureAwait(false);
-                delay = TimeSpan.FromTicks(Math.Min(delay.Ticks * 2, SyncStartupRetryMaxDelay.Ticks));
             }
         }
 

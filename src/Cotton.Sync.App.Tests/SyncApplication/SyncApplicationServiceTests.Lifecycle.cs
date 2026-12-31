@@ -210,6 +210,35 @@ namespace Cotton.Sync.App.Tests.SyncApplication
         }
 
         [Test]
+        public async Task StartSyncAsync_RestartsOnlyAfterMissingLocalFolderReturns()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "cotton-missing-root-" + Guid.NewGuid().ToString("N"));
+            InMemorySyncPairSettingsStore store = new();
+            await store.UpsertAsync(CreatePair(root));
+            FakeSyncSupervisor supervisor = new();
+            SyncApplicationService service = CreateService(store, supervisor: supervisor);
+            await service.StartSyncAsync();
+            await service.StartSyncAsync();
+            Assert.That(supervisor.StartCallCount, Is.EqualTo(1));
+
+            Directory.CreateDirectory(root);
+            try
+            {
+                Assert.That(service.RequiresSyncStart(), Is.True);
+                await service.StartSyncAsync();
+                Assert.Multiple(() =>
+                {
+                    Assert.That(supervisor.StartCallCount, Is.EqualTo(2));
+                    Assert.That(service.RequiresSyncStart(), Is.False);
+                });
+            }
+            finally
+            {
+                Directory.Delete(root);
+            }
+        }
+
+        [Test]
         public async Task StopSyncAsync_StopsLifecycleComponentsAfterSyncRunners()
         {
             List<string> calls = [];

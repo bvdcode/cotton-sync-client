@@ -35,7 +35,7 @@ namespace Cotton.Sync.App.SyncApplication
         private readonly ISyncPairSettingsStore _syncPairs;
         private readonly SyncPairSettingsValidator _validator;
         private readonly ILogger<SyncApplicationService> _logger;
-        private bool _isSyncCoreStarted;
+        private volatile bool _isSyncCoreStarted;
         private bool _startSyncCoreWhenSyncPairsExist;
 
         /// <summary>
@@ -78,6 +78,7 @@ namespace Cotton.Sync.App.SyncApplication
             _syncPairDeletionHandler = syncPairDeletionHandler ?? NullSyncPairDeletionHandler.Instance;
             _logger = logger ?? NullLogger<SyncApplicationService>.Instance;
             _syncCoreComponents = new SyncCoreComponentHost(
+                syncPairs,
                 supervisor,
                 localChanges ?? NullLocalChangeSyncCoordinator.Instance,
                 remoteChanges ?? NullRemoteChangeSyncCoordinator.Instance,
@@ -310,10 +311,11 @@ namespace Cotton.Sync.App.SyncApplication
         }
 
         /// <inheritdoc />
-        public Task StartSyncAsync(CancellationToken cancellationToken = default)
-        {
-            return StartSyncCoreAsync(cancellationToken);
-        }
+        public bool RequiresSyncStart() => !_isSyncCoreStarted || _syncCoreComponents.HasRestoredLocalRoot();
+
+        /// <inheritdoc />
+        public Task StartSyncAsync(CancellationToken cancellationToken = default) =>
+            StartSyncCoreAsync(cancellationToken);
 
         /// <inheritdoc />
         public Task SyncAllAsync(CancellationToken cancellationToken = default)
@@ -337,10 +339,8 @@ namespace Cotton.Sync.App.SyncApplication
         }
 
         /// <inheritdoc />
-        public Task PauseAllAsync(CancellationToken cancellationToken = default)
-        {
-            return _syncPause.PauseAllAsync(cancellationToken);
-        }
+        public Task PauseAllAsync(CancellationToken cancellationToken = default) =>
+            _syncPause.PauseAllAsync(cancellationToken);
 
         /// <inheritdoc />
         public Task PauseAsync(Guid syncPairId, CancellationToken cancellationToken = default)
@@ -349,10 +349,8 @@ namespace Cotton.Sync.App.SyncApplication
         }
 
         /// <inheritdoc />
-        public Task ResumeAllAsync(CancellationToken cancellationToken = default)
-        {
-            return _syncPause.ResumeAllAsync(cancellationToken);
-        }
+        public Task ResumeAllAsync(CancellationToken cancellationToken = default) =>
+            _syncPause.ResumeAllAsync(cancellationToken);
 
         /// <inheritdoc />
         public Task ResumeAsync(Guid syncPairId, CancellationToken cancellationToken = default)
@@ -383,7 +381,10 @@ namespace Cotton.Sync.App.SyncApplication
             await _syncCoreGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                await StartSyncCoreUnlockedAsync(cancellationToken).ConfigureAwait(false);
+                if (RequiresSyncStart())
+                {
+                    await StartSyncCoreUnlockedAsync(cancellationToken).ConfigureAwait(false);
+                }
             }
             finally
             {

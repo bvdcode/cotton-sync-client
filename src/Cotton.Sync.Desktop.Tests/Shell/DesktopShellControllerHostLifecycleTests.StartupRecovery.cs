@@ -42,6 +42,28 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             });
         }
 
+        [Test]
+        public async Task RemoveSyncPair_RestartsSyncWhenInterruptedRemovalLeavesItStopped()
+        {
+            DesktopAppPaths paths = DesktopAppPaths.CreateForDataDirectory(_tempDirectory);
+            Uri serverUrl = new("https://cotton.example.test/");
+            FakeDesktopApplicationHost host = FakeDesktopApplicationHost.Create(serverUrl);
+            host.App.DeleteSyncPairException = new TimeoutException("Windows shell helper timed out.");
+            host.App.DeleteStopsSync = true;
+            using DesktopShellController controller = CreateController(paths,
+                new QueueingDesktopSyncApplicationFactory(host.Host),
+                syncStartupRetryBaseDelay: TimeSpan.FromMilliseconds(1));
+            await controller.SignInWithBrowserAsync(serverUrl.AbsoluteUri);
+            await controller.SyncAllAsync();
+
+            Assert.ThrowsAsync<TimeoutException>(() => controller.RemoveSyncPairAsync(Guid.NewGuid()));
+
+            Assert.That(
+                () => host.App.IsSyncStarted,
+                Is.True.After((int)TestTimeouts.Completion.TotalMilliseconds, 10));
+            Assert.That(host.App.StartSyncCalls, Is.EqualTo(2));
+        }
+
         [TestCase("sync")]
         [TestCase("resume")]
         [TestCase("enable")]

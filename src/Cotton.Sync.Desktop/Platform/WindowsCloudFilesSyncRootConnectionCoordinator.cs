@@ -38,13 +38,7 @@ namespace Cotton.Sync.Desktop.Platform
                     foreach (SyncPairSettings syncPair in syncPairs.Where(RequiresCloudFilesConnection))
                     {
                         cancellationToken.ThrowIfCancellationRequested();
-                        WindowsCloudFilesConnection connection =
-                            _cloudFiles.ConnectSyncRoot(syncPair, _callbackHandler);
-                        _connections[syncPair.Id] = connection;
-                        _logger.LogInformation(
-                            "Connected Windows Cloud Files sync root for {SyncPairId} at {LocalRootPath}.",
-                            syncPair.Id,
-                            connection.LocalRootPath);
+                        ConnectIfAvailable(syncPair);
                     }
                 }
                 catch
@@ -69,6 +63,27 @@ namespace Cotton.Sync.Desktop.Platform
             finally
             {
                 _lifecycleGate.Release();
+            }
+        }
+
+        private void ConnectIfAvailable(SyncPairSettings syncPair)
+        {
+            try
+            {
+                WindowsCloudFilesConnection connection = _cloudFiles.ConnectSyncRoot(syncPair, _callbackHandler);
+                _connections[syncPair.Id] = connection;
+                _logger.LogInformation(
+                    "Connected Windows Cloud Files sync root for {SyncPairId} at {LocalRootPath}.",
+                    syncPair.Id,
+                    connection.LocalRootPath);
+            }
+            catch (DirectoryNotFoundException exception)
+            {
+                _logger.LogWarning(
+                    exception,
+                    "Skipped connecting unavailable local folder {LocalRootPath} for {SyncPairId}.",
+                    syncPair.LocalRootPath,
+                    syncPair.Id);
             }
         }
 
