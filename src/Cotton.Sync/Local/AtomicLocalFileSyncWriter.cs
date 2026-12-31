@@ -58,7 +58,7 @@ namespace Cotton.Sync.Local
                 await using (FileStream stream = new(
                     temporaryPath,
                     FileMode.CreateNew,
-                    FileAccess.Write,
+                    FileAccess.ReadWrite,
                     FileShare.None,
                     bufferSize: 1024 * 128,
                     FileOptions.Asynchronous | FileOptions.SequentialScan))

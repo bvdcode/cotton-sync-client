@@ -31,6 +31,7 @@ namespace Cotton.Sync.Desktop.Platform
         private readonly WindowsCloudFilesFilePlaceholderService _filePlaceholderService;
         private readonly WindowsCloudFilesDirectoryPlaceholderService _directoryPlaceholderService;
         private readonly WindowsCloudFilesAvailabilityManager _availabilityManager;
+        private readonly WindowsCloudFilesUploadedFileFinalizer _uploadedFileFinalizer;
 
         public WindowsCloudFilesAdapter(
             WindowsVirtualFilesRootSafetyPolicy? rootSafety = null,
@@ -99,6 +100,11 @@ namespace Cotton.Sync.Desktop.Platform
                 _operationExecutor,
                 _pathGuard,
                 _inSyncManager);
+            _uploadedFileFinalizer = new WindowsCloudFilesUploadedFileFinalizer(
+                _nativeApi.FinalizeUploadedFileAsync,
+                _diagnostics,
+                new AtomicLocalFileSyncWriter(),
+                rootPath => new DriveInfo(Path.GetPathRoot(Path.GetFullPath(rootPath))!).AvailableFreeSpace);
             _availabilityManager = new WindowsCloudFilesAvailabilityManager(
                 _nativeApi,
                 _diagnostics,
@@ -209,12 +215,14 @@ namespace Cotton.Sync.Desktop.Platform
             PlaceholderPath placeholderPath = ResolvePlaceholderPath(registration.LocalRootPath, normalizedPath);
             _pathGuard.EnsureNoForeignReparsePointDescendant(registration.LocalRootPath, placeholderPath.BaseDirectoryPath);
             WindowsCloudFilesUploadedFileFinalizationResult finalization;
-            const string operation = "finalize-uploaded-file-placeholder";
+            const string operation = WindowsCloudFilesUploadedFileFinalizer.OperationName;
             try
             {
-                finalization = await _nativeApi
-                    .FinalizeUploadedFileAsync(
-                        preparation.Request,
+                finalization = await _uploadedFileFinalizer
+                    .FinalizeAsync(
+                        syncPair.Id.ToString(),
+                        registration.LocalRootPath,
+                        preparation,
                         cancellationToken)
                     .ConfigureAwait(false);
                 if (!finalization.IsFinalized)
