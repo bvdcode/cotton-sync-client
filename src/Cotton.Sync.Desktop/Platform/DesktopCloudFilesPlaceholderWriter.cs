@@ -131,9 +131,10 @@ namespace Cotton.Sync.Desktop.Platform
                         .ToArray());
             }
 
+            Dictionary<string, WindowsVirtualFilesRootSafetyResult> validatedRoots = new(StringComparer.Ordinal);
             foreach (RemoteFilePlaceholderRequest request in requests)
             {
-                WindowsVirtualFilesRootSafetyResult safety = _rootSafety.Validate(request.LocalRootPath);
+                WindowsVirtualFilesRootSafetyResult safety = _rootSafety.Validate(request.LocalRootPath, validatedRoots);
                 if (!safety.IsSafe)
                 {
                     return Task.FromResult<IReadOnlyList<RemoteFilePlaceholderBatchResult>>(

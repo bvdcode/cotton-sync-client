@@ -10,6 +10,19 @@ namespace Cotton.Sync.Desktop.Platform
         private readonly Func<string> _getCurrentDirectory = getCurrentDirectory ?? Directory.GetCurrentDirectory;
         private readonly Func<Environment.SpecialFolder, string> _getSpecialFolderPath = getSpecialFolderPath ?? Environment.GetFolderPath;
 
+        public WindowsVirtualFilesRootSafetyResult Validate(
+            string localRootPath,
+            IDictionary<string, WindowsVirtualFilesRootSafetyResult> validatedRoots)
+        {
+            if (!validatedRoots.TryGetValue(localRootPath, out WindowsVirtualFilesRootSafetyResult? safety))
+            {
+                safety = Validate(localRootPath);
+                validatedRoots.Add(localRootPath, safety);
+            }
+
+            return safety;
+        }
+
         public WindowsVirtualFilesRootSafetyResult Validate(string localRootPath)
         {
             if (string.IsNullOrWhiteSpace(localRootPath))

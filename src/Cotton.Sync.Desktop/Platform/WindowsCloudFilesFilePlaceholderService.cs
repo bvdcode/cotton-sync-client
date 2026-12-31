@@ -39,6 +39,7 @@ namespace Cotton.Sync.Desktop.Platform
         private PreparedFilePlaceholder[] PrepareFilePlaceholders(
             IReadOnlyList<RemoteFilePlaceholderRequest> requests)
         {
+            Dictionary<string, WindowsVirtualFilesRootSafetyResult> validatedRoots = new(StringComparer.Ordinal);
             HashSet<string> registeredRootPaths = new(StringComparer.OrdinalIgnoreCase);
             HashSet<string> checkedBaseDirectories = new(StringComparer.OrdinalIgnoreCase);
             HashSet<string> createdBaseDirectories = new(StringComparer.OrdinalIgnoreCase);
@@ -48,6 +49,7 @@ namespace Cotton.Sync.Desktop.Platform
                 prepared[index] = PrepareFilePlaceholder(
                     index,
                     requests[index],
+                    validatedRoots,
                     registeredRootPaths,
                     checkedBaseDirectories,
                     createdBaseDirectories);
@@ -327,6 +329,7 @@ namespace Cotton.Sync.Desktop.Platform
         private PreparedFilePlaceholder PrepareFilePlaceholder(
             int index,
             RemoteFilePlaceholderRequest request,
+            IDictionary<string, WindowsVirtualFilesRootSafetyResult> validatedRoots,
             ISet<string> registeredRootPaths,
             ISet<string> checkedBaseDirectories,
             ISet<string> createdBaseDirectories)
@@ -335,7 +338,7 @@ namespace Cotton.Sync.Desktop.Platform
             ArgumentNullException.ThrowIfNull(registeredRootPaths);
             ArgumentNullException.ThrowIfNull(checkedBaseDirectories);
             ArgumentNullException.ThrowIfNull(createdBaseDirectories);
-            WindowsVirtualFilesRootSafetyResult safety = rootSafety.Validate(request.LocalRootPath);
+            WindowsVirtualFilesRootSafetyResult safety = rootSafety.Validate(request.LocalRootPath, validatedRoots);
             if (!safety.IsSafe)
             {
                 throw new InvalidOperationException(safety.Details);
