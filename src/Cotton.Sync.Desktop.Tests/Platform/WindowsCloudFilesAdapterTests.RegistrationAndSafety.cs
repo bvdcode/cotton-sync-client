@@ -340,14 +340,15 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             });
         }
 
-        [Test]
-        public void UnregisterSyncRoot_UnregistersStorageProviderWhenNativeRootIsAlreadyMissing()
+        [TestCase(HResultPathNotFound)]
+        [TestCase(unchecked((int)0x80070186))]
+        public void UnregisterSyncRoot_UnregistersStorageProviderWhenNativeRootIsAlreadyMissing(int missingRootResult)
         {
             List<string> operations = new List<string>();
             FakeCloudFilesNativeApi nativeApi = new FakeCloudFilesNativeApi
             {
                 OperationLog = operations,
-                UnregisterException = new WindowsCloudFilesNativeException("CfUnregisterSyncRoot", HResultPathNotFound),
+                UnregisterException = new WindowsCloudFilesNativeException("CfUnregisterSyncRoot", missingRootResult),
             };
             FakeStorageProviderSyncRootRegistrar storageProvider = new FakeStorageProviderSyncRootRegistrar(operations);
             WindowsCloudFilesDiagnostics diagnostics = new WindowsCloudFilesDiagnostics();
@@ -370,7 +371,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 Assert.That(storageProvider.UnregisteredLocalRootPaths, Is.EqualTo(new[] { Path.GetFullPath(syncPair.LocalRootPath) }));
                 Assert.That(events.Select(static item => item.Operation), Is.EqualTo(new[] { "unregister-sync-root", "unregister-sync-root" }));
                 Assert.That(events.Select(static item => item.Status), Is.EqualTo(new[] { "skipped", "completed" }));
-                Assert.That(events[0].HResult, Is.EqualTo(HResultPathNotFound));
+                Assert.That(events[0].HResult, Is.EqualTo(missingRootResult));
             });
         }
 
