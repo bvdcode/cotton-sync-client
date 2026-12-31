@@ -9,6 +9,8 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         {
             public List<WindowsStorageProviderSyncRootRegistration> Registrations { get; } = [];
 
+            public Exception? UnregisterException { get; init; }
+
             public bool IsSupported()
             {
                 return true;
@@ -34,6 +36,11 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             public void Unregister(Guid syncPairId, string? localRootPath)
             {
                 operations.Add("storage-unregister");
+                if (UnregisterException is not null)
+                {
+                    throw UnregisterException;
+                }
+
                 Registrations.RemoveAll(item => item.SyncPairId == syncPairId);
             }
 
@@ -101,7 +108,10 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                     throw ConnectException;
                 }
 
-                throw new NotSupportedException();
+                return new WindowsCloudFilesConnection(
+                    request.LocalRootPath,
+                    new WindowsCloudFilesConnectionKey(1),
+                    DisconnectSyncRoot);
             }
 
             public void DisconnectSyncRoot(WindowsCloudFilesConnectionKey connectionKey)

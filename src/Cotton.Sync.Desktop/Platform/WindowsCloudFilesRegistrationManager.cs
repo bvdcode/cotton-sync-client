@@ -47,6 +47,8 @@ namespace Cotton.Sync.Desktop.Platform
                     return false;
                 }
 
+                ThrowIfRootMissing(localRootPath);
+
                 bool storageProviderRegistered = false;
                 string? existingStorageProviderRootPath = null;
                 Guid parsedSyncPairId = Guid.Empty;
@@ -139,11 +141,12 @@ namespace Cotton.Sync.Desktop.Platform
             storageProviderRegistrar!.Register(CreateStorageProviderRegistration(syncPairId, localRootPath));
         }
 
-        public void Unregister(SyncPairSettings syncPair, bool unregisterStorageProvider = true)
+        public void Unregister(SyncPairSettings syncPair)
         {
             ArgumentNullException.ThrowIfNull(syncPair);
             WindowsCloudFilesSyncRootRegistration registration = CreateRegistration(syncPair);
             Exception? failure = null;
+            ForgetRegisteredRoot(registration.LocalRootPath);
             try
             {
                 nativeApi.UnregisterSyncRoot(registration.LocalRootPath);
@@ -165,33 +168,30 @@ namespace Cotton.Sync.Desktop.Platform
                 RecordFailure("unregister-sync-root", syncPair.Id.ToString(), registration.LocalRootPath, exception);
             }
 
-            if (unregisterStorageProvider)
+            try
             {
-                try
+                storageProviderRegistrar?.Unregister(syncPair.Id, registration.LocalRootPath);
+                if (CanConfirmRecoveredUnregisterFailure(failure, syncPair.Id))
                 {
-                    storageProviderRegistrar?.Unregister(syncPair.Id, registration.LocalRootPath);
-                    if (CanConfirmRecoveredUnregisterFailure(failure, syncPair.Id))
-                    {
-                        diagnostics.Record(
-                            "unregister-sync-root",
-                            "recovered",
-                            syncPair.Id.ToString(),
-                            registration.LocalRootPath,
-                            null,
-                            "Windows StorageProvider unregister confirmed that the sync root is absent after the native unregister returned an invalid-operation state.",
-                            HResultCloudFileInvalidOperation);
-                        failure = null;
-                    }
-                }
-                catch (Exception exception)
-                {
-                    failure ??= exception;
-                    RecordFailure(
-                        "unregister-storage-provider-sync-root",
+                    diagnostics.Record(
+                        "unregister-sync-root",
+                        "recovered",
                         syncPair.Id.ToString(),
                         registration.LocalRootPath,
-                        exception);
+                        null,
+                        "Windows StorageProvider unregister confirmed that the sync root is absent after the native unregister returned an invalid-operation state.",
+                        HResultCloudFileInvalidOperation);
+                    failure = null;
                 }
+            }
+            catch (Exception exception)
+            {
+                failure ??= exception;
+                RecordFailure(
+                    "unregister-storage-provider-sync-root",
+                    syncPair.Id.ToString(),
+                    registration.LocalRootPath,
+                    exception);
             }
 
             if (failure is not null)
@@ -206,9 +206,21 @@ namespace Cotton.Sync.Desktop.Platform
                 registration.LocalRootPath,
                 null,
                 "Windows Cloud Files sync root was unregistered.");
+        }
+
+        private static void ThrowIfRootMissing(string localRootPath)
+        {
+            if (!Directory.Exists(localRootPath))
+            {
+                throw new DirectoryNotFoundException($"Local sync root was not found: {localRootPath}");
+            }
+        }
+
+        private void ForgetRegisteredRoot(string localRootPath)
+        {
             lock (_registrationGate)
             {
-                _registeredRootPaths.Remove(registration.LocalRootPath);
+                _registeredRootPaths.Remove(localRootPath);
             }
         }
 
@@ -232,6 +244,7 @@ namespace Cotton.Sync.Desktop.Platform
             try
             {
                 WindowsCloudFilesSyncRootRegistration registration = CreateRegistration(syncPair);
+                ThrowIfRootMissing(registration.LocalRootPath);
                 string? existingStorageProviderRootPath = storageProviderRegistrar?.GetRegisteredLocalRootPath(syncPair.Id);
                 bool registeredForConnection = EnsureRegistered(
                     syncPair.Id.ToString(),
@@ -247,7 +260,10 @@ namespace Cotton.Sync.Desktop.Platform
                 }
                 catch
                 {
-                    if (registeredForConnection)
+                    ForgetRegisteredRoot(registration.LocalRootPath);
+                    if (registeredForConnection
+                        && (existingStorageProviderRootPath is null
+                            || !AreSameLocalRootPath(existingStorageProviderRootPath, registration.LocalRootPath)))
                     {
                         TryRollbackRegistration(syncPair, existingStorageProviderRootPath);
                     }
@@ -266,12 +282,10 @@ namespace Cotton.Sync.Desktop.Platform
             SyncPairSettings syncPair,
             string? existingStorageProviderRootPath)
         {
-            bool preserveExistingStorageProvider = existingStorageProviderRootPath is not null
-                && AreSameLocalRootPath(existingStorageProviderRootPath, syncPair.LocalRootPath);
             bool unregisterSucceeded = false;
             try
             {
-                Unregister(syncPair, unregisterStorageProvider: !preserveExistingStorageProvider);
+                Unregister(syncPair);
                 unregisterSucceeded = true;
             }
             catch (Exception exception)
@@ -286,7 +300,7 @@ namespace Cotton.Sync.Desktop.Platform
                     exception is WindowsCloudFilesNativeException nativeException ? nativeException.HResult : null);
             }
 
-            if (existingStorageProviderRootPath is not null && !preserveExistingStorageProvider)
+            if (existingStorageProviderRootPath is not null)
             {
                 if (unregisterSucceeded)
                 {

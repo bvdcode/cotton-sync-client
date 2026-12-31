@@ -34,7 +34,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         public void SetUp()
         {
             _tempDirectory = Path.Combine(Path.GetTempPath(), "cotton-cloud-files-adapter-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(_tempDirectory);
+            Directory.CreateDirectory(Path.Combine(_tempDirectory, "root"));
         }
 
         [TearDown]

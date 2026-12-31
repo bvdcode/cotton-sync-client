@@ -117,7 +117,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         }
 
         [Test]
-        public void ConnectSyncRoot_PreservesExistingStorageProviderRegistrationWhenConnectionFails()
+        public void ConnectSyncRoot_KeepsExistingRegistrationWhenConnectionFails()
         {
             List<string> operations = new List<string>();
             FakeCloudFilesNativeApi nativeApi = new FakeCloudFilesNativeApi
@@ -147,10 +147,17 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             {
                 Assert.That(
                     operations,
-                    Is.EqualTo(new[] { "storage-provider-register", "native-register", "native-unregister" }));
+                    Is.EqualTo(new[] { "storage-provider-register", "native-register" }));
+                Assert.That(nativeApi.UnregisteredRoots, Is.Empty);
                 Assert.That(storageProvider.UnregisteredSyncPairIds, Is.Empty);
                 Assert.That(storageProvider.Registrations, Is.Not.Empty);
             });
+
+            nativeApi.ConnectException = null;
+            using WindowsCloudFilesConnection connection = adapter.ConnectSyncRoot(
+                syncPair,
+                new RecordingCallbackHandler());
+            Assert.That(nativeApi.Registrations, Has.Count.EqualTo(2));
         }
     }
 }

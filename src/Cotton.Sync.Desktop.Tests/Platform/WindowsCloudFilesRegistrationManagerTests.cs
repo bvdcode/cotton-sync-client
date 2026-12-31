@@ -149,6 +149,32 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         }
 
         [Test]
+        public void Connect_AfterInterruptedUnregister_RegistersRootAgain()
+        {
+            List<string> operations = [];
+            FakeNativeApi nativeApi = new(operations);
+            FakeStorageProviderRegistrar storageProvider = new(operations)
+            {
+                UnregisterException = new TimeoutException("Windows shell helper timed out."),
+            };
+            WindowsCloudFilesRegistrationManager manager = CreateManager(nativeApi, storageProvider);
+            SyncPairSettings syncPair = new()
+            {
+                Id = Guid.NewGuid(),
+                LocalRootPath = CreateRoot(),
+                RemoteRootNodeId = Guid.NewGuid(),
+                Mode = SyncPairMode.WindowsVirtualFiles,
+            };
+            manager.Connect(syncPair, new NoOpCallbackHandler()).Dispose();
+            Assert.Throws<TimeoutException>(() => manager.Unregister(syncPair));
+            operations.Clear();
+
+            manager.Connect(syncPair, new NoOpCallbackHandler()).Dispose();
+
+            Assert.That(operations, Is.EqualTo(new[] { "storage-register", "native-register", "native-connect" }));
+        }
+
+        [Test]
         public void Unregister_WhenNativeRootIsMissing_RemovesStorageProviderRegistration()
         {
             List<string> operations = [];
