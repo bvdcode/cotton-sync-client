@@ -13,7 +13,7 @@ namespace Cotton.Sync
         private const int DefaultMaximumDeletesPerRun = 100;
         private const int DefaultMaximumStoredResultActivities = 1_000;
         private const int DefaultInitialVirtualFilesPopulationQueueCapacity = 2_048;
-        private const int DefaultInitialVirtualFilesStateBatchSize = 512;
+        private const int DefaultInitialVirtualFilesStateBatchSize = 4_096;
         private const int DefaultInitialVirtualFilesPlaceholderConcurrency = 4;
         private const int DefaultInitialVirtualFilesPlaceholderBatchSize = 64;
 
