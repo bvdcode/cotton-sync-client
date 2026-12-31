@@ -38,7 +38,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         {
             Assert.That(
                 WindowsCloudFilesNativeApi.GetPinStateDesiredAccess(),
-                Is.EqualTo(WindowsCloudFilesNativeApi.FileDesiredAccess.ReadData));
+                Is.EqualTo(WindowsCloudFilesNativeApi.FileDesiredAccess.ReadAttributes));
         }
 
         [Test]

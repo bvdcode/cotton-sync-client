@@ -88,7 +88,7 @@ namespace Cotton.Sync.Desktop.Platform
 
         internal static FileDesiredAccess GetPinStateDesiredAccess()
         {
-            return FileDesiredAccess.ReadData;
+            return FileDesiredAccess.ReadAttributes;
         }
 
         public void SetInSyncState(string filePath, bool inSync = true)
