@@ -70,6 +70,31 @@ namespace Cotton.Sync.App.Tests.LocalChanges
         }
 
         [Test]
+        public async Task StopAsync_CompletesWhileOfflineScanIsRunning()
+        {
+            SyncPairSettings pair = CreatePair(isEnabled: true, SyncPairMode.WindowsVirtualFiles);
+            FakeSyncSupervisor supervisor = new();
+            TaskCompletionSource scanEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            FakeOfflineChangeDetector detector = new(SyncRunRequest.ForLocalChangedPaths(["pending.bin"]))
+            {
+                BeforeDetect = token =>
+                {
+                    scanEntered.TrySetResult();
+                    token.WaitHandle.WaitOne();
+                    token.ThrowIfCancellationRequested();
+                },
+            };
+            LocalChangeSyncCoordinator coordinator = new(
+                new FakeSyncPairSettingsStore([pair]), supervisor, new FakeWatcherFactory(), offlineChangeDetector: detector);
+            await coordinator.StartAsync();
+            await scanEntered.Task.WaitAsync(TestTimeouts.Completion);
+
+            await coordinator.StopAsync().WaitAsync(TestTimeouts.Completion);
+
+            Assert.That(supervisor.SyncNowCallCount, Is.Zero);
+        }
+
+        [Test]
         public async Task StartAsync_RequestsDetectedOfflineChangesAfterWatcherStarts()
         {
             SyncPairSettings syncPair = CreatePair(isEnabled: true, SyncPairMode.WindowsVirtualFiles);

@@ -23,7 +23,16 @@ namespace Cotton.Sync.App.LocalChanges
                 return;
             }
 
-            SyncRunRequest? request = await DetectAsync(syncPair, cancellationToken).ConfigureAwait(false);
+            SyncRunRequest? request;
+            try
+            {
+                request = await DetectAsync(syncPair, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+
             if (request is null)
             {
                 return;
