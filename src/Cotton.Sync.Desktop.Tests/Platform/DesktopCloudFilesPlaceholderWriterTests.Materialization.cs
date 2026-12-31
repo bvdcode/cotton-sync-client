@@ -14,6 +14,28 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 {
     public partial class DesktopCloudFilesPlaceholderWriterTests
     {
+        [TestCase(true, 1)]
+        [TestCase(false, 3)]
+        public async Task CreatePlaceholdersAsync_ChecksCapabilitiesUntilSupportIsConfirmed(bool isSupported, int expectedChecks)
+        {
+            int checks = 0;
+            DesktopCloudFilesPlaceholderWriter writer = new(
+                rootSafety: CreateTestRootSafetyPolicy(),
+                cloudFilesAdapter: new FakeCloudFilesAdapter(),
+                getCapabilities: () =>
+                {
+                    checks++;
+                    return new SyncPairModeCapabilitySnapshot(isSupported, "Cloud Files state.");
+                });
+
+            for (int batch = 0; batch < 3; batch++)
+            {
+                await writer.CreatePlaceholdersAsync([CreateRequest(_tempDirectory)]);
+            }
+
+            Assert.That(checks, Is.EqualTo(expectedChecks));
+        }
+
         [Test]
         public async Task BeforeCreateDirectoryAsync_SuppressesLocalWatcherEventsForDirectoryPath()
         {

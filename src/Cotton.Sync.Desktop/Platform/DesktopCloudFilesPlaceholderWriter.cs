@@ -26,6 +26,7 @@ namespace Cotton.Sync.Desktop.Platform
         private readonly ILocalChangeSuppression? _localChangeSuppression;
         private readonly ILogger<DesktopCloudFilesPlaceholderWriter> _logger;
         private readonly ILocalProviderFileMarker? _providerFileMarker;
+        private volatile SyncPairModeCapabilitySnapshot? _confirmedCapabilities;
 
         public DesktopCloudFilesPlaceholderWriter(
             WindowsVirtualFilesRootSafetyPolicy? rootSafety = null,
@@ -43,6 +44,22 @@ namespace Cotton.Sync.Desktop.Platform
             _providerFileMarker = providerFileMarker;
         }
 
+        private SyncPairModeCapabilitySnapshot GetCapabilities()
+        {
+            if (_confirmedCapabilities is { } confirmed)
+            {
+                return confirmed;
+            }
+
+            SyncPairModeCapabilitySnapshot capabilities = _getCapabilities();
+            if (capabilities.IsWindowsVirtualFilesSupported)
+            {
+                _confirmedCapabilities = capabilities;
+            }
+
+            return capabilities;
+        }
+
         public Task<RemoteFilePlaceholderResult> CreatePlaceholderAsync(
             RemoteFilePlaceholderRequest request,
             CancellationToken cancellationToken = default)
@@ -50,7 +67,7 @@ namespace Cotton.Sync.Desktop.Platform
             ArgumentNullException.ThrowIfNull(request);
             cancellationToken.ThrowIfCancellationRequested();
 
-            SyncPairModeCapabilitySnapshot capabilities = _getCapabilities();
+            SyncPairModeCapabilitySnapshot capabilities = GetCapabilities();
             if (!capabilities.IsWindowsVirtualFilesSupported)
             {
                 throw new RemoteFilePlaceholderUnavailableException(
@@ -103,7 +120,7 @@ namespace Cotton.Sync.Desktop.Platform
                 return Task.FromResult<IReadOnlyList<RemoteFilePlaceholderBatchResult>>([]);
             }
 
-            SyncPairModeCapabilitySnapshot capabilities = _getCapabilities();
+            SyncPairModeCapabilitySnapshot capabilities = GetCapabilities();
             if (!capabilities.IsWindowsVirtualFilesSupported)
             {
                 return Task.FromResult<IReadOnlyList<RemoteFilePlaceholderBatchResult>>(
