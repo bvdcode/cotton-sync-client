@@ -339,11 +339,14 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 return Task.FromResult(new SyncChangeCursor { SyncPairId = syncPairId });
             }
 
+            public int GetCalls { get; private set; }
+
             public Task<SyncStateEntry?> GetAsync(
                 string syncPairId,
                 string relativePath,
                 CancellationToken cancellationToken = default)
             {
+                GetCalls++;
                 _entries.TryGetValue(CreateKey(syncPairId, relativePath), out SyncStateEntry? entry);
                 return Task.FromResult(entry);
             }

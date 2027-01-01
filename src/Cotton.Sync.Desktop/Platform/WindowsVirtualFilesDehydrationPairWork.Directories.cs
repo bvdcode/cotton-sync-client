@@ -155,17 +155,16 @@ namespace Cotton.Sync.Desktop.Platform
                 return null;
             }
 
-            SyncStateEntry? directoryState = await _stateStore
-                .GetAsync(syncPair.Id.ToString("D"), normalizedPath, cancellationToken)
-                .ConfigureAwait(false);
-            if (!IsTrackedVirtualDirectory(directoryState))
+            WindowsVirtualFileDiskState? diskState = TryReadPlaceholderDiskState(syncPair, normalizedPath);
+            if (diskState is null || (diskState.Attributes & FileAttributes.Directory) == 0)
             {
                 return null;
             }
 
-            string? fullPath = TryResolveFullPath(syncPair.LocalRootPath, normalizedPath);
-            WindowsVirtualFileDiskState? diskState = fullPath is null ? null : TryReadDiskState(fullPath);
-            return diskState is null ? null : (normalizedPath, diskState);
+            SyncStateEntry? directoryState = await _stateStore
+                .GetAsync(syncPair.Id.ToString("D"), normalizedPath, cancellationToken)
+                .ConfigureAwait(false);
+            return IsTrackedVirtualDirectory(directoryState) ? (normalizedPath, diskState) : null;
         }
 
         private async Task<IReadOnlyList<SyncStateEntry>> LoadDirectorySubtreeEntriesAsync(

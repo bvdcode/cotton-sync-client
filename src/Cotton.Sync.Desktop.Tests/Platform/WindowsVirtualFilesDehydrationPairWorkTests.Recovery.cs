@@ -93,6 +93,25 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         }
 
         [Test]
+        public async Task RunOnceAsync_NewLocalFilesGoStraightToSyncWithoutStateLookups()
+        {
+            SyncPairSettings pair = CreateVirtualFilesPair();
+            FakeSyncStateStore store = new();
+            RecordingSyncPairWork inner = new();
+            WindowsVirtualFilesDehydrationPairWork work = CreateWork(
+                inner, store, new FakeCloudFilesAdapter(), new FakeContentHasher("remote-hash"),
+                readDiskState: static _ => new WindowsVirtualFileDiskState(FileAttributes.Archive, 12, DateTime.UtcNow));
+
+            await work.RunOnceAsync(pair, SyncRunRequest.ForLocalChangedPaths(["one.txt", "two.txt"]));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(inner.Requests.Single().LocalChangedPaths, Is.EquivalentTo(new[] { "one.txt", "two.txt" }));
+                Assert.That(store.GetCalls, Is.Zero);
+            });
+        }
+
+        [Test]
         public async Task RunOnceAsync_RecoveryCreatesCloudIdentityForRegularParentOfHydratedFile()
         {
             SyncPairSettings pair = CreateVirtualFilesPair();

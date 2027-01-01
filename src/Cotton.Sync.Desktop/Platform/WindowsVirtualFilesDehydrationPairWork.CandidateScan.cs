@@ -55,20 +55,19 @@ namespace Cotton.Sync.Desktop.Platform
                 return null;
             }
 
-            SyncStateEntry? state = await _stateStore
-                .GetAsync(syncPair.Id.ToString("D"), normalizedPath, cancellationToken)
-                .ConfigureAwait(false);
-            bool isDirectory = IsTrackedVirtualDirectory(state);
-            if (!isDirectory && !IsTrackedVirtualFile(state))
+            WindowsVirtualFileDiskState? diskState = TryReadPlaceholderDiskState(syncPair, normalizedPath);
+            if (diskState is null)
             {
                 return null;
             }
 
-            string? fullPath = TryResolveFullPath(syncPair.LocalRootPath, normalizedPath);
-            WindowsVirtualFileDiskState? diskState = fullPath is null ? null : TryReadDiskState(fullPath);
-            return diskState is null
-                ? null
-                : (SyncPath.ToKey(normalizedPath), isDirectory, diskState.Attributes);
+            SyncStateEntry? state = await _stateStore
+                .GetAsync(syncPair.Id.ToString("D"), normalizedPath, cancellationToken)
+                .ConfigureAwait(false);
+            bool isDirectory = IsTrackedVirtualDirectory(state);
+            return isDirectory || IsTrackedVirtualFile(state)
+                ? (SyncPath.ToKey(normalizedPath), isDirectory, diskState.Attributes)
+                : null;
         }
 
         private static bool IsNeutralAvailabilityDirectorySnapshot(

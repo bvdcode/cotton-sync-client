@@ -20,6 +20,7 @@ namespace Cotton.Sync.Desktop.Platform
         ILocalChangeSuppression? localChangeSuppression = null,
         IAppRunProgressPublisher? runProgressPublisher = null) : ISyncPairWork
     {
+        private const int StateBatchSize = 16;
         private readonly ISyncPairWork _inner = inner ?? throw new ArgumentNullException(nameof(inner));
         private readonly IAppActivityPublisher _activityPublisher = activityPublisher ?? throw new ArgumentNullException(nameof(activityPublisher));
         private readonly ISyncStateStore _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
@@ -179,33 +180,57 @@ namespace Cotton.Sync.Desktop.Platform
             Action recordFinalizedPath, CancellationToken cancellationToken)
         {
             List<string> failures = [];
+            List<SyncStateEntry> finalizedStates = [];
             bool canResumeFromState = true;
-            foreach (string relativePath in finalizationPaths)
+            try
             {
-                try
+                foreach (string relativePath in finalizationPaths)
                 {
-                    if (!pendingPaths.Contains(relativePath)
-                        && await TryFinalizePathAsync(syncPair, relativePath, pendingPaths, requireTrackedState: true, cancellationToken)
-                            .ConfigureAwait(false))
+                    try
                     {
-                        finalizedPaths.Add(relativePath);
-                        recordFinalizedPath();
+                        if (!pendingPaths.Contains(relativePath)
+                            && await TryFinalizePathAsync(syncPair, relativePath, pendingPaths, finalizedStates, cancellationToken)
+                                .ConfigureAwait(false))
+                        {
+                            finalizedPaths.Add(relativePath);
+                            recordFinalizedPath();
+                        }
+                    }
+                    catch (WindowsCloudFilesNativeException exception)
+                        when (WindowsCloudFilesNativeOperationExecutor.IsFileSystemLimitation(exception))
+                    {
+                        System.Diagnostics.Trace.TraceError(
+                            "Cloud Files metadata could not be finalized for {0}: {1}", relativePath, exception);
+                        failures.Add(relativePath);
+                        SyncStateEntry? failedState = await _stateStore
+                            .GetAsync(syncPair.Id.ToString("D"), relativePath, cancellationToken)
+                            .ConfigureAwait(false);
+                        canResumeFromState &= failedState?.NeedsPlaceholderConversion == true;
+                    }
+
+                    if (finalizedStates.Count >= StateBatchSize)
+                    {
+                        await SaveFinalizedStatesAsync(finalizedStates, cancellationToken).ConfigureAwait(false);
                     }
                 }
-                catch (WindowsCloudFilesNativeException exception)
-                    when (WindowsCloudFilesNativeOperationExecutor.IsFileSystemLimitation(exception))
-                {
-                    System.Diagnostics.Trace.TraceError(
-                        "Cloud Files metadata could not be finalized for {0}: {1}", relativePath, exception);
-                    failures.Add(relativePath);
-                    SyncStateEntry? failedState = await _stateStore
-                        .GetAsync(syncPair.Id.ToString("D"), relativePath, cancellationToken)
-                        .ConfigureAwait(false);
-                    canResumeFromState &= failedState?.NeedsPlaceholderConversion == true;
-                }
+            }
+            finally
+            {
+                await SaveFinalizedStatesAsync(finalizedStates, CancellationToken.None).ConfigureAwait(false);
             }
 
             return (failures, canResumeFromState);
+        }
+
+        private async Task SaveFinalizedStatesAsync(
+            List<SyncStateEntry> finalizedStates,
+            CancellationToken cancellationToken)
+        {
+            if (finalizedStates.Count > 0)
+            {
+                await _stateStore.UpsertManyAsync(finalizedStates, cancellationToken).ConfigureAwait(false);
+                finalizedStates.Clear();
+            }
         }
 
         private async Task<IReadOnlyList<string>> GetFinalizationPathsAsync(
@@ -240,7 +265,7 @@ namespace Cotton.Sync.Desktop.Platform
             SyncPairSettings syncPair,
             string relativePath,
             HashSet<string> pendingPaths,
-            bool requireTrackedState,
+            List<SyncStateEntry>? finalizedStates,
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -250,9 +275,10 @@ namespace Cotton.Sync.Desktop.Platform
                 .ConfigureAwait(false);
             try
             {
-                if (requireTrackedState && state is { Kind: SyncEntryKind.File })
+                if (finalizedStates is not null && state is { Kind: SyncEntryKind.File })
                 {
                     await FinalizeFilePlaceholderAsync(syncPair, relativePath, state, cancellationToken).ConfigureAwait(false);
+                    finalizedStates.Add(state);
                     return true;
                 }
 
@@ -268,7 +294,7 @@ namespace Cotton.Sync.Desktop.Platform
                 }
                 else
                 {
-                    if (requireTrackedState && state is not { Kind: SyncEntryKind.Directory })
+                    if (finalizedStates is not null && state is not { Kind: SyncEntryKind.Directory })
                     {
                         throw CreateMissingFinalizationStateException(relativePath);
                     }
@@ -310,7 +336,6 @@ namespace Cotton.Sync.Desktop.Platform
             state.LocalSizeBytes = placeholder.LocalSizeBytes ?? state.LocalSizeBytes;
             state.LocalLastWriteUtc = placeholder.LocalLastWriteUtc?.ToUniversalTime() ?? state.LocalLastWriteUtc;
             state.SyncedAtUtc = DateTime.UtcNow;
-            await _stateStore.UpsertAsync(state, cancellationToken).ConfigureAwait(false);
         }
 
         private async Task FinalizeAncestorDirectoriesAsync(
@@ -324,7 +349,7 @@ namespace Cotton.Sync.Desktop.Platform
             foreach (string directoryPath in CreateAncestorDirectoryPaths(relativePath).Reverse())
             {
                 if (!pendingPaths.Contains(directoryPath) && !finalizedPaths.Contains(directoryPath)
-                    && await TryFinalizePathAsync(syncPair, directoryPath, pendingPaths, requireTrackedState: false, cancellationToken)
+                    && await TryFinalizePathAsync(syncPair, directoryPath, pendingPaths, finalizedStates: null, cancellationToken)
                         .ConfigureAwait(false))
                 {
                     finalizedPaths.Add(directoryPath);

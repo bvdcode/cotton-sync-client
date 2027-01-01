@@ -220,32 +220,29 @@ namespace Cotton.Sync.Desktop.Platform
                 return null;
             }
 
+            WindowsVirtualFileDiskState? diskState = TryReadPlaceholderDiskState(syncPair, normalizedPath);
+            if (diskState is null)
+            {
+                return null;
+            }
+
             SyncStateEntry? state = await _stateStore
                 .GetAsync(syncPair.Id.ToString("D"), normalizedPath, cancellationToken)
                 .ConfigureAwait(false);
-            if (state is null || !IsTrackedVirtualFile(state))
-            {
-                return null;
-            }
-
-            string fullPath;
-            try
-            {
-                fullPath = ResolveFullPath(syncPair.LocalRootPath, normalizedPath);
-            }
-            catch (ArgumentException)
-            {
-                return null;
-            }
-            catch (NotSupportedException)
-            {
-                return null;
-            }
-
-            WindowsVirtualFileDiskState? diskState = TryReadDiskState(fullPath);
-            return diskState is null
+            return state is null || !IsTrackedVirtualFile(state)
                 ? null
-                : (normalizedPath, fullPath, state, diskState);
+                : (normalizedPath, ResolveFullPath(syncPair.LocalRootPath, normalizedPath), state, diskState);
+        }
+
+        private WindowsVirtualFileDiskState? TryReadPlaceholderDiskState(
+            SyncPairSettings syncPair,
+            string normalizedPath)
+        {
+            string? fullPath = TryResolveFullPath(syncPair.LocalRootPath, normalizedPath);
+            WindowsVirtualFileDiskState? diskState = fullPath is null ? null : TryReadDiskState(fullPath);
+            return diskState is not null && (diskState.Attributes & FileAttributes.ReparsePoint) != 0
+                ? diskState
+                : null;
         }
 
         private async Task MarkDehydratedAsync(
