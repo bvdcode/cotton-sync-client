@@ -293,12 +293,17 @@ namespace Cotton.Sync.Desktop.Platform
             SyncPairSettings syncPair,
             string? relativePath = null)
         {
-            return _placeholderInspector.GetState(syncPair, relativePath);
+            return _placeholderInspector.CreateReader(syncPair).GetState(relativePath);
         }
 
         public byte[] GetPlaceholderIdentity(SyncPairSettings syncPair, string relativePath)
         {
-            return _placeholderInspector.GetIdentity(syncPair, relativePath);
+            return _placeholderInspector.CreateReader(syncPair).GetIdentity(relativePath);
+        }
+
+        public IWindowsCloudFilesPlaceholderReader CreatePlaceholderReader(SyncPairSettings syncPair)
+        {
+            return _placeholderInspector.CreateReader(syncPair);
         }
 
         public void UpdatePlaceholderIdentity(

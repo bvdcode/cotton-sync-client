@@ -133,6 +133,7 @@ namespace Cotton.Sync.Desktop.Platform
                     syncPair.Id.ToString("D"),
                     repairPaths,
                     cancellationToken);
+            IWindowsCloudFilesPlaceholderReader placeholders = _cloudFiles.CreatePlaceholderReader(syncPair);
             await foreach (SyncStateEntry entry in entries
                                .WithCancellation(cancellationToken)
                                .ConfigureAwait(false))
@@ -144,7 +145,7 @@ namespace Cotton.Sync.Desktop.Platform
                 }
 
                 statistics.RecordCandidate();
-                bool inspectedPlaceholder = RepairTrackedEntry(syncPair, entry, statistics);
+                bool inspectedPlaceholder = RepairTrackedEntry(syncPair, entry, placeholders, statistics);
                 if (inspectedPlaceholder && statistics.CandidateCount % ProgressInterval == 0)
                 {
                     PublishProgress(
@@ -161,6 +162,7 @@ namespace Cotton.Sync.Desktop.Platform
         private bool RepairTrackedEntry(
             SyncPairSettings syncPair,
             SyncStateEntry entry,
+            IWindowsCloudFilesPlaceholderReader placeholders,
             FilePlaceholderRepairStatistics statistics)
         {
             string relativePath = SyncPath.Normalize(entry.RelativePath);
@@ -170,7 +172,7 @@ namespace Cotton.Sync.Desktop.Platform
                 return false;
             }
 
-            WindowsCloudFilesPlaceholderState? state = TryGetPlaceholderState(syncPair, relativePath);
+            WindowsCloudFilesPlaceholderState? state = TryGetPlaceholderState(placeholders, relativePath);
             if (!state.HasValue)
             {
                 statistics.RecordMissing();
@@ -188,7 +190,7 @@ namespace Cotton.Sync.Desktop.Platform
             bool repaired = false;
             if (isInSync)
             {
-                byte[] nativeIdentity = _cloudFiles.GetPlaceholderIdentity(syncPair, relativePath);
+                byte[] nativeIdentity = placeholders.GetIdentity(relativePath);
                 if (!nativeIdentity.AsSpan().SequenceEqual(entry.PlaceholderIdentity))
                 {
                     _localChangeSuppression?.SuppressProviderWrite(
@@ -220,13 +222,13 @@ namespace Cotton.Sync.Desktop.Platform
             return true;
         }
 
-        private WindowsCloudFilesPlaceholderState? TryGetPlaceholderState(
-            SyncPairSettings syncPair,
+        private static WindowsCloudFilesPlaceholderState? TryGetPlaceholderState(
+            IWindowsCloudFilesPlaceholderReader placeholders,
             string relativePath)
         {
             try
             {
-                return _cloudFiles.GetPlaceholderState(syncPair, relativePath);
+                return placeholders.GetState(relativePath);
             }
             catch (WindowsCloudFilesNativeException exception) when (exception.IsMissingPath)
             {

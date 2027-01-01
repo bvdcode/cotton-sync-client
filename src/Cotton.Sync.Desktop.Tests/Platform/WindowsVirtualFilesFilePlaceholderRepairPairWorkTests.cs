@@ -179,7 +179,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             }
         }
 
-        private class RecordingCloudFilesAdapter : IWindowsCloudFilesAdapter
+        private class RecordingCloudFilesAdapter : IWindowsCloudFilesAdapter, IWindowsCloudFilesPlaceholderReader
         {
             public Dictionary<string, WindowsCloudFilesPlaceholderState> States { get; } =
                 new(StringComparer.OrdinalIgnoreCase);
@@ -195,16 +195,19 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 
             public int SyncRootInSyncCount { get; private set; }
 
-            public WindowsCloudFilesPlaceholderState GetPlaceholderState(
-                SyncPairSettings syncPair,
-                string? relativePath = null)
+            public IWindowsCloudFilesPlaceholderReader CreatePlaceholderReader(SyncPairSettings syncPair)
+            {
+                return this;
+            }
+
+            public WindowsCloudFilesPlaceholderState GetState(string? relativePath = null)
             {
                 string path = SyncPath.Normalize(relativePath!);
                 InspectedPaths.Add(path);
                 return States[path];
             }
 
-            public byte[] GetPlaceholderIdentity(SyncPairSettings syncPair, string relativePath)
+            public byte[] GetIdentity(string relativePath)
             {
                 string path = SyncPath.Normalize(relativePath);
                 return Identities.TryGetValue(path, out byte[]? identity)

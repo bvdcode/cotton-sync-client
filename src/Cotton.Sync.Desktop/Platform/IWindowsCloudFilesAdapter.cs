@@ -128,6 +128,11 @@ namespace Cotton.Sync.Desktop.Platform
             throw new NotSupportedException("Cloud Files placeholder identity inspection is not supported by this adapter.");
         }
 
+        IWindowsCloudFilesPlaceholderReader CreatePlaceholderReader(SyncPairSettings syncPair)
+        {
+            throw new NotSupportedException("Cloud Files placeholder reading is not supported by this adapter.");
+        }
+
         void UpdatePlaceholderIdentity(
             SyncPairSettings syncPair,
             string relativePath,
