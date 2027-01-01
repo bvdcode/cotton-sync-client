@@ -197,12 +197,8 @@ namespace Cotton.Sync
                         context.RemoteFilesByPath,
                         context.DirectoryStateByPath,
                         context.FileStateByPath));
-            IReadOnlySet<string>? scopedFileDeleteKeys = context.Options.Scope.IsFull
-                ? null
-                : BuildExactScopedPathKeys(context.Options.Scope.LocalChangedPaths);
-            IReadOnlySet<string>? scopedDirectoryDeleteKeys = context.Options.Scope.IsFull
-                ? null
-                : BuildExactScopedPathKeys(context.Options.Scope.LocalChangedPaths);
+            IReadOnlySet<string>? scopedFileDeleteKeys = ScopedDeleteKeys.ForFiles(context);
+            IReadOnlySet<string>? scopedDirectoryDeleteKeys = ScopedDeleteKeys.ForDirectories(context);
             IReadOnlySet<string> scopedLocalDeletedFileKeys =
                 BuildExactScopedPathKeys(context.Options.Scope.LocalDeletedPaths);
             SyncDeleteGuard deleteGuard = BuildDeleteGuard(
