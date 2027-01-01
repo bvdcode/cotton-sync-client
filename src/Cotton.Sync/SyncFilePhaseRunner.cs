@@ -4,6 +4,7 @@
 using Cotton.Sync.Local;
 using Cotton.Sync.Remote;
 using Cotton.Sync.State;
+using Cotton.Sync.VirtualFiles;
 using Cotton.Sdk;
 using Microsoft.Extensions.Logging;
 using static Cotton.Sync.LocalUploadPolicy;
@@ -14,7 +15,11 @@ using static Cotton.Sync.SyncTransferPlanner;
 
 namespace Cotton.Sync
 {
-    internal class SyncFilePhaseRunner(SyncFileReconciler fileReconciler, ILogger logger)
+    internal class SyncFilePhaseRunner(
+        SyncFileReconciler fileReconciler,
+        InitialVirtualFilesFileBatchProcessor placeholderBatchProcessor,
+        IRemoteFilePlaceholderPopulationObserver? populationObserver,
+        ILogger logger)
     {
         public async Task<SyncFilePhaseResult> RunAsync(
             SyncRunContext context,
@@ -33,13 +38,123 @@ namespace Cotton.Sync
             IReadOnlyDictionary<SyncRunProgressStage, int> fileCountsByStage = CountFileRunProgressStages(
                 context,
                 pathKeys);
+            List<string> newPlaceholderKeys = [];
             foreach (string key in pathKeys)
             {
+                if (NeedsOnlyNewPlaceholder(context, key))
+                {
+                    newPlaceholderKeys.Add(key);
+                    continue;
+                }
+
                 await ReconcileSyncFileAsync(context, deletePlan, progress, fileCountsByStage, pathKeys.Count, key)
                     .ConfigureAwait(false);
             }
 
+            await CreateNewPlaceholdersAsync(context, progress, fileCountsByStage, pathKeys.Count, newPlaceholderKeys)
+                .ConfigureAwait(false);
+
             return new SyncFilePhaseResult(pathKeys, progress.FilesCompleted, plannedTransferBytesTotal);
+        }
+
+        private bool NeedsOnlyNewPlaceholder(SyncRunContext context, string pathKey)
+        {
+            return placeholderBatchProcessor.SupportsBatchWriting
+                && context.SyncPair.MaterializationMode == SyncPairMaterializationMode.WindowsVirtualFiles
+                && context.RemoteFilesByPath.ContainsKey(pathKey)
+                && !context.FileStateByPath.ContainsKey(pathKey)
+                && (!context.LocalFilesByPath.TryGetValue(pathKey, out LocalFileSnapshot? local)
+                    || local.IsCloudFilesOnlineOnlyPlaceholder);
+        }
+
+        private async Task CreateNewPlaceholdersAsync(
+            SyncRunContext context,
+            SyncFileReconciliationProgress progress,
+            IReadOnlyDictionary<SyncRunProgressStage, int> fileCountsByStage,
+            int fileCount,
+            IReadOnlyCollection<string> pathKeys)
+        {
+            if (pathKeys.Count == 0)
+            {
+                return;
+            }
+
+            SyncRunOptions options = context.Options;
+            List<SyncStateEntry> pendingStates = [];
+            using IDisposable? providerWriteBurst = populationObserver
+                ?.BeginPopulation(context.SyncPair.SyncPairId, context.SyncPair.LocalRootPath);
+            try
+            {
+                foreach (string[] keys in pathKeys.Chunk(
+                             options.InitialVirtualFilesPlaceholderBatchSize * options.InitialVirtualFilesPlaceholderConcurrency))
+                {
+                    context.CancellationToken.ThrowIfCancellationRequested();
+                    IReadOnlyList<InitialVirtualFilesFileWorkResult>[] batchResults = await Task.WhenAll(keys
+                            .Select(key => context.RemoteFilesByPath[key])
+                            .Where(remote => !context.Result.IsLocalPathDeferred(remote.RelativePath))
+                            .Chunk(options.InitialVirtualFilesPlaceholderBatchSize)
+                            .Select(batch => placeholderBatchProcessor.ProcessBatchAsync(
+                                context.SyncPair,
+                                options,
+                                batch,
+                                context.CancellationToken)))
+                        .ConfigureAwait(false);
+                    foreach (InitialVirtualFilesFileWorkResult workResult in batchResults.SelectMany(static batch => batch))
+                    {
+                        if (workResult.State is not null)
+                        {
+                            pendingStates.Add(workResult.State);
+                        }
+
+                        SyncActivityReporter.ReportActivity(
+                            context.Result,
+                            options,
+                            workResult.ActivityKind,
+                            workResult.RelativePath,
+                            workResult.Details,
+                            workResult.RequiresUserAction);
+                    }
+
+                    if (pendingStates.Count >= options.InitialVirtualFilesStateBatchSize)
+                    {
+                        await placeholderBatchProcessor.FlushInitialVirtualFilesStateBatchAsync(
+                                pendingStates,
+                                context.CancellationToken)
+                            .ConfigureAwait(false);
+                    }
+
+                    await CompleteNewPlaceholdersAsync(context, progress, fileCountsByStage, fileCount, keys)
+                        .ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                await placeholderBatchProcessor.FlushInitialVirtualFilesStateBatchAsync(pendingStates, CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+        }
+
+        private static async Task CompleteNewPlaceholdersAsync(
+            SyncRunContext context,
+            SyncFileReconciliationProgress progress,
+            IReadOnlyDictionary<SyncRunProgressStage, int> fileCountsByStage,
+            int fileCount,
+            IEnumerable<string> pathKeys)
+        {
+            foreach (string pathKey in pathKeys)
+            {
+                RemoteFileSnapshot remote = context.RemoteFilesByPath[pathKey];
+                context.LocalFilesByPath.TryGetValue(pathKey, out LocalFileSnapshot? local);
+                SyncRunProgressStage stage = ResolveFileRunProgressStage(context.SyncPair, local, remote, state: null);
+                progress.CompleteFile(stage, Estimate(context.SyncPair, local, remote, state: null).TransferBytes);
+                ReportSyncFileProgress(context, progress, stage, fileCountsByStage[stage], remote.RelativePath);
+                await YieldAfterLargeBatchAsync(
+                        context.Options,
+                        progress.FilesCompleted,
+                        fileCount,
+                        context.CancellationToken)
+                    .ConfigureAwait(false);
+            }
         }
 
         private async Task ReconcileSyncFileAsync(

@@ -24,6 +24,21 @@ namespace Cotton.Sync
     {
         public async Task ReconcileWithoutBaselineAsync(DirectoryReconciliationContext context)
         {
+            List<SyncStateEntry> pendingStates = [];
+            try
+            {
+                await ReconcileEachWithoutBaselineAsync(context, pendingStates).ConfigureAwait(false);
+            }
+            finally
+            {
+                await stateStore.UpsertManyAsync(pendingStates, CancellationToken.None).ConfigureAwait(false);
+            }
+        }
+
+        private async Task ReconcileEachWithoutBaselineAsync(
+            DirectoryReconciliationContext context,
+            List<SyncStateEntry> pendingStates)
+        {
             int foldersCompleted = 0;
             DateTime? lastDirectoryRunProgressReportedAtUtc = null;
             foreach (string key in context.PathKeys)
@@ -36,7 +51,12 @@ namespace Cotton.Sync
                 ReportProgress(context, foldersCompleted, relativePath, ref lastDirectoryRunProgressReportedAtUtc);
                 if (state is null)
                 {
-                    await ReconcileWithoutBaselineAsync(context, relativePath, local, remote).ConfigureAwait(false);
+                    await ReconcileWithoutBaselineAsync(context, pendingStates, relativePath, local, remote).ConfigureAwait(false);
+                    if (pendingStates.Count >= context.Options.InitialVirtualFilesStateBatchSize)
+                    {
+                        await stateStore.UpsertManyAsync(pendingStates, context.CancellationToken).ConfigureAwait(false);
+                        pendingStates.Clear();
+                    }
                 }
 
                 foldersCompleted++;
@@ -94,6 +114,7 @@ namespace Cotton.Sync
 
         private async Task ReconcileWithoutBaselineAsync(
             DirectoryReconciliationContext context,
+            List<SyncStateEntry> pendingStates,
             string relativePath,
             LocalDirectorySnapshot? local,
             RemoteDirectorySnapshot? remote)
@@ -111,10 +132,7 @@ namespace Cotton.Sync
                         remote.Node,
                         context.CancellationToken)
                     .ConfigureAwait(false);
-                await stateStore.UpsertAsync(
-                        BuildDirectoryBaseline(context.SyncPair, relativePath, remote.Node),
-                        context.CancellationToken)
-                    .ConfigureAwait(false);
+                pendingStates.Add(BuildDirectoryBaseline(context.SyncPair, relativePath, remote.Node));
                 SyncActivityReporter.Record(
                     context.Result,
                     context.Options,
@@ -134,10 +152,7 @@ namespace Cotton.Sync
                 return;
             }
 
-            await stateStore.UpsertAsync(
-                    BuildDirectoryBaseline(context.SyncPair, relativePath, remote.Node),
-                    context.CancellationToken)
-                .ConfigureAwait(false);
+            pendingStates.Add(BuildDirectoryBaseline(context.SyncPair, relativePath, remote.Node));
         }
 
         private async Task CreateRemoteDirectoryWithoutBaselineAsync(
