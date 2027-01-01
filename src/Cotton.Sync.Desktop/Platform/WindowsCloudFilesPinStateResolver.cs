@@ -9,7 +9,9 @@ namespace Cotton.Sync.Desktop.Platform
         private const int FileAttributeUnpinned = 0x00100000;
         private const int FileAttributeRecallOnDataAccess = 0x00400000;
 
-        public bool IsPinned(string path) => HasRawAttribute(readFileAttributes(path), FileAttributePinned);
+        public bool IsPinned(string path) => HasPinnedAttribute(readFileAttributes(path));
+
+        public static bool HasPinnedAttribute(FileAttributes attributes) => HasRawAttribute(attributes, FileAttributePinned);
 
         public bool IsAwaitingHydration(string path, WindowsCloudFilesPlaceholderState state)
         {

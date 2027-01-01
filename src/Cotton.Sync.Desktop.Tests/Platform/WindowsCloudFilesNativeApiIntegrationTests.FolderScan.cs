@@ -54,6 +54,15 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 
                 LocalTreeLookupSnapshot second = await scanner.ScanTreeMetadataLookupsAsync(root, progress: null);
                 AssertMatchesDisk(second, root, expectedCloudSize: 34_567);
+
+                string cloudPath = Path.Combine(root, "cloud.bin");
+                Assert.That(new WindowsPinnedFileListing().MayBePinned(cloudPath), Is.False);
+                nativeApi.SetPinState(cloudPath, WindowsCloudFilesPinState.Pinned);
+                Assert.That(new WindowsPinnedFileListing().MayBePinned(cloudPath), Is.True);
+                nativeApi.SetPinState(cloudPath, WindowsCloudFilesPinState.Unspecified);
+                Assert.That(new WindowsPinnedFileListing().MayBePinned(cloudPath), Is.False);
+                File.SetAttributes(cloudPath, File.GetAttributes(cloudPath) | (FileAttributes)0x00080000);
+                Assert.That(new WindowsPinnedFileListing().MayBePinned(cloudPath), Is.True);
             }
             finally
             {

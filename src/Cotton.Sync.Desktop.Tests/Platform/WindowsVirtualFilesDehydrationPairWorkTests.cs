@@ -22,10 +22,12 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             IWindowsCloudFilesDiagnostics? diagnostics = null,
             Func<string, WindowsVirtualFileDiskState?>? readDiskState = null,
             ILocalChangeSuppression? localChangeSuppression = null,
-            IAppRunProgressPublisher? runProgressPublisher = null)
+            IAppRunProgressPublisher? runProgressPublisher = null,
+            Func<string, bool>? mayBePinned = null)
         {
             return new(inner, stateStore, cloudFiles, cloudFiles, contentHasher, diagnostics,
-                readDiskState, localChangeSuppression, runProgressPublisher);
+                readDiskState, localChangeSuppression, runProgressPublisher,
+                createPinnedFileFilter: () => mayBePinned ?? (static _ => true));
         }
 
         private const int FileAttributePinned = 0x00080000;

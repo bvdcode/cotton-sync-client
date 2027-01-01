@@ -26,6 +26,7 @@ namespace Cotton.Sync.Desktop.Platform
             HashSet<string> completedDirectoryKeys = new(StringComparer.OrdinalIgnoreCase);
             HashSet<string> pendingDirectoryKeys = new(StringComparer.OrdinalIgnoreCase);
             HashSet<string> failedDirectoryKeys = new(StringComparer.OrdinalIgnoreCase);
+            Func<string, bool> mayBePinned = _createPinnedFileFilter();
             int hydratedFiles = 0;
             int alreadyHydratedFiles = 0;
 
@@ -49,6 +50,7 @@ namespace Cotton.Sync.Desktop.Platform
                                 directoryEntries,
                                 completedDirectoryKeys,
                                 pendingDirectoryKeys,
+                                mayBePinned,
                                 recoverPinnedFiles,
                                 cancellationToken)
                             .ConfigureAwait(false);
@@ -101,6 +103,7 @@ namespace Cotton.Sync.Desktop.Platform
             IDictionary<string, SyncStateEntry> directoryEntries,
             ISet<string> completedDirectoryKeys,
             ISet<string> pendingDirectoryKeys,
+            Func<string, bool> mayBePinned,
             bool recoverPinnedFiles,
             CancellationToken cancellationToken)
         {
@@ -122,6 +125,11 @@ namespace Cotton.Sync.Desktop.Platform
             }
 
             string filePath = ResolveFullPath(syncPair.LocalRootPath, entry.RelativePath);
+            if (entry.PlaceholderHydrationState != SyncPlaceholderHydrationState.Hydrated && !mayBePinned(filePath))
+            {
+                return WindowsVirtualFilesAvailabilityRecoveryOutcome.Ignored;
+            }
+
             WindowsVirtualFileDiskState? fileState = TryReadDiskState(filePath);
             if (fileState is null)
             {

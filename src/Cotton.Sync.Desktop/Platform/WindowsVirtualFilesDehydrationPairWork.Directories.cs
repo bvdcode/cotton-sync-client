@@ -380,14 +380,6 @@ namespace Cotton.Sync.Desktop.Platform
                 return false;
             }
 
-            SyncStateEntry? state = await _stateStore
-                .GetAsync(syncPair.Id.ToString("D"), normalizedPath, cancellationToken)
-                .ConfigureAwait(false);
-            if (!IsTrackedVirtualDirectory(state))
-            {
-                return false;
-            }
-
             string fullPath;
             try
             {
@@ -404,6 +396,14 @@ namespace Cotton.Sync.Desktop.Platform
 
             WindowsVirtualFileDiskState? diskState = TryReadDiskState(fullPath);
             if (diskState is null || !IsManualFreeUpSpaceDirectoryCandidate(diskState.Attributes))
+            {
+                return false;
+            }
+
+            SyncStateEntry? state = await _stateStore
+                .GetAsync(syncPair.Id.ToString("D"), normalizedPath, cancellationToken)
+                .ConfigureAwait(false);
+            if (!IsTrackedVirtualDirectory(state))
             {
                 return false;
             }

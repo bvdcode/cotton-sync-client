@@ -21,7 +21,8 @@ namespace Cotton.Sync.Desktop.Platform
         IWindowsCloudFilesDiagnostics? diagnostics = null,
         Func<string, WindowsVirtualFileDiskState?>? readDiskState = null,
         ILocalChangeSuppression? localChangeSuppression = null,
-        IAppRunProgressPublisher? runProgressPublisher = null) : ISyncPairWork
+        IAppRunProgressPublisher? runProgressPublisher = null,
+        Func<Func<string, bool>>? createPinnedFileFilter = null) : ISyncPairWork
     {
         private const int AvailabilityStateWriteBatchSize = 128;
         private const int FileAttributePinned = 0x00080000;
@@ -37,6 +38,8 @@ namespace Cotton.Sync.Desktop.Platform
         private readonly ILocalChangeSuppression? _localChangeSuppression = localChangeSuppression;
         private readonly IAppRunProgressPublisher? _runProgressPublisher = runProgressPublisher;
         private readonly Func<string, WindowsVirtualFileDiskState?> _readDiskState = readDiskState ?? ReadDiskState;
+        private readonly Func<Func<string, bool>> _createPinnedFileFilter = createPinnedFileFilter
+            ?? (static () => new WindowsPinnedFileListing().MayBePinned);
         private readonly ConcurrentDictionary<Guid, byte> _availabilityRecoveryCompleted = new();
 
         public Task RunOnceAsync(SyncPairSettings syncPair, CancellationToken cancellationToken = default)

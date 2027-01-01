@@ -60,6 +60,39 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         }
 
         [Test]
+        public async Task RunOnceAsync_RecoveryOpensOnlyPinnedAndDownloadedFiles()
+        {
+            SyncPairSettings pair = CreateVirtualFilesPair();
+            FakeSyncStateStore store = new();
+            store.UpsertEntry(CreatePlaceholderState(pair, "pinned.mp3"));
+            store.UpsertEntry(CreatePlaceholderState(pair, "online-only.mp3"));
+            SyncStateEntry downloaded = CreatePlaceholderState(pair, "downloaded.mp3");
+            downloaded.PlaceholderHydrationState = SyncPlaceholderHydrationState.Hydrated;
+            store.UpsertEntry(downloaded);
+            FakeCloudFilesAdapter cloudFiles = new();
+            List<string> opened = [];
+            WindowsVirtualFilesDehydrationPairWork work = CreateWork(
+                new RecordingSyncPairWork(), store, cloudFiles, new FakeContentHasher("remote-hash"),
+                readDiskState: path =>
+                {
+                    opened.Add(Path.GetFileName(path));
+                    return cloudFiles.HydratedPaths.Contains(Path.GetFileName(path))
+                        ? CreatePinnedHydratedDiskState()
+                        : CreatePinnedRemoteOnlyDiskState();
+                },
+                mayBePinned: static path => path.EndsWith("pinned.mp3", StringComparison.Ordinal));
+
+            await work.RunOnceAsync(pair, SyncRunRequest.ForFull(SyncRunCause.Periodic));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(opened, Does.Contain("pinned.mp3").And.Contain("downloaded.mp3"));
+                Assert.That(opened, Does.Not.Contain("online-only.mp3"));
+                Assert.That(cloudFiles.HydratedPaths, Does.Contain("pinned.mp3"));
+            });
+        }
+
+        [Test]
         public async Task RunOnceAsync_RecoveryCreatesCloudIdentityForRegularParentOfHydratedFile()
         {
             SyncPairSettings pair = CreateVirtualFilesPair();
