@@ -34,7 +34,7 @@ namespace Cotton.Sync.Tests
 
             SyncRunResult result = await engine.RunOnceAsync(
                 Pair(SyncPairMaterializationMode.WindowsVirtualFiles),
-                new SyncRunOptions { RestoreMissingRemoteOnlyPlaceholders = true });
+                new SyncRunOptions { RestoreUnexpectedlyMissingItems = true });
 
             SyncStateEntry? entry = await stateStore.GetAsync("pair-a", "placeholder-deleted.txt");
             Assert.Multiple(() =>

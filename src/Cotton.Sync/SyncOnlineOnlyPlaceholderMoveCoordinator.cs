@@ -49,7 +49,7 @@ namespace Cotton.Sync
             IReadOnlyList<OnlineOnlyPlaceholderMoveTarget> targets = FindOnlineOnlyPlaceholderMoveTargets(context);
             RecordDeferredExcludedPlaceholderMoves(context, fileIdReader, excludedKeys, targets);
             if (sources.Count == 0
-                || (targets.Count == 0 && options.RestoreMissingRemoteOnlyPlaceholders))
+                || (targets.Count == 0 && options.RestoreUnexpectedlyMissingItems))
             {
                 return;
             }

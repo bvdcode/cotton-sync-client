@@ -163,7 +163,7 @@ namespace Cotton.Sync.App.Tests.Runners
                 Assert.That(engine.LastOptions, Is.Not.Null);
                 Assert.That(engine.LastOptions!.Scope.IsFull, Is.True);
                 Assert.That(engine.LastOptions.InspectLocalTreeBeforeStreaming, Is.True);
-                Assert.That(engine.LastOptions.RestoreMissingRemoteOnlyPlaceholders, Is.True);
+                Assert.That(engine.LastOptions.RestoreUnexpectedlyMissingItems, Is.True);
             });
         }
 
@@ -184,7 +184,7 @@ namespace Cotton.Sync.App.Tests.Runners
                 Assert.That(engine.LastOptions, Is.Not.Null);
                 Assert.That(engine.LastOptions!.Scope.IsFull, Is.True);
                 Assert.That(engine.LastOptions.AllowInitialVirtualFilesStreaming, Is.True);
-                Assert.That(engine.LastOptions.RestoreMissingRemoteOnlyPlaceholders, Is.True);
+                Assert.That(engine.LastOptions.RestoreUnexpectedlyMissingItems, Is.True);
             });
         }
 
@@ -309,10 +309,10 @@ namespace Cotton.Sync.App.Tests.Runners
             {
                 Assert.That(engine.RunOnceCallCount, Is.EqualTo(2));
                 Assert.That(delays, Is.EqualTo(new[] { TimeSpan.FromSeconds(2) }));
-                Assert.That(engine.OptionsHistory[0]?.RestoreMissingRemoteOnlyPlaceholders, Is.True);
+                Assert.That(engine.OptionsHistory[0]?.RestoreUnexpectedlyMissingItems, Is.True);
                 Assert.That(engine.OptionsHistory[1]?.Scope.IsFull, Is.False);
                 Assert.That(engine.OptionsHistory[1]?.Scope.LocalChangedPaths, Is.EqualTo(new[] { "Docs/report.txt" }));
-                Assert.That(engine.OptionsHistory[1]?.RestoreMissingRemoteOnlyPlaceholders, Is.False);
+                Assert.That(engine.OptionsHistory[1]?.RestoreUnexpectedlyMissingItems, Is.False);
             });
         }
 

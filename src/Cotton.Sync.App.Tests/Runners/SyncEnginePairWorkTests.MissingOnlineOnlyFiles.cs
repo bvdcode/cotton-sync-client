@@ -72,7 +72,7 @@ namespace Cotton.Sync.App.Tests.Runners
                 Assert.That(options.Scope.LocalDeletedPaths, Is.Empty);
                 Assert.That(options.Scope.LocalRenames, Is.Empty);
                 Assert.That(options.AllowInitialVirtualFilesStreaming, Is.False);
-                Assert.That(options.RestoreMissingRemoteOnlyPlaceholders, Is.False);
+                Assert.That(options.RestoreUnexpectedlyMissingItems, Is.False);
                 Assert.That(options.ApprovedRemoteDeletePlan, Is.Null);
             });
         }

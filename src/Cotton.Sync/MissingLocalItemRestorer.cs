@@ -72,12 +72,24 @@ namespace Cotton.Sync
                 .Where(state => !localByPath.ContainsKey(state.Key)
                     && remoteByPath.ContainsKey(state.Key)
                     && !context.Result.IsLocalPathDeferred(state.Value.RelativePath)
-                    && (context.Options.Scope.IsFull
-                        || changedKeys.Contains(state.Key)
-                        || IsInsideDeletedPath(state.Key, deletedKeys)))
+                    && ShouldRestore(context.Options, state.Key, changedKeys, deletedKeys))
                 .Select(static state => state.Key)
                 .OrderBy(static key => key, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
+        }
+
+        private static bool ShouldRestore(
+            SyncRunOptions options,
+            string key,
+            IReadOnlySet<string> changedKeys,
+            IReadOnlySet<string> deletedKeys)
+        {
+            if (!options.RestoreMissingLocalFiles)
+            {
+                return options.Scope.IsFull && !IsInsideDeletedPath(key, deletedKeys);
+            }
+
+            return options.Scope.IsFull || changedKeys.Contains(key) || IsInsideDeletedPath(key, deletedKeys);
         }
 
         private static bool IsInsideDeletedPath(string key, IReadOnlySet<string> deletedKeys)

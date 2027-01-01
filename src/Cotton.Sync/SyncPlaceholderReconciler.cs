@@ -93,7 +93,7 @@ namespace Cotton.Sync
                 return;
             }
 
-            if (remoteChanged || context.Options.RestoreMissingRemoteOnlyPlaceholders)
+            if (remoteChanged)
             {
                 await fileMaterializer.MaterializeAsync(
                         context.SyncPair,

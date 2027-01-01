@@ -24,7 +24,7 @@ namespace Cotton.Sync.Tests
                 new SyncRunOptions
                 {
                     Scope = SyncRunScope.ForFull([relativePath], [relativePath], []),
-                    RestoreMissingRemoteOnlyPlaceholders = true,
+                    RestoreUnexpectedlyMissingItems = true,
                 });
 
             Assert.Multiple(() =>

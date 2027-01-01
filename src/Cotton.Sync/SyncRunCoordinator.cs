@@ -145,7 +145,7 @@ namespace Cotton.Sync
                     context.FileStateByPath,
                     context.CancellationToken)
                 .ConfigureAwait(false);
-            if (context.Options.RestoreMissingLocalFiles)
+            if (context.Options.RestoreMissingLocalFiles || context.Options.RestoreUnexpectedlyMissingItems)
             {
                 await missingLocalItemRestorer.RestoreAsync(context).ConfigureAwait(false);
             }

@@ -27,7 +27,7 @@ namespace Cotton.Sync.Tests
             SyncRunOptions recheck = new()
             {
                 Scope = SyncRunScope.ForMissingOnlineOnlyFiles(first.MissingOnlineOnlyPaths),
-                RestoreMissingRemoteOnlyPlaceholders = true,
+                RestoreUnexpectedlyMissingItems = true,
                 DeleteRemotePermanently = true,
             };
             SyncRunResult unresolved = await engine.RunOnceAsync(pair, recheck);
@@ -85,7 +85,7 @@ namespace Cotton.Sync.Tests
 
             SyncRunResult result = await engine.RunOnceAsync(
                 Pair(SyncPairMaterializationMode.WindowsVirtualFiles),
-                new SyncRunOptions { RestoreMissingRemoteOnlyPlaceholders = true });
+                new SyncRunOptions { RestoreUnexpectedlyMissingItems = true });
 
             string[] expectedDeferred = hasUnidentifiedPlaceholder ? [path] : [];
             string[] expectedRestored = hasUnidentifiedPlaceholder ? [] : [path];
@@ -94,6 +94,37 @@ namespace Cotton.Sync.Tests
                 Assert.That(result.DeferredLocalPaths, Is.EqualTo(expectedDeferred));
                 Assert.That(writer.Requests.Select(request => request.RelativePath), Is.EqualTo(expectedRestored));
                 Assert.That(files.Deletes, Is.Empty);
+                Assert.That(files.Uploads, Is.Empty);
+            });
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task MissingHydratedFile_RecoveryRestoresUnlessDeletionWasObserved(bool deletionObserved)
+        {
+            const string path = "opened.mp4";
+            NodeFileManifestDto remote = RemoteFile(path, HashText("video"), sizeBytes: 1024);
+            SqliteSyncStateStore store = new(_databasePath);
+            await InsertBaselineAsync(store, path, remote.ContentHash!, remote, remote.SizeBytes);
+            IdentifiedPlaceholderWriter writer = new(new Dictionary<string, Guid>());
+            FakeRemoteFileSynchronizer files = new();
+            SyncEngine engine = new(new FakeLocalFileScanner(), new PathOnlyRemoteTreeCrawler(RemoteTree(remote)), files, store,
+                remoteFilePlaceholderWriter: writer);
+            string[] deletedPaths = deletionObserved ? [path] : [];
+
+            await engine.RunOnceAsync(
+                Pair(SyncPairMaterializationMode.WindowsVirtualFiles),
+                new SyncRunOptions
+                {
+                    Scope = SyncRunScope.ForFull(deletedPaths, deletedPaths, []),
+                    RestoreUnexpectedlyMissingItems = true,
+                });
+
+            string[] expectedRestored = deletionObserved ? [] : [path];
+            Assert.Multiple(() =>
+            {
+                Assert.That(writer.Requests.Select(request => request.RelativePath), Is.EqualTo(expectedRestored));
+                Assert.That(files.Deletes, Has.Count.EqualTo(deletedPaths.Length));
                 Assert.That(files.Uploads, Is.Empty);
             });
         }

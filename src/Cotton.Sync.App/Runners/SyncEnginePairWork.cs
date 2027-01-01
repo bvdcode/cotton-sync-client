@@ -182,7 +182,7 @@ namespace Cotton.Sync.App.Runners
                 RemoteChanges = request.RemoteChanges,
                 AllowInitialVirtualFilesStreaming = allowInitialVirtualFilesStreaming,
                 InspectLocalTreeBeforeStreaming = isInitialPopulation,
-                RestoreMissingRemoteOnlyPlaceholders = isInitialPopulation,
+                RestoreUnexpectedlyMissingItems = isInitialPopulation,
                 ActivityProgress = _activityPublisher is null ? null : new AppActivityProgressReporter(syncPair.Id, _activityPublisher),
                 TransferProgress = transferProgressReporter,
                 RunProgress = runProgressReporter,

@@ -100,9 +100,9 @@ namespace Cotton.Sync
 
         /// <summary>
         /// Gets or sets a value indicating whether a full Windows virtual-files recovery pass restores tracked
-        /// online-only placeholders that are missing from disk.
+        /// items that are missing from disk without an observed local deletion.
         /// </summary>
-        public bool RestoreMissingRemoteOnlyPlaceholders { get; set; }
+        public bool RestoreUnexpectedlyMissingItems { get; set; }
 
         /// <summary>
         /// Gets or sets the optional live activity reporter used by UI and CLI clients.
