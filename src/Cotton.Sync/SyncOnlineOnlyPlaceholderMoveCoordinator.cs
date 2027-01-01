@@ -7,6 +7,7 @@ using Cotton.Sync.Remote;
 using Cotton.Sync.State;
 using Cotton.Sync.VirtualFiles;
 using static Cotton.Sync.RemoteSyncErrorClassifier;
+using static Cotton.Sync.SyncBaselineFactory;
 using static Cotton.Sync.SyncFileStateEvaluator;
 using static Cotton.Sync.SyncPathOperations;
 
@@ -288,7 +289,17 @@ namespace Cotton.Sync
 
             string sourcePath = match.SourceState.RelativePath;
             string targetPath = match.Local.RelativePath;
-            SyncStateEntry? targetState = await fileMaterializer.CreatePlaceholderStateAsync(
+            bool movedAgain = fileIdReader is not null
+                && fileIdReader.ReadFileId(context.SyncPair, targetPath) != moved.Id;
+            SyncStateEntry? targetState = movedAgain
+                ? BuildPlaceholderBaseline(
+                    context.SyncPair,
+                    targetPath,
+                    moved,
+                    new RemoteFilePlaceholderResult(
+                        match.SourceState.PlaceholderIdentity,
+                        match.SourceState.PlaceholderHydrationState))
+                : await fileMaterializer.CreatePlaceholderStateAsync(
                     context.SyncPair,
                     context.Options,
                     targetPath,

@@ -179,6 +179,53 @@ namespace Cotton.Sync.Tests
         }
 
         [Test]
+        public async Task RunOnceAsync_OnlineOnlyFileMovedAgainDuringTheRemoteMoveIsNotRecreated()
+        {
+            const string oldPath = "Archive/lesson.pdf";
+            const string nextPath = "Books/lesson.pdf";
+            const string finalPath = "Notes/lesson.pdf";
+            NodeFileManifestDto remote = RemoteFile(oldPath, HashText("lesson"));
+            LocalFileSnapshot next = CloudFilesPlaceholderLocal(nextPath, remote.SizeBytes);
+            next.LastWriteUtc = remote.UpdatedAt;
+            Dictionary<string, Guid> ids = new() { [nextPath] = remote.Id };
+            FakeRemoteFileSynchronizer files = new()
+            {
+                AfterMove = () =>
+                {
+                    ids.Remove(nextPath);
+                    ids[finalPath] = remote.Id;
+                },
+            };
+            SqliteSyncStateStore store = new(_databasePath);
+            await InsertPlaceholderBaselineAsync(store, oldPath, remote);
+            IdentifiedPlaceholderWriter writer = new(ids);
+            SyncEngine engine = new(
+                new FakeLocalFileScanner(next),
+                new DescendantPathRemoteTreeCrawler(RemoteTree(remote)),
+                files,
+                store,
+                remoteFilePlaceholderWriter: writer);
+
+            await engine.RunOnceAsync(
+                Pair(SyncPairMaterializationMode.WindowsVirtualFiles),
+                new SyncRunOptions
+                {
+                    Scope = SyncRunScope.ForLocalChangedPaths([oldPath, nextPath], [oldPath]),
+                });
+
+            IReadOnlyList<SyncStateEntry> entries = await store.LoadPairAsync("pair-a");
+            Assert.Multiple(() =>
+            {
+                Assert.That(writer.Requests, Is.Empty);
+                Assert.That(files.Deletes, Is.Empty);
+                Assert.That(files.Moves.Select(move => move.RelativePath), Is.EqualTo(new[] { nextPath }));
+                Assert.That(entries.Select(entry => (entry.RelativePath, entry.RemoteFileId)),
+                    Is.EqualTo(new[] { (nextPath, (Guid?)remote.Id) }));
+                Assert.That(entries[0].PlaceholderIdentity, Is.Not.Empty);
+            });
+        }
+
+        [Test]
         public async Task RunOnceAsync_OnlineOnlyMoveDoesNotAdoptForeignPlaceholderIdentity()
         {
             const string oldPath = "Archive/lesson.pdf";

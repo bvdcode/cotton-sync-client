@@ -69,6 +69,8 @@ namespace Cotton.Sync.Tests
 
             public Action<Guid>? BeforeDownload { get; set; }
 
+            public Action? AfterMove { get; set; }
+
             public Task<NodeFileManifestDto> UploadFileAsync(
                 Guid rootNodeId,
                 string relativePath,
@@ -214,6 +216,7 @@ namespace Cotton.Sync.Tests
                     Metadata = new Dictionary<string, string> { ["relativePath"] = normalizedPath },
                 };
                 Moves.Add(new MoveCall(rootNodeId, normalizedPath, existingRemoteFile, moved));
+                AfterMove?.Invoke();
                 return Task.FromResult(moved);
             }
 
