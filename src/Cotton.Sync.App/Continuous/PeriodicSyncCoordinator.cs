@@ -92,7 +92,8 @@ namespace Cotton.Sync.App.Continuous
                 await StopCoreAsync(cancellationToken).ConfigureAwait(false);
                 _nextSafetyReconcileAt = _timeProvider.GetUtcNow().Add(_safetyReconcileInterval);
                 _lifetime = new CancellationTokenSource();
-                _runner = RunLoopAsync(_lifetime.Token);
+                CancellationToken lifetimeToken = _lifetime.Token;
+                _runner = Task.Run(() => RunLoopAsync(lifetimeToken), lifetimeToken);
             }
             finally
             {

@@ -31,6 +31,28 @@ namespace Cotton.Sync.App.Tests.Continuous
         }
 
         [Test]
+        public async Task StartAsync_DoesNotWaitForFirstCheck()
+        {
+            using ManualResetEventSlim firstCheckMayFinish = new();
+            FakeSyncSupervisor supervisor = new() { SyncAllGate = firstCheckMayFinish };
+            PeriodicSyncCoordinator coordinator = new(supervisor, TimeSpan.FromMinutes(10), runImmediately: true);
+
+            Task start = Task.Run(() => coordinator.StartAsync());
+            try
+            {
+                await start.WaitAsync(TestTimeouts.Completion);
+            }
+            finally
+            {
+                firstCheckMayFinish.Set();
+            }
+
+            bool observed = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
+            await coordinator.StopAsync();
+            Assert.That(observed, Is.True);
+        }
+
+        [Test]
         public async Task PeriodicTick_RequestsSyncAll()
         {
             FakeSyncSupervisor supervisor = new FakeSyncSupervisor();
@@ -177,6 +199,8 @@ namespace Cotton.Sync.App.Tests.Continuous
 
             public Queue<Exception> SyncAllFailures { get; } = [];
 
+            public ManualResetEventSlim? SyncAllGate { get; init; }
+
             public int? FailureCallNumber { get; init; }
 
             public List<SyncRunRequest> SyncAllRequests { get; } = [];
@@ -250,6 +274,7 @@ namespace Cotton.Sync.App.Tests.Continuous
             {
                 LastSyncAllRequest = request;
                 SyncAllRequests.Add(request);
+                SyncAllGate?.Wait(cancellationToken);
                 return SyncAllAsync(cancellationToken);
             }
 

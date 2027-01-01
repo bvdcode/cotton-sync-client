@@ -320,17 +320,15 @@ namespace Cotton.Sync.Desktop.Platform
 
         private static WindowsVirtualFileDiskState? ReadDiskState(string fullPath)
         {
-            if (File.Exists(fullPath))
+            FileInfo file = new(fullPath);
+            if (file.Exists)
             {
-                FileInfo file = new(fullPath);
-                file.Refresh();
                 return new WindowsVirtualFileDiskState(file.Attributes, file.Length, file.LastWriteTimeUtc);
             }
 
-            if (Directory.Exists(fullPath))
+            DirectoryInfo directory = new(fullPath);
+            if (directory.Exists)
             {
-                DirectoryInfo directory = new(fullPath);
-                directory.Refresh();
                 return new WindowsVirtualFileDiskState(directory.Attributes, 0, directory.LastWriteTimeUtc);
             }
 
