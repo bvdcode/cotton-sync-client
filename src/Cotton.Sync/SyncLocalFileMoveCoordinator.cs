@@ -53,12 +53,6 @@ namespace Cotton.Sync
                         result,
                         cancellationToken)
                     .ConfigureAwait(false);
-            DeferMovesWithUnavailableTargets(result, moveSources, localByPath, remoteByPath, stateByPath);
-            if (candidates.Count == 0)
-            {
-                return;
-            }
-
             foreach (KeyValuePair<string, SyncStateEntry> source in moveSources)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -88,6 +82,8 @@ namespace Cotton.Sync
                     stateByPath,
                     cancellationToken).ConfigureAwait(false);
             }
+
+            DeferMovesWithUnavailableTargets(result, moveSources, localByPath, remoteByPath, stateByPath);
         }
 
         private static void DeferMovesWithUnavailableTargets(
