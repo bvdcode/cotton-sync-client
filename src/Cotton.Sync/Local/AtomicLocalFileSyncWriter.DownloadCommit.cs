@@ -21,6 +21,26 @@ namespace Cotton.Sync.Local
             }
         }
 
+        private async Task<string?> FindConflictPathAsync(
+            string fullRoot,
+            string targetPath,
+            string normalizedPath,
+            string expectedLocalContentHash,
+            CancellationToken cancellationToken)
+        {
+            if (Directory.Exists(targetPath))
+            {
+                throw new LocalFileUnavailableException(normalizedPath, targetPath, "a folder replaced the file before its download was applied.");
+            }
+
+            string contentHash = await LocalFileContentHasher.ComputeAsync(
+                    targetPath, normalizedPath, progress: null, totalBytes: null, cancellationToken)
+                .ConfigureAwait(false);
+            return string.Equals(contentHash, expectedLocalContentHash, StringComparison.OrdinalIgnoreCase)
+                ? null
+                : CreateConflictRelativePath(fullRoot, normalizedPath, DateTime.UtcNow);
+        }
+
         private static void ReplaceDownload(string temporaryPath, string previousPath, string targetPath, string normalizedPath)
         {
             try

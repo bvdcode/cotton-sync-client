@@ -77,21 +77,11 @@ namespace Cotton.Sync.Tests
             Assert.Multiple(() =>
             {
                 Assert.That(File.Exists(Path.Combine(_root, relativePath)), Is.False);
+                Assert.That(Directory.Exists(Path.Combine(_root, ".cotton-sync", "deleted")), Is.False);
                 Assert.That(result.DeferredLocalPaths, Is.EqualTo(new[] { relativePath }));
                 Assert.That(entry!.LocalContentHash, Is.EqualTo(local.ContentHash));
                 Assert.That(entry.RemoteContentHash, Is.EqualTo(local.ContentHash));
             });
-
-            string preservationDirectory = Path.Combine(_root, ".cotton-sync", "deleted");
-            if (OperatingSystem.IsLinux())
-            {
-                string[] preservedFiles = Directory.GetFiles(preservationDirectory, "*.txt", SearchOption.AllDirectories);
-                Assert.That(preservedFiles.Select(File.ReadAllText), Is.EqualTo(new[] { "remote version" }));
-            }
-            else
-            {
-                Assert.That(Directory.GetFileSystemEntries(preservationDirectory), Is.Empty);
-            }
         }
 
         [Test]

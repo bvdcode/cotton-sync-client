@@ -81,6 +81,17 @@ namespace Cotton.Sync.Local
                     return new LocalFileWriteResult();
                 }
 
+                string? conflictRelativePath = await FindConflictPathAsync(
+                        fullRoot, targetPath, normalizedPath, expectedLocalContentHash, cancellationToken)
+                    .ConfigureAwait(false);
+                if (conflictRelativePath is not null)
+                {
+                    string conflictPath = Path.Combine(fullRoot, conflictRelativePath.Replace('/', Path.DirectorySeparatorChar));
+                    ReplaceDownload(temporaryPath, conflictPath, targetPath, normalizedPath);
+                    moved = true;
+                    return new LocalFileWriteResult(conflictRelativePath);
+                }
+
                 previousPath = CreateDeletedPath(fullRoot, normalizedPath, out preservationRoot);
                 Directory.CreateDirectory(Path.GetDirectoryName(previousPath)!);
                 ReplaceDownload(temporaryPath, previousPath, targetPath, normalizedPath);
@@ -91,8 +102,7 @@ namespace Cotton.Sync.Local
                         normalizedPath,
                         previousPath,
                         expectedLocalContentHash,
-                        () => CreateConflictRelativePath(fullRoot, normalizedPath, DateTime.UtcNow),
-                        cancellationToken)
+                        () => CreateConflictRelativePath(fullRoot, normalizedPath, DateTime.UtcNow))
                     .ConfigureAwait(false);
             }
             finally

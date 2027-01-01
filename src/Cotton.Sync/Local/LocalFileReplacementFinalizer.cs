@@ -13,8 +13,7 @@ namespace Cotton.Sync.Local
             string relativePath,
             string previousPath,
             string expectedContentHash,
-            Func<string> createConflictRelativePath,
-            CancellationToken cancellationToken)
+            Func<string> createConflictRelativePath)
         {
             try
             {
@@ -25,10 +24,9 @@ namespace Cotton.Sync.Local
                     FileShare.Read | FileShare.Delete,
                     bufferSize: 128 * 1024,
                     FileOptions.Asynchronous | FileOptions.SequentialScan);
-                byte[] hash = await SHA256.HashDataAsync(previous, cancellationToken).ConfigureAwait(false);
+                byte[] hash = await SHA256.HashDataAsync(previous).ConfigureAwait(false);
                 string contentHash = Convert.ToHexStringLower(hash);
 
-                cancellationToken.ThrowIfCancellationRequested();
                 if (string.Equals(contentHash, expectedContentHash, StringComparison.OrdinalIgnoreCase))
                 {
                     if (OperatingSystem.IsWindows())

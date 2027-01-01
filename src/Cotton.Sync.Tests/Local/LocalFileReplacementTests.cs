@@ -172,56 +172,58 @@ namespace Cotton.Sync.Tests.Local
             Assert.Multiple(() =>
             {
                 Assert.That(File.ReadAllText(Path.Combine(targetPath, "nested.txt")), Is.EqualTo("local edit"));
-                Assert.That(Directory.GetFileSystemEntries(Path.Combine(_root, ".cotton-sync", "deleted")), Is.Empty);
+                Assert.That(Directory.Exists(Path.Combine(_root, ".cotton-sync", "deleted")), Is.False);
                 Assert.That(Directory.GetFiles(Path.Combine(_root, ".cotton-sync", "tmp")), Is.Empty);
             });
         }
 
         [Test]
-        [Platform("Win")]
-        public async Task WriteFileAsync_RetainsPreviousVersionWhenAnOpenWriterPreventsVerification()
+        public async Task WriteFileAsync_KeepsChangedLocalVersionVisibleWhileAnEditorHoldsIt()
         {
             const string relativePath = "Docs/Nested/file.txt";
             string targetPath = Path.Combine(_root, relativePath);
             Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
             await File.WriteAllTextAsync(targetPath, "local edit");
             AtomicLocalFileSyncWriter writer = new();
-            LocalFileUnavailableException? exception;
+            LocalFileWriteResult result;
             await using (FileStream activeEditor = new(targetPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
             {
-                exception = Assert.ThrowsAsync<LocalFileUnavailableException>(
-                    () => writer.WriteFileAsync(_root, relativePath, WriteRemoteContentAsync, expectedLocalContentHash: Hash("original")));
+                result = await writer.WriteFileAsync(
+                    _root, relativePath, WriteRemoteContentAsync, expectedLocalContentHash: Hash("original"));
             }
 
-            string[] previousFiles = Directory.GetFiles(Path.Combine(_root, ".cotton-sync", "deleted"), "file.txt", SearchOption.AllDirectories);
             Assert.Multiple(() =>
             {
                 Assert.That(File.ReadAllText(targetPath), Is.EqualTo("remote"));
-                Assert.That(previousFiles.Select(File.ReadAllText), Is.EqualTo(new[] { "local edit" }));
-                Assert.That(previousFiles.Single(), Does.EndWith(relativePath.Replace('/', Path.DirectorySeparatorChar)));
-                Assert.That(exception!.Reason, Does.Contain("retained"));
+                Assert.That(File.ReadAllText(Path.Combine(_root, result.ConflictRelativePath!)), Is.EqualTo("local edit"));
+                Assert.That(Directory.Exists(Path.Combine(_root, ".cotton-sync", "deleted")), Is.False);
             });
         }
 
         [Test]
-        public async Task CompleteAsync_RetainsPreviousVersionWhenCanceledAfterReplacement()
+        public async Task WriteFileAsync_LeavesLocalVersionInPlaceWhenCanceledBeforeReplacement()
         {
-            string previousPath = await CreatePreviousVersionAsync();
+            string targetPath = Path.Combine(_root, "file.txt");
+            await File.WriteAllTextAsync(targetPath, "local edit");
             using CancellationTokenSource cancellation = new();
-            await cancellation.CancelAsync();
-
-            Assert.ThrowsAsync<TaskCanceledException>(
-                () => LocalFileReplacementFinalizer.CompleteAsync(
-                    _root,
-                    "file.txt",
-                    previousPath,
-                    Hash("original"),
-                    () => "conflict.txt",
-                    cancellation.Token));
-
             AtomicLocalFileSyncWriter writer = new();
-            await writer.WriteFileAsync(_root, "another.txt", WriteRemoteContentAsync);
-            Assert.That(await File.ReadAllTextAsync(previousPath), Is.EqualTo("local edit"));
+
+            Assert.CatchAsync<OperationCanceledException>(() => writer.WriteFileAsync(
+                _root,
+                "file.txt",
+                async (stream, cancellationToken) =>
+                {
+                    await WriteRemoteContentAsync(stream, cancellationToken);
+                    await cancellation.CancelAsync();
+                },
+                expectedLocalContentHash: Hash("original"),
+                cancellationToken: cancellation.Token));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(File.ReadAllText(targetPath), Is.EqualTo("local edit"));
+                Assert.That(Directory.Exists(Path.Combine(_root, ".cotton-sync", "deleted")), Is.False);
+            });
         }
 
         [Test]
@@ -239,8 +241,7 @@ namespace Cotton.Sync.Tests.Local
                     {
                         File.WriteAllText(Path.Combine(_root, "conflict.txt"), "another local file");
                         return "conflict.txt";
-                    },
-                    CancellationToken.None));
+                    }));
 
             Assert.Multiple(() =>
             {
@@ -271,8 +272,7 @@ namespace Cotton.Sync.Tests.Local
                             FileShare.ReadWrite | FileShare.Delete);
                     });
                     return "conflict.txt";
-                },
-                CancellationToken.None);
+                });
 
             Assert.Multiple(() =>
             {
