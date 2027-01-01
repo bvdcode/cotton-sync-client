@@ -304,6 +304,14 @@ namespace Cotton.Sync
                     .ConfigureAwait(false);
             }
 
+            if (context.Options.Scope.IsFull)
+            {
+                PreservedLocalCopies.RemoveExpired(
+                    context.SyncPair.LocalRootPath,
+                    context.StartedAtUtc,
+                    context.CancellationToken);
+            }
+
             SyncRunProgressReporter.ReportRunProgress(
                 context.Options,
                 SyncRunProgressStage.Completed,

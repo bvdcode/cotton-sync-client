@@ -12,7 +12,6 @@ namespace Cotton.Sync.Local
     /// </summary>
     public partial class AtomicLocalFileSyncWriter : ILocalFileSyncWriter
     {
-        private const string DeletedDirectoryName = "deleted";
         private const string TemporaryDirectoryName = "tmp";
 
         /// <inheritdoc />
@@ -331,14 +330,7 @@ namespace Cotton.Sync.Local
 
         private static string CreateDeletedPath(string fullRoot, string normalizedPath, out string preservationRoot)
         {
-            string quarantineName = DateTime.UtcNow.ToString("yyyyMMddTHHmmssfffZ", CultureInfo.InvariantCulture)
-                + "-"
-                + Guid.NewGuid().ToString("N");
-            preservationRoot = Path.Combine(
-                fullRoot,
-                SyncMetadataDirectory.Name,
-                DeletedDirectoryName,
-                quarantineName);
+            preservationRoot = PreservedLocalCopies.CreateRootPath(fullRoot, DateTime.UtcNow);
             return Path.Combine(preservationRoot, normalizedPath.Replace('/', Path.DirectorySeparatorChar));
         }
     }
