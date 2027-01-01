@@ -6,6 +6,7 @@ using Cotton.Nodes;
 using Cotton.Sync.App.SyncPairs;
 using Cotton.Sync.Desktop.Platform;
 using Cotton.Sync.VirtualFiles;
+using Microsoft.Win32;
 
 namespace Cotton.Sync.Desktop.Tests.Platform
 {
@@ -111,6 +112,21 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 registrar.Unregister(pairId, root);
                 Directory.Delete(root, recursive: true);
             }
+
+            Assert.That(HasShellRegistration(pairId), Is.False);
+        }
+
+        private static bool HasShellRegistration(Guid syncPairId)
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                return false;
+            }
+
+            using RegistryKey? syncRoots = Registry.LocalMachine.OpenSubKey(
+                @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager");
+            return syncRoots is not null
+                && syncRoots.GetSubKeyNames().Any(name => name.EndsWith(syncPairId.ToString("N"), StringComparison.OrdinalIgnoreCase));
         }
     }
 }

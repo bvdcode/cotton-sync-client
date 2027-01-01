@@ -19,6 +19,8 @@ namespace Cotton.Sync.WindowsShell
             @"Software\Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace";
         private const string ClassesClsidRegistryPath = @"Software\Classes\CLSID";
         private const string WowClassesClsidRegistryPath = @"Software\Classes\WOW6432Node\CLSID";
+        private const string SyncRootManagerRegistryPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager";
+        private const int ElementNotFoundHResult = unchecked((int)0x80070490);
         private const string PinnedToNamespaceTreeValueName = "System.IsPinnedToNameSpaceTree";
 
         public static async Task<int> Main(string[] args)
@@ -97,21 +99,19 @@ namespace Cotton.Sync.WindowsShell
             int failures = 0;
             if (StorageProviderSyncRootManager.IsSupported())
             {
-                foreach (StorageProviderSyncRootInfo syncRoot in StorageProviderSyncRootManager
-                    .GetCurrentSyncRoots()
-                    .Where(root => root.Id.StartsWith(prefix, StringComparison.Ordinal))
-                    .ToArray())
+                foreach (string syncRootId in GetRegisteredSyncRootIds(prefix))
                 {
                     try
                     {
-                        StorageProviderSyncRootManager.Unregister(syncRoot.Id);
-                        unregistered++;
-                        Console.WriteLine("unregistered " + syncRoot.Id);
+                        if (TryUnregisterSyncRoot(syncRootId))
+                        {
+                            unregistered++;
+                        }
                     }
                     catch (Exception exception)
                     {
                         failures++;
-                        Console.Error.WriteLine("failed " + syncRoot.Id + ": " + exception.Message);
+                        Console.Error.WriteLine("failed " + syncRootId + ": " + exception.Message);
                     }
                 }
             }
@@ -143,14 +143,9 @@ namespace Cotton.Sync.WindowsShell
                 ? targetFolderPath
                 : Path.GetFullPath(rootPath);
 
-            if (syncRoot is not null)
+            if (StorageProviderSyncRootManager.IsSupported())
             {
-                StorageProviderSyncRootManager.Unregister(syncRootId);
-                Console.WriteLine("unregistered " + syncRootId);
-            }
-            else
-            {
-                Console.WriteLine("not registered " + syncRootId);
+                TryUnregisterSyncRoot(syncRootId);
             }
 
             int shellRootsRemoved = RemoveOrphanedShellNamespaceRoot(syncRootId, cleanupTargetFolderPath);
@@ -163,6 +158,29 @@ namespace Cotton.Sync.WindowsShell
                 + " class-id="
                 + classIdsRemoved.ToString(System.Globalization.CultureInfo.InvariantCulture));
             return 0;
+        }
+
+        private static string[] GetRegisteredSyncRootIds(string prefix)
+        {
+            using RegistryKey? managerKey = Registry.LocalMachine.OpenSubKey(SyncRootManagerRegistryPath);
+            return (managerKey?.GetSubKeyNames() ?? [])
+                .Where(syncRootId => syncRootId.StartsWith(prefix, StringComparison.Ordinal))
+                .ToArray();
+        }
+
+        private static bool TryUnregisterSyncRoot(string syncRootId)
+        {
+            try
+            {
+                StorageProviderSyncRootManager.Unregister(syncRootId);
+                Console.WriteLine("unregistered " + syncRootId);
+                return true;
+            }
+            catch (Exception exception) when (exception.HResult == ElementNotFoundHResult)
+            {
+                Console.WriteLine("not registered " + syncRootId);
+                return false;
+            }
         }
 
         private static int IsRegistered(string account)
