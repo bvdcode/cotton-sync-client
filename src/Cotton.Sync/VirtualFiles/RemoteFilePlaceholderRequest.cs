@@ -15,5 +15,6 @@ namespace Cotton.Sync.VirtualFiles
         Guid RemoteRootNodeId,
         string RelativePath,
         NodeFileManifestDto RemoteFile,
-        SyncPlaceholderHydrationState? ExistingHydrationState = null);
+        SyncPlaceholderHydrationState? ExistingHydrationState = null,
+        bool MustExist = false);
 }

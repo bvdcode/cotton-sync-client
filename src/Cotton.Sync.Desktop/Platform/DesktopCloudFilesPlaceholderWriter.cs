@@ -99,6 +99,15 @@ namespace Cotton.Sync.Desktop.Platform
                     exception,
                     requiresExclusiveAccess: true);
             }
+            catch (Exception exception)
+                when (request.MustExist && WindowsCloudFilesNativeException.IndicatesMissingPath(exception))
+            {
+                _logger.LogInformation(
+                    exception,
+                    "The Windows Cloud Files placeholder left {RelativePath} before it was refreshed.",
+                    request.RelativePath);
+                throw new LocalPlaceholderMissingException(request.RelativePath, exception);
+            }
             catch (Exception exception) when (IsRecoverablePlaceholderFailure(exception))
             {
                 _logger.LogWarning(

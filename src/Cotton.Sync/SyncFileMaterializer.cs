@@ -56,7 +56,8 @@ namespace Cotton.Sync
             string relativePath,
             NodeFileManifestDto remoteFile,
             CancellationToken cancellationToken,
-            SyncPlaceholderHydrationState? existingHydrationState = null)
+            SyncPlaceholderHydrationState? existingHydrationState = null,
+            bool mustExist = false)
         {
             if (syncPair.MaterializationMode != SyncPairMaterializationMode.WindowsVirtualFiles)
             {
@@ -75,7 +76,8 @@ namespace Cotton.Sync
             {
                 placeholder = await placeholderWriter
                     .CreatePlaceholderAsync(
-                        RemoteFilePlaceholderRequestFactory.Create(syncPair, relativePath, remoteFile, existingHydrationState),
+                        RemoteFilePlaceholderRequestFactory.Create(
+                            syncPair, relativePath, remoteFile, existingHydrationState, mustExist),
                         cancellationToken)
                     .ConfigureAwait(false);
             }

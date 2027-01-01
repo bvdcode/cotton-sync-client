@@ -4,6 +4,7 @@
 using Cotton.Files;
 using Cotton.Sync.Local;
 using Cotton.Sync.State;
+using Cotton.Sync.VirtualFiles;
 
 namespace Cotton.Sync.Tests
 {
@@ -80,6 +81,45 @@ namespace Cotton.Sync.Tests
                 Assert.That(files.Deletes.Select(delete => delete.NodeFileId), Is.EqualTo(new[] { deleted.Id }));
                 Assert.That(result.RequiresUserAction, Is.False);
                 Assert.That(result.DeferredLocalPaths, Is.EquivalentTo(new[] { firstPath, secondPath }));
+            });
+        }
+
+        [Test]
+        public async Task RunOnceAsync_OnlineOnlyFileThatLeavesDuringTheRefreshStaysTracked()
+        {
+            const string sourcePath = "Archive/lesson.pdf";
+            const string targetPath = "Books/lesson.pdf";
+            NodeFileManifestDto remote = RemoteFile(sourcePath, HashText("lesson"));
+            LocalFileSnapshot target = CloudFilesPlaceholderLocal(targetPath, remote.SizeBytes);
+            FakeRemoteFileSynchronizer files = new();
+            SqliteSyncStateStore store = new(_databasePath);
+            await InsertPlaceholderBaselineAsync(store, sourcePath, remote);
+            IdentifiedPlaceholderWriter writer = new(new Dictionary<string, Guid> { [targetPath] = remote.Id })
+            {
+                Failure = new LocalPlaceholderMissingException(targetPath, new FileNotFoundException()),
+            };
+            SyncEngine engine = new(
+                new FakeLocalFileScanner(target),
+                new DescendantPathRemoteTreeCrawler(RemoteTree(remote)),
+                files,
+                store,
+                remoteFilePlaceholderWriter: writer);
+
+            await engine.RunOnceAsync(
+                Pair(SyncPairMaterializationMode.WindowsVirtualFiles),
+                new SyncRunOptions
+                {
+                    Scope = SyncRunScope.ForLocalChangedPaths([sourcePath, targetPath], [sourcePath]),
+                });
+
+            IReadOnlyList<SyncStateEntry> entries = await store.LoadPairAsync("pair-a");
+            Assert.Multiple(() =>
+            {
+                Assert.That(files.Moves.Select(move => move.RelativePath), Is.EqualTo(new[] { targetPath }));
+                Assert.That(files.Deletes, Is.Empty);
+                Assert.That(entries.Select(entry => (entry.RelativePath, entry.RemoteFileId)),
+                    Is.EqualTo(new[] { (targetPath, (Guid?)remote.Id) }));
+                Assert.That(writer.Requests.Select(static request => request.MustExist), Is.All.True);
             });
         }
 

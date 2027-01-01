@@ -6,6 +6,7 @@ using Cotton.Sync.Local;
 using Cotton.Sync.Remote;
 using Cotton.Sync.State;
 using Cotton.Sync.VirtualFiles;
+using Microsoft.Extensions.Logging;
 using static Cotton.Sync.RemoteSyncErrorClassifier;
 using static Cotton.Sync.SyncBaselineFactory;
 using static Cotton.Sync.SyncFileStateEvaluator;
@@ -18,7 +19,8 @@ namespace Cotton.Sync
         SyncFileMaterializer fileMaterializer,
         ISyncStateStore stateStore,
         IRemoteFileSynchronizer remoteFiles,
-        SyncRemoteFileTransfer fileTransfer)
+        SyncRemoteFileTransfer fileTransfer,
+        ILogger logger)
     {
         private static readonly StringComparer PathComparer = StringComparer.OrdinalIgnoreCase;
 
@@ -57,7 +59,7 @@ namespace Cotton.Sync
 
             IReadOnlyDictionary<string, Guid?> targetIds = ReadTargetIds(context, targets);
             IReadOnlyList<OnlineOnlyPlaceholderMoveMatch> matches = fileIdReader is null
-                ? FindUnambiguousOnlineOnlyPlaceholderMoveMatches(options, scopedKeys, sources, targets)
+                ? UnidentifiedPlaceholderMoveMatcher.FindUnambiguous(options, scopedKeys, sources, targets)
                 : FindIdentifiedMoves(context, targetIds, deletedKeys, sources, targets);
             foreach (OnlineOnlyPlaceholderMoveMatch match in matches)
             {
@@ -230,60 +232,6 @@ namespace Cotton.Sync
             return targets;
         }
 
-        private static IReadOnlyList<OnlineOnlyPlaceholderMoveMatch> FindUnambiguousOnlineOnlyPlaceholderMoveMatches(
-            SyncRunOptions options,
-            IReadOnlySet<string> scopedKeys,
-            IReadOnlyList<OnlineOnlyPlaceholderMoveSource> sources,
-            IReadOnlyList<OnlineOnlyPlaceholderMoveTarget> targets)
-        {
-            List<OnlineOnlyPlaceholderMoveMatch> matches = [];
-            foreach (OnlineOnlyPlaceholderMoveSource source in sources)
-            {
-                OnlineOnlyPlaceholderMoveTarget[] matchingTargets = targets
-                    .Where(target => CanCoalesceOnlineOnlyPlaceholderMove(
-                        source.State,
-                        source.Remote.File,
-                        target.Local,
-                        CanUseScopedOnlineOnlyPlaceholderRename(
-                            options,
-                            scopedKeys,
-                            source.SourceKey,
-                            target.TargetKey,
-                            source.State.RelativePath,
-                            target.Local.RelativePath)))
-                    .ToArray();
-                if (matchingTargets.Length != 1)
-                {
-                    continue;
-                }
-
-                OnlineOnlyPlaceholderMoveTarget target = matchingTargets[0];
-                int matchingSourceCount = sources.Count(
-                    candidate => CanCoalesceOnlineOnlyPlaceholderMove(
-                        candidate.State,
-                        candidate.Remote.File,
-                        target.Local,
-                        CanUseScopedOnlineOnlyPlaceholderRename(
-                            options,
-                            scopedKeys,
-                            candidate.SourceKey,
-                            target.TargetKey,
-                            candidate.State.RelativePath,
-                            target.Local.RelativePath)));
-                if (matchingSourceCount == 1)
-                {
-                    matches.Add(new OnlineOnlyPlaceholderMoveMatch(
-                        source.SourceKey,
-                        source.State,
-                        source.Remote,
-                        target.TargetKey,
-                        target.Local));
-                }
-            }
-
-            return matches;
-        }
-
         private async Task ApplyOnlineOnlyPlaceholderMoveAsync(
             OnlineOnlyPlaceholderMoveContext context,
             OnlineOnlyPlaceholderMoveMatch match)
@@ -298,29 +246,7 @@ namespace Cotton.Sync
 
             string sourcePath = match.SourceState.RelativePath;
             string targetPath = match.Local.RelativePath;
-            bool movedAgain = fileIdReader is not null
-                && fileIdReader.ReadFileId(context.SyncPair, targetPath) != moved.Id;
-            SyncStateEntry? targetState = movedAgain
-                ? BuildPlaceholderBaseline(
-                    context.SyncPair,
-                    targetPath,
-                    moved,
-                    new RemoteFilePlaceholderResult(
-                        match.SourceState.PlaceholderIdentity,
-                        match.SourceState.PlaceholderHydrationState))
-                : await fileMaterializer.CreatePlaceholderStateAsync(
-                    context.SyncPair,
-                    context.Options,
-                    targetPath,
-                    moved,
-                    context.CancellationToken,
-                    match.SourceState.PlaceholderHydrationState)
-                .ConfigureAwait(false);
-            if (targetState is null)
-            {
-                throw new InvalidOperationException("Cloud Files placeholder refresh returned no state for " + targetPath + ".");
-            }
-
+            SyncStateEntry targetState = await BuildMovedStateAsync(context, match, moved).ConfigureAwait(false);
             await SyncStateStorePathOperations.ReplaceEntryAsync(
                     stateStore,
                     context.SyncPair.SyncPairId,
@@ -337,6 +263,46 @@ namespace Cotton.Sync
             context.StateByPath.Remove(match.SourceKey);
             context.StateByPath[match.TargetKey] = targetState;
             SyncActivityReporter.ReportActivity(context.Result, context.Options, SyncActivityKind.Moved, targetPath, "Moved from " + sourcePath + ".");
+        }
+
+        private async Task<SyncStateEntry> BuildMovedStateAsync(
+            OnlineOnlyPlaceholderMoveContext context,
+            OnlineOnlyPlaceholderMoveMatch match,
+            NodeFileManifestDto moved)
+        {
+            string targetPath = match.Local.RelativePath;
+            if (fileIdReader is null || fileIdReader.ReadFileId(context.SyncPair, targetPath) == moved.Id)
+            {
+                try
+                {
+                    return await fileMaterializer.CreatePlaceholderStateAsync(
+                            context.SyncPair,
+                            context.Options,
+                            targetPath,
+                            moved,
+                            context.CancellationToken,
+                            match.SourceState.PlaceholderHydrationState,
+                            mustExist: true)
+                        .ConfigureAwait(false)
+                        ?? throw new InvalidOperationException(
+                            "Cloud Files placeholder refresh returned no state for " + targetPath + ".");
+                }
+                catch (LocalPlaceholderMissingException exception)
+                {
+                    logger.LogInformation(
+                        exception,
+                        "The placeholder at {RelativePath} moved again before its cloud location was confirmed.",
+                        targetPath);
+                }
+            }
+
+            return BuildPlaceholderBaseline(
+                context.SyncPair,
+                targetPath,
+                moved,
+                new RemoteFilePlaceholderResult(
+                    match.SourceState.PlaceholderIdentity,
+                    match.SourceState.PlaceholderHydrationState));
         }
 
         private async Task<NodeFileManifestDto?> TryMoveOnlineOnlyPlaceholderRemoteFileAsync(
@@ -387,36 +353,6 @@ namespace Cotton.Sync
                     "The remote server rejected the move. The placeholder will be re-scanned.");
                 return null;
             }
-        }
-
-        private static bool CanCoalesceOnlineOnlyPlaceholderMove(
-            SyncStateEntry sourceState,
-            NodeFileManifestDto remoteFile,
-            LocalFileSnapshot target,
-            bool allowChangedFileName)
-        {
-            return (allowChangedFileName
-                    || string.Equals(
-                        Path.GetFileName(sourceState.RelativePath),
-                        Path.GetFileName(target.RelativePath),
-                        StringComparison.OrdinalIgnoreCase))
-                && VirtualFilesPlaceholderAdoptionPolicy.CanAdopt(target, remoteFile);
-        }
-
-        private static bool CanUseScopedOnlineOnlyPlaceholderRename(
-            SyncRunOptions options,
-            IReadOnlySet<string> scopedKeys,
-            string sourceKey,
-            string targetKey,
-            string sourcePath,
-            string targetPath)
-        {
-            return !options.Scope.IsFull
-                && scopedKeys.Contains(sourceKey)
-                && scopedKeys.Contains(targetKey)
-                && PathComparer.Equals(
-                    GetParentPath(sourcePath),
-                    GetParentPath(targetPath));
         }
     }
 }

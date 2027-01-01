@@ -13,7 +13,8 @@ namespace Cotton.Sync
             SyncPair syncPair,
             string relativePath,
             NodeFileManifestDto remoteFile,
-            SyncPlaceholderHydrationState? existingHydrationState = null)
+            SyncPlaceholderHydrationState? existingHydrationState = null,
+            bool mustExist = false)
         {
             return new RemoteFilePlaceholderRequest(
                 syncPair.SyncPairId,
@@ -21,7 +22,8 @@ namespace Cotton.Sync
                 syncPair.RemoteRootNodeId,
                 SyncPath.Normalize(relativePath),
                 remoteFile,
-                existingHydrationState);
+                existingHydrationState,
+                mustExist);
         }
     }
 }

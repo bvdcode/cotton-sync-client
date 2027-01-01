@@ -347,6 +347,15 @@ namespace Cotton.Sync.Desktop.Platform
             Guid syncPairId = ParseSyncPairId(request.SyncPairId);
             string normalizedPath = SyncPath.Normalize(request.RelativePath);
             PlaceholderPath placeholderPath = ResolvePlaceholderPath(safety.FullPath, normalizedPath);
+            string fullPlaceholderPath = Path.Combine(
+                placeholderPath.BaseDirectoryPath,
+                placeholderPath.RelativeFileName);
+            bool updateExistingPlaceholder = File.Exists(fullPlaceholderPath) && isReparsePoint(fullPlaceholderPath);
+            if (request.MustExist && !updateExistingPlaceholder)
+            {
+                throw new FileNotFoundException("The placeholder to refresh is missing.", fullPlaceholderPath);
+            }
+
             if (checkedBaseDirectories.Add(placeholderPath.BaseDirectoryPath))
             {
                 pathGuard.EnsureNoForeignReparsePointDescendant(safety.FullPath, placeholderPath.BaseDirectoryPath);
@@ -365,10 +374,6 @@ namespace Cotton.Sync.Desktop.Platform
                 Directory.CreateDirectory(placeholderPath.BaseDirectoryPath);
             }
 
-            string fullPlaceholderPath = Path.Combine(
-                placeholderPath.BaseDirectoryPath,
-                placeholderPath.RelativeFileName);
-            bool updateExistingPlaceholder = File.Exists(fullPlaceholderPath) && isReparsePoint(fullPlaceholderPath);
             byte[]? existingIdentity = updateExistingPlaceholder
                 ? ValidateExistingFilePlaceholderIdentity(request, syncPairId, normalizedPath, fullPlaceholderPath)
                 : null;

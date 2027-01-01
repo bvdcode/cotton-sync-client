@@ -226,7 +226,8 @@ namespace Cotton.Sync
                 _fileMaterializer,
                 _stateStore,
                 _remoteFiles,
-                _fileTransfer);
+                _fileTransfer,
+                _logger);
             _initialVirtualFilesFileBatchProcessor = new InitialVirtualFilesFileBatchProcessor(
                 _remoteFilePlaceholderWriter,
                 _fileMaterializer,
