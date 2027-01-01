@@ -69,12 +69,10 @@ namespace Cotton.Sync.Local
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     LocalDirectoryScanFrame currentDirectory = pendingDirectories.Peek();
-                    if (TryReadNextChildFile(currentDirectory, fullRoot, out FileInfo? file, out string relativePath))
+                    if (TryReadNextChildFile(currentDirectory, fullRoot, out FileInfo? file, out string relativePath, out bool isCloudFilesPlaceholder))
                     {
-                        FileAttributes attributes = ReadFileAttributes(file, relativePath);
-                        bool isCloudFilesPlaceholder = LocalFilePlatformProbe.IsCloudFilesPlaceholder(file, attributes);
                         bool isCloudFilesOnlineOnlyPlaceholder = isCloudFilesPlaceholder
-                            && LocalFilePlatformProbe.IsCloudFilesOnlineOnlyAttributes(attributes);
+                            && LocalFilePlatformProbe.IsCloudFilesOnlineOnlyAttributes(ReadFileAttributes(file, relativePath));
                         LocalFileSnapshot fileSnapshot = await LocalFileSnapshotFactory.CreateAsync(
                                 file,
                                 relativePath,
@@ -202,7 +200,8 @@ namespace Cotton.Sync.Local
             LocalDirectoryScanFrame currentDirectory,
             string fullRoot,
             out FileInfo file,
-            out string relativePath)
+            out string relativePath,
+            out bool isCloudFilesPlaceholder)
         {
             while (TryReadNextFilePath(currentDirectory, fullRoot, out string? filePath))
             {
@@ -215,7 +214,7 @@ namespace Cotton.Sync.Local
 
                 file = new FileInfo(path);
                 FileAttributes attributes = ReadFileAttributes(file, relativePath);
-                bool isCloudFilesPlaceholder = LocalFilePlatformProbe.IsCloudFilesPlaceholder(file, attributes);
+                isCloudFilesPlaceholder = LocalFilePlatformProbe.IsCloudFilesPlaceholder(file, attributes);
                 if ((attributes & FileAttributes.ReparsePoint) != 0 && !isCloudFilesPlaceholder)
                 {
                     continue;
@@ -226,6 +225,7 @@ namespace Cotton.Sync.Local
 
             file = null!;
             relativePath = string.Empty;
+            isCloudFilesPlaceholder = false;
             return false;
         }
 
