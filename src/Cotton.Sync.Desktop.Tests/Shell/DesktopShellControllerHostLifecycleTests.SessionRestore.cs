@@ -286,8 +286,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 factory,
                 tokenStorageVerifier: async cancellationToken =>
                 {
-                    using CancellationTokenRegistration registration = cancellationToken.Register(
-                        () => verificationCancelled.TrySetResult(true));
+                    cancellationToken.Register(() => verificationCancelled.TrySetResult(true));
                     await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
                     return CreateSecureTokenStorage();
                 },
