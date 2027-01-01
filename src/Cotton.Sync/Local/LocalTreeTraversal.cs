@@ -203,16 +203,22 @@ namespace Cotton.Sync.Local
             out string relativePath,
             out bool isCloudFilesPlaceholder)
         {
-            while (TryReadNextFilePath(currentDirectory, fullRoot, out string? filePath))
+            while (TryReadNextFile(currentDirectory, fullRoot, out FileInfo? listedFile))
             {
-                string path = filePath ?? throw new InvalidOperationException("File enumeration returned a null path.");
-                relativePath = ToRelativePath(fullRoot, path);
+                file = listedFile ?? throw new InvalidOperationException("File enumeration returned no file.");
+                relativePath = ToRelativePath(fullRoot, file.FullName);
                 if (LocalFileIgnoreRules.ShouldIgnore(relativePath))
                 {
                     continue;
                 }
 
-                file = new FileInfo(path);
+                if (LocalFilePlatformProbe.IsListedOnlineOnlyPlaceholder(file))
+                {
+                    isCloudFilesPlaceholder = true;
+                    return true;
+                }
+
+                file.Refresh();
                 FileAttributes attributes = ReadFileAttributes(file, relativePath);
                 isCloudFilesPlaceholder = LocalFilePlatformProbe.IsCloudFilesPlaceholder(file, attributes);
                 if ((attributes & FileAttributes.ReparsePoint) != 0 && !isCloudFilesPlaceholder)
@@ -264,14 +270,14 @@ namespace Cotton.Sync.Local
             }
         }
 
-        private static bool TryReadNextFilePath(
+        private static bool TryReadNextFile(
             LocalDirectoryScanFrame currentDirectory,
             string fullRoot,
-            out string? filePath)
+            out FileInfo? file)
         {
             try
             {
-                return currentDirectory.TryReadNextFilePath(out filePath);
+                return currentDirectory.TryReadNextFile(out file);
             }
             catch (UnauthorizedAccessException exception)
             {

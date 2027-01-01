@@ -7,7 +7,7 @@ namespace Cotton.Sync.Local
     {
         private readonly EnumerationOptions _enumerationOptions;
         private readonly IEnumerator<string> _directoryEnumerator;
-        private IEnumerator<string>? _fileEnumerator;
+        private IEnumerator<FileInfo>? _fileEnumerator;
         private bool _filesDrained;
 
         public LocalDirectoryScanFrame(string directoryPath, EnumerationOptions enumerationOptions)
@@ -33,25 +33,25 @@ namespace Cotton.Sync.Local
             return false;
         }
 
-        public bool TryReadNextFilePath(out string? filePath)
+        public bool TryReadNextFile(out FileInfo? file)
         {
             if (_filesDrained)
             {
-                filePath = null;
+                file = null;
                 return false;
             }
 
-            _fileEnumerator ??= Directory
-                .EnumerateFiles(DirectoryPath, "*", _enumerationOptions)
+            _fileEnumerator ??= new DirectoryInfo(DirectoryPath)
+                .EnumerateFiles("*", _enumerationOptions)
                 .GetEnumerator();
             if (_fileEnumerator.MoveNext())
             {
-                filePath = _fileEnumerator.Current;
+                file = _fileEnumerator.Current;
                 return true;
             }
 
             _filesDrained = true;
-            filePath = null;
+            file = null;
             return false;
         }
 

@@ -40,6 +40,16 @@ namespace Cotton.Sync.Local
             return IsCloudFilesOnlineOnlyAttributes(attributes);
         }
 
+        /// <summary>
+        /// Returns whether the directory listing alone proves that the file content is only in the cloud.
+        /// </summary>
+        public static bool IsListedOnlineOnlyPlaceholder(FileInfo listedFile)
+        {
+            return OperatingSystem.IsWindows()
+                && (listedFile.Attributes & FileAttributes.ReparsePoint) != 0
+                && HasRawAttribute(listedFile.Attributes, FileAttributeRecallOnDataAccess);
+        }
+
         public static bool ShouldIncludeScopedDirectory(
             FileAttributes attributes,
             bool isCloudFilesPlaceholder)

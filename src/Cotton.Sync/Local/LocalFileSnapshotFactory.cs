@@ -14,7 +14,9 @@ namespace Cotton.Sync.Local
             CancellationToken cancellationToken)
         {
             LocalFilePlatformProbe.ValidatePermissions(file, relativePath);
-            LocalFileMetadata metadata = LocalFileContentHasher.ReadMetadata(file, relativePath);
+            LocalFileMetadata metadata = isCloudFilesOnlineOnlyPlaceholder
+                ? new LocalFileMetadata(file.Length, file.LastWriteTimeUtc)
+                : LocalFileContentHasher.ReadMetadata(file, relativePath);
             string contentHash = string.Empty;
             if (computeHash && !isCloudFilesOnlineOnlyPlaceholder)
             {
