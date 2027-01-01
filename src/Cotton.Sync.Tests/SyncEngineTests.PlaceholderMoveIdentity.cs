@@ -26,6 +26,27 @@ namespace Cotton.Sync.Tests
             Assert.That(files.DownloadCalls, Is.Empty);
         }
 
+        [Test]
+        public async Task RunOnceAsync_ReportsMissingOnlineOnlyFileThatCannotHaveMoved()
+        {
+            const string path = "Books/lesson.pdf";
+            NodeFileManifestDto remote = RemoteFile(path, HashText("lesson"));
+            SqliteSyncStateStore store = new(_databasePath);
+            await InsertPlaceholderBaselineAsync(store, path, remote);
+            FakeRemoteFileSynchronizer files = new();
+            SyncEngine engine = new(new FakeLocalFileScanner(), new DescendantPathRemoteTreeCrawler(RemoteTree(remote)),
+                files, store, remoteFilePlaceholderWriter: new IdentifiedPlaceholderWriter(new Dictionary<string, Guid>()));
+
+            SyncRunResult result = await engine.RunOnceAsync(Pair(SyncPairMaterializationMode.WindowsVirtualFiles));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.MissingOnlineOnlyPaths, Is.EqualTo(new[] { path }));
+                Assert.That(result.DeferredLocalPaths, Is.Empty);
+                Assert.That(files.Deletes, Is.Empty);
+            });
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public async Task RunOnceAsync_OnlineOnlyMovesWithIdenticalMetadataRequireDistinctFileIds(bool distinct)

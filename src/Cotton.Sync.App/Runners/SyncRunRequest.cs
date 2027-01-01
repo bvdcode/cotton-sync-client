@@ -133,7 +133,8 @@ namespace Cotton.Sync.App.Runners
             IEnumerable<string> relativePaths,
             IEnumerable<string> localDeletedPaths,
             SyncRunCause causes = SyncRunCause.LocalChange,
-            IEnumerable<LocalPathRename>? localRenames = null)
+            IEnumerable<LocalPathRename>? localRenames = null,
+            RemoteDeletePlanApproval? approvedRemoteDeletePlan = null)
         {
             ArgumentNullException.ThrowIfNull(relativePaths);
             ArgumentNullException.ThrowIfNull(localDeletedPaths);
@@ -144,7 +145,7 @@ namespace Cotton.Sync.App.Runners
                 throw new ArgumentException("At least one changed path is required for a scoped sync request.", nameof(relativePaths));
             }
 
-            return new SyncRunRequest(false, paths, deletedPaths, causes, approvedRemoteDeletePlan: null,
+            return new SyncRunRequest(false, paths, deletedPaths, causes, approvedRemoteDeletePlan,
                 localRenames?.Distinct().ToArray() ?? []);
         }
 
@@ -154,17 +155,17 @@ namespace Cotton.Sync.App.Runners
         public SyncRunRequest Merge(SyncRunRequest other)
         {
             ArgumentNullException.ThrowIfNull(other);
+            RemoteDeletePlanApproval? mergedApprovedRemoteDeletePlan = Equals(
+                ApprovedRemoteDeletePlan,
+                other.ApprovedRemoteDeletePlan)
+                ? ApprovedRemoteDeletePlan
+                : null;
             if (IsFull || other.IsFull)
             {
                 IReadOnlyList<string> mergedPaths = NormalizeLocalChangedPaths(
                     LocalChangedPaths.Concat(other.LocalChangedPaths));
                 IReadOnlyList<string> mergedDeletedPaths = NormalizeLocalChangedPaths(
                     LocalDeletedPaths.Concat(other.LocalDeletedPaths));
-                RemoteDeletePlanApproval? mergedApprovedRemoteDeletePlan = Equals(
-                    ApprovedRemoteDeletePlan,
-                    other.ApprovedRemoteDeletePlan)
-                    ? ApprovedRemoteDeletePlan
-                    : null;
                 return new SyncRunRequest(
                     true,
                     mergedPaths,
@@ -178,7 +179,8 @@ namespace Cotton.Sync.App.Runners
                 LocalChangedPaths.Concat(other.LocalChangedPaths),
                 LocalDeletedPaths.Concat(other.LocalDeletedPaths),
                 Causes | other.Causes,
-                LocalRenames.Concat(other.LocalRenames));
+                LocalRenames.Concat(other.LocalRenames),
+                mergedApprovedRemoteDeletePlan);
         }
 
         internal SyncRunRequest WithApprovedRemoteDeletePlan(RemoteDeletePlanApproval approval)

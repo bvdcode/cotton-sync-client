@@ -33,5 +33,31 @@ namespace Cotton.Sync.App.Tests.Runners
                 Assert.That(engine.RunOnceCallCount, Is.EqualTo(4));
             });
         }
+
+        [Test]
+        public void RunOnceAsync_RetriesPostponedDeletionsAsDeletions()
+        {
+            SyncRunResult result = new();
+            result.RecordDeferredLocalPath("Documents/deleted.txt");
+            result.RecordDeferredLocalPath("Removed/report.txt");
+            result.RecordDeferredLocalPath("Documents/new.txt");
+            FakeSyncEngine engine = new() { ResultToReturn = result };
+            SyncEnginePairWork work = new(engine, delayAsync: (_, _) => Task.CompletedTask);
+            SyncRunRequest request = SyncRunRequest.ForLocalChangedPaths(
+                ["Documents/new.txt"], ["Documents/deleted.txt", "Documents/done.txt", "Removed"]);
+
+            LocalFilesPendingException? exception = Assert.ThrowsAsync<LocalFilesPendingException>(
+                () => work.RunOnceAsync(CreateSyncPair(Guid.NewGuid()), request));
+
+            string[] postponed = ["Documents/deleted.txt", "Removed"];
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    engine.OptionsHistory.Skip(1).Select(options => options!.Scope.LocalDeletedPaths),
+                    Is.All.EqualTo(postponed));
+                Assert.That(exception!.RetryRequest.LocalDeletedPaths, Is.EqualTo(postponed));
+                Assert.That(exception.RetryRequest.LocalChangedPaths, Does.Not.Contain("Documents/done.txt"));
+            });
+        }
     }
 }

@@ -392,7 +392,8 @@ namespace Cotton.Sync.Desktop.Platform
                 remainingPaths,
                 FilterDeletedPaths(run.Request.LocalDeletedPaths, remainingPaths),
                 run.Request.Causes,
-                run.Request.LocalRenames);
+                run.Request.LocalRenames,
+                run.Request.ApprovedRemoteDeletePlan);
         }
 
         private static SyncRunRequest CreateFullRequestWithRemainingPaths(
@@ -409,7 +410,8 @@ namespace Cotton.Sync.Desktop.Platform
             SyncRunRequest scopedRequest = SyncRunRequest.ForLocalChangedPaths(
                 remainingPaths,
                 FilterDeletedPaths(request.LocalDeletedPaths, remainingPaths),
-                request.Causes);
+                request.Causes,
+                approvedRemoteDeletePlan: request.ApprovedRemoteDeletePlan);
             return fullRequest.Merge(scopedRequest);
         }
 

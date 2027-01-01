@@ -223,6 +223,37 @@ namespace Cotton.Sync.App.Tests.Runners
         }
 
         [Test]
+        public async Task SyncNowAsync_PeriodicPassRemembersDeletionsWaitingForApproval()
+        {
+            SyncActionRequiredException blocked = new(
+                "Remote delete blocked by mass-delete guard. 102 pending deletes exceed limit 100.");
+            FakeSyncPairWork work = new() { Failures = [blocked, blocked] };
+            SyncPairRunner runner = CreateRunner(
+                CreatePair(isEnabled: true),
+                work,
+                NoDelayRetryOptions(maxAttempts: 1));
+            string[] deletedPaths = ["MassDelete", "MassDelete/file.txt"];
+
+            Assert.ThrowsAsync<SyncActionRequiredException>(
+                async () => await runner.SyncNowAsync(SyncRunRequest.ForLocalChangedPaths(deletedPaths, deletedPaths)));
+            Assert.ThrowsAsync<SyncActionRequiredException>(
+                async () => await runner.SyncNowAsync(SyncRunRequest.ForFull(SyncRunCause.Periodic)));
+            await runner.SyncNowAsync(
+                SyncRunRequest.ForFull(SyncRunCause.Manual, new RemoteDeletePlanApproval(102, new string('a', 64))));
+            await runner.SyncNowAsync(SyncRunRequest.ForFull(SyncRunCause.Periodic));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(work.Requests, Has.Count.EqualTo(4));
+                Assert.That(work.Requests[1].IsFull, Is.True);
+                Assert.That(work.Requests[1].LocalDeletedPaths, Is.EqualTo(deletedPaths));
+                Assert.That(work.Requests[2].LocalDeletedPaths, Is.EqualTo(deletedPaths));
+                Assert.That(work.Requests[3].LocalDeletedPaths, Is.Empty);
+                Assert.That(runner.Status.State, Is.EqualTo(SyncPairRunState.Idle));
+            });
+        }
+
+        [Test]
         public async Task SyncNowAsync_MergesQueuedScopedRequestsIntoLaterFullCheck()
         {
             BlockingFirstFailureSyncPairWork work = new BlockingFirstFailureSyncPairWork();

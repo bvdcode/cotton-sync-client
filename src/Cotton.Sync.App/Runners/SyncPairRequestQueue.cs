@@ -144,7 +144,7 @@ namespace Cotton.Sync.App.Runners
                 {
                     CompletePendingFilesPass();
                     if (_activeRequest is not null
-                        && exception is not (SyncActionRequiredException or OperationCanceledException))
+                        && exception is not (MissingOnlineOnlyFilesException or OperationCanceledException))
                     {
                         RetainUnresolvedFailure(_activeRequest);
                     }

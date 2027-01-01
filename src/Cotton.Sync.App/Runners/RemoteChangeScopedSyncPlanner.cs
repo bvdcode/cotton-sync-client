@@ -68,7 +68,9 @@ namespace Cotton.Sync.App.Runners
             {
                 SyncRunRequest remoteRequest = SyncRunRequest.ForLocalChangedPaths(
                     remoteChangedPaths,
-                    request.Causes | SyncRunCause.RealtimeRemoteChange);
+                    [],
+                    request.Causes | SyncRunCause.RealtimeRemoteChange,
+                    approvedRemoteDeletePlan: request.ApprovedRemoteDeletePlan);
                 plannedRequest = request.IsFull
                     ? CreateFullRequestPlan(request, remoteRequest)
                     : request.Merge(remoteRequest);
@@ -97,7 +99,8 @@ namespace Cotton.Sync.App.Runners
                     request.LocalChangedPaths,
                     request.LocalDeletedPaths,
                     request.Causes,
-                    request.LocalRenames);
+                    request.LocalRenames,
+                    request.ApprovedRemoteDeletePlan);
             }
 
             return !hasUnresolvedChanges && !CanSkipFullRequestWithoutMappedRemoteChanges(request.Causes)
@@ -125,7 +128,8 @@ namespace Cotton.Sync.App.Runners
                 request.LocalChangedPaths.Concat(remoteRequest.LocalChangedPaths),
                 request.LocalDeletedPaths.Concat(remoteRequest.LocalDeletedPaths),
                 request.Causes | remoteRequest.Causes,
-                request.LocalRenames.Concat(remoteRequest.LocalRenames));
+                request.LocalRenames.Concat(remoteRequest.LocalRenames),
+                request.ApprovedRemoteDeletePlan);
         }
 
         internal static bool CanScopeFullRequest(SyncRunCause causes)

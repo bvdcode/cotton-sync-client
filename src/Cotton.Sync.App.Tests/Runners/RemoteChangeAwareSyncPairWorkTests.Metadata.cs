@@ -70,6 +70,36 @@ namespace Cotton.Sync.App.Tests.Runners
             Assert.That(inner.LastRequest.LocalChangedPaths, Does.Contain("pending.mp4"));
         }
 
+        [TestCase(false, 0)]
+        [TestCase(false, 1)]
+        [TestCase(true, 0)]
+        [TestCase(true, 1)]
+        public async Task RunOnceAsync_KeepsDeleteApprovalWithChangedPaths(bool full, int remoteChanges)
+        {
+            SyncPairSettings pair = CreateSyncPair(SyncPairMode.WindowsVirtualFiles);
+            FakeSyncPairWork inner = new();
+            FakeRemoteChangeFeedReader feed = new(new RemoteChangeFeedBatch(
+                pair.Id.ToString("D"), 10, 10 + remoteChanges, false, false, 1,
+                CreateFileChanges(11, remoteChanges, pair.RemoteRootNodeId)));
+            RemoteChangeAwareSyncPairWork work = new(inner, feed, new FakeSyncStateStore());
+            RemoteDeletePlanApproval approval = new(101, new string('a', 64));
+            SyncRunRequest request = SyncRunRequest.ForLocalChangedPaths(["deleted.txt"], ["deleted.txt"]);
+            if (full)
+            {
+                request = request.Merge(SyncRunRequest.ForFull(SyncRunCause.Periodic));
+            }
+
+            await work.RunOnceAsync(pair, request.WithApprovedRemoteDeletePlan(approval));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(inner.LastRequest!.IsFull, Is.False);
+                Assert.That(inner.LastRequest.LocalChangedPaths, Has.Count.EqualTo(1 + remoteChanges));
+                Assert.That(inner.LastRequest.LocalDeletedPaths, Is.EqualTo(new[] { "deleted.txt" }));
+                Assert.That(inner.LastRequest.ApprovedRemoteDeletePlan, Is.EqualTo(approval));
+            });
+        }
+
         [Test]
         public void RunOnceAsync_WithoutDurableStateDoesNotAcknowledgeMetadataFailure()
         {

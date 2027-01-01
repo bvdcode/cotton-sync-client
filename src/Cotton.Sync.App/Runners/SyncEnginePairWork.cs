@@ -64,23 +64,39 @@ namespace Cotton.Sync.App.Runners
                     return;
                 }
 
+                IReadOnlyList<string> deletedPaths = GetDeferredDeletedPaths(currentRequest, result);
                 if (deferredRetryCount >= MaximumDeferredLocalRetries)
                 {
                     throw new LocalFilesPendingException(
                         result.DeferredLocalPaths[0],
                         SyncRunRequest.ForLocalChangedPaths(
-                            result.DeferredLocalPaths, [], localRenames: currentRequest.LocalRenames),
+                            result.DeferredLocalPaths, deletedPaths, localRenames: currentRequest.LocalRenames),
                         CreateDeferredLocalFailureMessage(result));
                 }
 
                 currentRequest = SyncRunRequest.ForLocalChangedPaths(
                     result.DeferredLocalPaths,
-                    [],
+                    deletedPaths,
                     request.Causes | SyncRunCause.LocalChange,
                     currentRequest.LocalRenames).WithRemoteChanges(currentRequest.RemoteChanges);
                 deferredRetryCount++;
                 await _delayAsync(BackgroundMinimumLocalUploadAge, cancellationToken).ConfigureAwait(false);
             }
+        }
+
+        private static IReadOnlyList<string> GetDeferredDeletedPaths(SyncRunRequest request, CoreSyncRunResult result)
+        {
+            HashSet<string> postponedPaths = new(StringComparer.OrdinalIgnoreCase);
+            foreach (string deferredPath in result.DeferredLocalPaths)
+            {
+                string path = deferredPath;
+                while (postponedPaths.Add(path) && path.LastIndexOf('/') is > 0 and int separator)
+                {
+                    path = path[..separator];
+                }
+            }
+
+            return request.LocalDeletedPaths.Where(postponedPaths.Contains).ToArray();
         }
 
         private async Task<CoreSyncRunResult> RunRequestAsync(
