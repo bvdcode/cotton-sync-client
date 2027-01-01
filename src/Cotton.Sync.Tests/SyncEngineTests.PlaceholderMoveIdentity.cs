@@ -131,6 +131,53 @@ namespace Cotton.Sync.Tests
             });
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task RunOnceAsync_OnlineOnlyMoveReportedAsDeletionKeepsTheCloudFile(bool full)
+        {
+            const string oldPath = "Archive/lesson.pdf";
+            const string newPath = "Books/lesson.pdf";
+            const string deletedPath = "Archive/draft.pdf";
+            NodeFileManifestDto moved = RemoteFile(oldPath, HashText("lesson"));
+            NodeFileManifestDto deleted = RemoteFile(deletedPath, HashText("drafts"));
+            LocalFileSnapshot target = CloudFilesPlaceholderLocal(newPath, moved.SizeBytes);
+            target.LastWriteUtc = moved.UpdatedAt;
+            FakeRemoteFileSynchronizer files = new();
+            SqliteSyncStateStore store = new(_databasePath);
+            await InsertPlaceholderBaselineAsync(store, oldPath, moved);
+            await InsertPlaceholderBaselineAsync(store, deletedPath, deleted);
+            SyncEngine engine = new(
+                new FakeLocalFileScanner(target),
+                new DescendantPathRemoteTreeCrawler(RemoteTree(moved, deleted)),
+                files,
+                store,
+                remoteFilePlaceholderWriter: new IdentifiedPlaceholderWriter(new Dictionary<string, Guid>
+                {
+                    [newPath] = moved.Id,
+                }));
+            string[] changedPaths = [oldPath, newPath, deletedPath];
+            string[] deletedPaths = [oldPath, deletedPath];
+
+            SyncRunResult result = await engine.RunOnceAsync(
+                Pair(SyncPairMaterializationMode.WindowsVirtualFiles),
+                new SyncRunOptions
+                {
+                    Scope = full
+                        ? SyncRunScope.ForFull(changedPaths, deletedPaths, [])
+                        : SyncRunScope.ForLocalChangedPaths(changedPaths, deletedPaths),
+                });
+
+            SyncStateEntry? movedState = await store.GetAsync("pair-a", newPath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(files.Moves.Select(move => (move.RelativePath, move.ExistingRemoteFile.Id)),
+                    Is.EqualTo(new[] { (newPath, moved.Id) }));
+                Assert.That(files.Deletes.Select(delete => delete.NodeFileId), Is.EqualTo(new[] { deleted.Id }));
+                Assert.That(movedState?.RemoteFileId, Is.EqualTo(moved.Id));
+                Assert.That(result.HasDeferredLocalPaths, Is.False);
+            });
+        }
+
         [Test]
         public async Task RunOnceAsync_OnlineOnlyMoveDoesNotAdoptForeignPlaceholderIdentity()
         {

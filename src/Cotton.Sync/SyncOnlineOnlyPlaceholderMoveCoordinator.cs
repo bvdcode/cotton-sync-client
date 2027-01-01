@@ -44,28 +44,36 @@ namespace Cotton.Sync
                 stateByPath,
                 cancellationToken);
             IReadOnlySet<string> scopedKeys = BuildExactScopedPathKeys(options.Scope.LocalChangedPaths);
-            IReadOnlySet<string> excludedKeys = BuildExactScopedPathKeys(options.Scope.LocalDeletedPaths);
-            IReadOnlyList<OnlineOnlyPlaceholderMoveSource> sources = FindOnlineOnlyPlaceholderMoveSources(context, excludedKeys);
+            IReadOnlySet<string> deletedKeys = BuildExactScopedPathKeys(options.Scope.LocalDeletedPaths);
+            IReadOnlyList<OnlineOnlyPlaceholderMoveSource> sources = FindOnlineOnlyPlaceholderMoveSources(
+                context,
+                fileIdReader is null ? deletedKeys : null);
             IReadOnlyList<OnlineOnlyPlaceholderMoveTarget> targets = FindOnlineOnlyPlaceholderMoveTargets(context);
-            RecordDeferredExcludedPlaceholderMoves(context, fileIdReader, excludedKeys, targets);
-            if (sources.Count == 0 || targets.Count == 0)
+            if (targets.Count == 0)
             {
                 return;
             }
 
             IReadOnlyList<OnlineOnlyPlaceholderMoveMatch> matches = fileIdReader is null
                 ? FindUnambiguousOnlineOnlyPlaceholderMoveMatches(options, scopedKeys, sources, targets)
-                : FindIdentifiedMoves(context, fileIdReader, sources, targets);
+                : FindIdentifiedMoves(context, fileIdReader, deletedKeys, sources, targets);
             foreach (OnlineOnlyPlaceholderMoveMatch match in matches)
             {
                 await ApplyOnlineOnlyPlaceholderMoveAsync(context, match).ConfigureAwait(false);
             }
+
+            HashSet<string> movedKeys = matches.Select(match => match.TargetKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            RecordDeferredDeletedPlaceholders(
+                context,
+                fileIdReader,
+                deletedKeys,
+                targets.Where(target => !movedKeys.Contains(target.TargetKey)).ToArray());
         }
 
-        private static void RecordDeferredExcludedPlaceholderMoves(
+        private static void RecordDeferredDeletedPlaceholders(
             OnlineOnlyPlaceholderMoveContext context,
             ILocalPlaceholderFileIdReader? fileIdReader,
-            IReadOnlySet<string> excludedKeys,
+            IReadOnlySet<string> deletedKeys,
             IReadOnlyList<OnlineOnlyPlaceholderMoveTarget> targets)
         {
             if (fileIdReader is null || targets.Count == 0)
@@ -75,7 +83,7 @@ namespace Cotton.Sync
 
             foreach (KeyValuePair<string, SyncStateEntry> state in context.StateByPath)
             {
-                if (!excludedKeys.Contains(state.Key)
+                if (!deletedKeys.Contains(state.Key)
                     || !IsOnlineOnlyPlaceholderState(state.Value)
                     || state.Value.PlaceholderIdentity is not { Length: > 0 }
                     || !context.RemoteByPath.TryGetValue(state.Key, out RemoteFileSnapshot? remote)
@@ -110,6 +118,7 @@ namespace Cotton.Sync
         private static IReadOnlyList<OnlineOnlyPlaceholderMoveMatch> FindIdentifiedMoves(
             OnlineOnlyPlaceholderMoveContext context,
             ILocalPlaceholderFileIdReader reader,
+            IReadOnlySet<string> deletedKeys,
             IReadOnlyList<OnlineOnlyPlaceholderMoveSource> sources,
             IReadOnlyList<OnlineOnlyPlaceholderMoveTarget> targets)
         {
@@ -120,7 +129,7 @@ namespace Cotton.Sync
                 OnlineOnlyPlaceholderMoveSource source = group.First();
                 if (!destinations.TryGetValue(group.Key, out OnlineOnlyPlaceholderMoveTarget? candidate))
                 {
-                    foreach (OnlineOnlyPlaceholderMoveSource unresolved in group)
+                    foreach (OnlineOnlyPlaceholderMoveSource unresolved in group.Where(item => !deletedKeys.Contains(item.SourceKey)))
                     {
                         context.Result.RecordDeferredLocalPath(unresolved.State.RelativePath);
                     }
@@ -168,7 +177,7 @@ namespace Cotton.Sync
 
         private static IReadOnlyList<OnlineOnlyPlaceholderMoveSource> FindOnlineOnlyPlaceholderMoveSources(
             OnlineOnlyPlaceholderMoveContext context,
-            IReadOnlySet<string> excludedKeys)
+            IReadOnlySet<string>? excludedKeys)
         {
             List<OnlineOnlyPlaceholderMoveSource> sources = [];
             foreach (KeyValuePair<string, SyncStateEntry> state in context.StateByPath)
@@ -177,7 +186,7 @@ namespace Cotton.Sync
                     && !string.Equals(local.RelativePath, state.Value.RelativePath, StringComparison.Ordinal);
                 if (!IsOnlineOnlyPlaceholderState(state.Value)
                     || state.Value.PlaceholderIdentity is not { Length: > 0 }
-                    || excludedKeys.Contains(state.Key)
+                    || excludedKeys?.Contains(state.Key) == true
                     || (!isCaseOnlyRename && context.LocalByPath.ContainsKey(state.Key))
                     || !context.RemoteByPath.TryGetValue(state.Key, out RemoteFileSnapshot? remote)
                     || !RemoteMatchesBaseline(remote.File, state.Value))
