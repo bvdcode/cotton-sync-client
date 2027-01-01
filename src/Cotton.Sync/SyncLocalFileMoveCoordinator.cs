@@ -11,6 +11,7 @@ using static Cotton.Sync.LocalUploadPolicy;
 using static Cotton.Sync.RemoteSyncErrorClassifier;
 using static Cotton.Sync.SyncBaselineFactory;
 using static Cotton.Sync.SyncFileStateEvaluator;
+using static Cotton.Sync.SyncPathOperations;
 
 namespace Cotton.Sync
 {
@@ -31,7 +32,8 @@ namespace Cotton.Sync
             IDictionary<string, SyncStateEntry> stateByPath,
             CancellationToken cancellationToken)
         {
-            List<KeyValuePair<string, SyncStateEntry>> moveSources = FindLocalMoveSources(localByPath, remoteByPath, stateByPath);
+            List<KeyValuePair<string, SyncStateEntry>> moveSources = FindLocalMoveSources(
+                options.Scope, localByPath, remoteByPath, stateByPath);
             if (moveSources.Count == 0)
             {
                 return;
@@ -63,13 +65,11 @@ namespace Cotton.Sync
                 if (result.IsLocalPathDeferred(source.Key)
                     || knownTargets.ContainsKey(source.Key)
                     || !remoteByPath.TryGetValue(source.Key, out RemoteFileSnapshot? remote)
-                    || string.IsNullOrWhiteSpace(source.Value.LocalContentHash)
-                    || !source.Value.LocalSizeBytes.HasValue)
+                    || GetBaselineContent(source.Value) is not { } candidateKey)
                 {
                     continue;
                 }
 
-                MoveCandidateKey candidateKey = new MoveCandidateKey(source.Value.LocalContentHash, source.Value.LocalSizeBytes.Value);
                 if (!candidates.TryGetValue(candidateKey, out Queue<LocalFileSnapshot>? bucket)
                     || !TryDequeueCurrentCandidate(bucket, remoteByPath, stateByPath, out LocalFileSnapshot? local))
                 {
@@ -158,18 +158,21 @@ namespace Cotton.Sync
         }
 
         private static List<KeyValuePair<string, SyncStateEntry>> FindLocalMoveSources(
+            SyncRunScope scope,
             IReadOnlyDictionary<string, LocalFileSnapshot> localByPath,
             IDictionary<string, RemoteFileSnapshot> remoteByPath,
             IDictionary<string, SyncStateEntry> stateByPath)
         {
             List<KeyValuePair<string, SyncStateEntry>> result = new List<KeyValuePair<string, SyncStateEntry>>();
+            IReadOnlySet<string> removedKeys = BuildExactScopedPathKeys(
+                scope.LocalDeletedPaths.Concat(scope.LocalRenames.Select(static rename => rename.SourcePath)));
             foreach (KeyValuePair<string, SyncStateEntry> state in stateByPath)
             {
                 bool localPathMatchesState = localByPath.TryGetValue(state.Key, out LocalFileSnapshot? local)
                     && string.Equals(local.RelativePath, state.Value.RelativePath, StringComparison.Ordinal);
                 if (state.Value.Kind != SyncEntryKind.File
-                    || string.IsNullOrWhiteSpace(state.Value.LocalContentHash)
-                    || !state.Value.LocalSizeBytes.HasValue
+                    || GetBaselineContent(state.Value) is null
+                    || (IsOnlineOnlyPlaceholderState(state.Value) && !removedKeys.Contains(state.Key))
                     || localPathMatchesState
                     || !remoteByPath.TryGetValue(state.Key, out RemoteFileSnapshot? remote)
                     || !RemoteMatchesBaseline(remote.File, state.Value))
@@ -181,6 +184,14 @@ namespace Cotton.Sync
             }
 
             return result;
+        }
+
+        private static MoveCandidateKey? GetBaselineContent(SyncStateEntry state)
+        {
+            (string? hash, long? size) = IsOnlineOnlyPlaceholderState(state)
+                ? (state.RemoteContentHash, state.RemoteSizeBytes)
+                : (state.LocalContentHash, state.LocalSizeBytes);
+            return string.IsNullOrWhiteSpace(hash) || !size.HasValue ? null : new MoveCandidateKey(hash, size.Value);
         }
 
         private async Task<Dictionary<MoveCandidateKey, Queue<LocalFileSnapshot>>> BuildLocalMoveCandidateBucketsAsync(
@@ -329,11 +340,12 @@ namespace Cotton.Sync
             }
 
             string targetKey = SyncPath.ToKey(targetPath);
-            bool contentUnchanged = ContentMatches(local.ContentHash, sourceState.LocalContentHash);
+            MoveCandidateKey? baseline = GetBaselineContent(sourceState);
+            bool contentUnchanged = ContentMatches(local.ContentHash, baseline?.ContentHash);
             SyncStateEntry targetState = BuildBaseline(syncPair, targetPath,
-                sourceState.LocalContentHash,
+                baseline?.ContentHash,
                 contentUnchanged ? local.LastWriteUtc : sourceState.LocalLastWriteUtc,
-                contentUnchanged ? local.SizeBytes : sourceState.LocalSizeBytes,
+                contentUnchanged ? local.SizeBytes : baseline?.SizeBytes,
                 moved);
             await SyncStateStorePathOperations.ReplaceEntryAsync(
                     stateStore,

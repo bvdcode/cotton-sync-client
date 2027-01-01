@@ -225,6 +225,47 @@ namespace Cotton.Sync.Tests
             });
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task RunOnceAsync_OnlineOnlyFileOpenedAfterTheMoveKeepsTheCloudFile(bool renamed)
+        {
+            const string oldPath = "Archive/lesson.pdf";
+            const string newPath = "Books/lesson.pdf";
+            NodeFileManifestDto remote = RemoteFile(oldPath, HashText("lesson"));
+            LocalFileSnapshot opened = LocalFile(newPath, "lesson");
+            remote.SizeBytes = opened.SizeBytes;
+            FakeRemoteFileSynchronizer files = new();
+            SqliteSyncStateStore store = new(_databasePath);
+            await InsertPlaceholderBaselineAsync(store, oldPath, remote);
+            SyncEngine engine = new(
+                new FakeLocalFileScanner(opened),
+                new DescendantPathRemoteTreeCrawler(RemoteTree(remote)),
+                files,
+                store,
+                remoteFilePlaceholderWriter: new IdentifiedPlaceholderWriter(new Dictionary<string, Guid>()));
+
+            await engine.RunOnceAsync(
+                Pair(SyncPairMaterializationMode.WindowsVirtualFiles),
+                new SyncRunOptions
+                {
+                    Scope = renamed
+                        ? SyncRunScope.ForLocalChangedPaths(
+                            [oldPath, newPath], [], [new LocalPathRename(oldPath, newPath)])
+                        : SyncRunScope.ForLocalChangedPaths([oldPath, newPath], [oldPath]),
+                });
+
+            SyncStateEntry? state = await store.GetAsync("pair-a", newPath);
+            Assert.Multiple(() =>
+            {
+                Assert.That(files.Moves.Select(move => (move.RelativePath, move.ExistingRemoteFile.Id)),
+                    Is.EqualTo(new[] { (newPath, remote.Id) }));
+                Assert.That(files.Deletes, Is.Empty);
+                Assert.That(files.Uploads, Is.Empty);
+                Assert.That(state?.RemoteFileId, Is.EqualTo(remote.Id));
+                Assert.That(state?.LocalContentHash, Is.EqualTo(opened.ContentHash));
+            });
+        }
+
         [Test]
         public async Task RunOnceAsync_OnlineOnlyMoveDoesNotAdoptForeignPlaceholderIdentity()
         {
