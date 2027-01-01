@@ -17,6 +17,7 @@ namespace Cotton.Sync
 {
     internal class SyncFilePhaseRunner(
         SyncFileReconciler fileReconciler,
+        SyncNewFileUploader newFileUploader,
         InitialVirtualFilesFileBatchProcessor placeholderBatchProcessor,
         IRemoteFilePlaceholderPopulationObserver? populationObserver,
         ILogger logger)
@@ -39,6 +40,7 @@ namespace Cotton.Sync
                 context,
                 pathKeys);
             List<string> newPlaceholderKeys = [];
+            List<string> newUploadKeys = [];
             foreach (string key in pathKeys)
             {
                 if (NeedsOnlyNewPlaceholder(context, key))
@@ -47,14 +49,41 @@ namespace Cotton.Sync
                     continue;
                 }
 
-                await ReconcileSyncFileAsync(context, deletePlan, progress, fileCountsByStage, pathKeys.Count, key)
-                    .ConfigureAwait(false);
+                if (SyncNewFileUploader.CanUpload(context, key))
+                {
+                    newUploadKeys.Add(key);
+                    continue;
+                }
+
+                await UploadNewFilesAsync().ConfigureAwait(false);
+                await ReconcileAsync(key, () => ReconcileChangeAsync(context, deletePlan, key)).ConfigureAwait(false);
             }
 
+            await UploadNewFilesAsync().ConfigureAwait(false);
             await CreateNewPlaceholdersAsync(context, progress, fileCountsByStage, pathKeys.Count, newPlaceholderKeys)
                 .ConfigureAwait(false);
 
             return new SyncFilePhaseResult(pathKeys, progress.FilesCompleted, plannedTransferBytesTotal);
+
+            async Task UploadNewFilesAsync()
+            {
+                await newFileUploader.UploadAsync(
+                        context,
+                        newUploadKeys,
+                        deletePlan.MissingPlaceholderHashes,
+                        ReconcileAsync,
+                        key => ReconcileChangeAsync(context, deletePlan, key))
+                    .ConfigureAwait(false);
+                newUploadKeys.Clear();
+            }
+
+            Task ReconcileAsync(string key, Func<Task> reconcileAsync) => ReconcileSyncFileAsync(
+                context,
+                progress,
+                fileCountsByStage,
+                pathKeys.Count,
+                key,
+                reconcileAsync);
         }
 
         private bool NeedsOnlyNewPlaceholder(SyncRunContext context, string pathKey)
@@ -159,11 +188,11 @@ namespace Cotton.Sync
 
         private async Task ReconcileSyncFileAsync(
             SyncRunContext context,
-            SyncDeletePlan deletePlan,
             SyncFileReconciliationProgress progress,
             IReadOnlyDictionary<SyncRunProgressStage, int> fileCountsByStage,
             int fileCount,
-            string pathKey)
+            string pathKey,
+            Func<Task> reconcileAsync)
         {
             context.CancellationToken.ThrowIfCancellationRequested();
             context.LocalFilesByPath.TryGetValue(pathKey, out LocalFileSnapshot? local);
@@ -178,35 +207,7 @@ namespace Cotton.Sync
             {
                 try
                 {
-                    if (state is null)
-                    {
-                        await fileReconciler.ReconcileWithoutBaselineAsync(
-                                context.SyncPair,
-                                context.Options,
-                                context.Result,
-                                relativePath,
-                                local,
-                                remote,
-                                deletePlan.MissingPlaceholderHashes,
-                                context.CancellationToken)
-                            .ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        await fileReconciler.ReconcileWithBaselineAsync(
-                                context.SyncPair,
-                                context.Options,
-                                context.Result,
-                                deletePlan.DeleteGuard,
-                                deletePlan.ScopedFileDeleteKeys,
-                                deletePlan.ScopedLocalDeletedFileKeys,
-                                state,
-                                relativePath,
-                                local,
-                                remote,
-                                context.CancellationToken)
-                            .ConfigureAwait(false);
-                    }
+                    await reconcileAsync().ConfigureAwait(false);
                 }
                 catch (LocalFileUnavailableException exception) when (!exception.RequiresExclusiveAccess)
                 {
@@ -230,6 +231,36 @@ namespace Cotton.Sync
                     fileCount,
                     context.CancellationToken)
                 .ConfigureAwait(false);
+        }
+
+        private Task ReconcileChangeAsync(SyncRunContext context, SyncDeletePlan deletePlan, string pathKey)
+        {
+            context.LocalFilesByPath.TryGetValue(pathKey, out LocalFileSnapshot? local);
+            context.RemoteFilesByPath.TryGetValue(pathKey, out RemoteFileSnapshot? remote);
+            context.FileStateByPath.TryGetValue(pathKey, out SyncStateEntry? state);
+            string relativePath = local?.RelativePath ?? remote?.RelativePath ?? state?.RelativePath ?? pathKey;
+            return state is null
+                ? fileReconciler.ReconcileWithoutBaselineAsync(
+                    context.SyncPair,
+                    context.Options,
+                    context.Result,
+                    relativePath,
+                    local,
+                    remote,
+                    deletePlan.MissingPlaceholderHashes,
+                    context.CancellationToken)
+                : fileReconciler.ReconcileWithBaselineAsync(
+                    context.SyncPair,
+                    context.Options,
+                    context.Result,
+                    deletePlan.DeleteGuard,
+                    deletePlan.ScopedFileDeleteKeys,
+                    deletePlan.ScopedLocalDeletedFileKeys,
+                    state,
+                    relativePath,
+                    local,
+                    remote,
+                    context.CancellationToken);
         }
 
         private static void ReportSyncFileProgress(

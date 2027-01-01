@@ -19,6 +19,98 @@ namespace Cotton.Sync
         ISyncStateStore stateStore,
         ILogger logger)
     {
+        public SyncFileUpload? Start(
+            SyncRunContext context,
+            LocalFileSnapshot local,
+            IReadOnlySet<string> missingPlaceholderHashes,
+            CancellationToken cancellationToken)
+        {
+            if (ShouldDefer(local, context.Options, out _))
+            {
+                return null;
+            }
+
+            SyncFileUploadProgress progress = new();
+            SyncRunOptions options = new() { TransferProgress = progress };
+            Task<bool> isNewContent = IsNewContentAsync(local, options, missingPlaceholderHashes, cancellationToken);
+            return new SyncFileUpload(
+                local,
+                progress,
+                isNewContent,
+                UploadNewContentAsync(context.SyncPair, local, options, isNewContent, cancellationToken));
+        }
+
+        public async Task<SyncStateEntry?> CompleteAsync(SyncRunContext context, SyncFileUpload upload)
+        {
+            upload.Progress.ForwardTo(context.Options.TransferProgress);
+            LocalFileSnapshot local = upload.Local;
+            NodeFileManifestDto? uploaded = await TryUploadWithConflictHandlingAsync(
+                    context.SyncPair,
+                    context.Options,
+                    context.Result,
+                    local.RelativePath,
+                    local,
+                    existingRemoteFile: null,
+                    async () => (await upload.Uploading.ConfigureAwait(false))!,
+                    context.CancellationToken)
+                .ConfigureAwait(false);
+            if (uploaded is null)
+            {
+                return null;
+            }
+
+            SyncActivityReporter.ReportActivity(
+                context.Result,
+                context.Options,
+                SyncActivityKind.Uploaded,
+                local.RelativePath,
+                null);
+            return CreateUploadedState(context.SyncPair, local.RelativePath, local, uploaded);
+        }
+
+        public static SyncStateEntry CreateUploadedState(
+            SyncPair syncPair,
+            string relativePath,
+            LocalFileSnapshot local,
+            NodeFileManifestDto uploaded)
+        {
+            string localContentHash = ResolveUploadedLocalContentHash(local, uploaded);
+            local.ContentHash = localContentHash;
+            return BuildBaseline(syncPair, relativePath, localContentHash, local.LastWriteUtc, local.SizeBytes, uploaded);
+        }
+
+        private async Task<bool> IsNewContentAsync(
+            LocalFileSnapshot local,
+            SyncRunOptions options,
+            IReadOnlySet<string> missingPlaceholderHashes,
+            CancellationToken cancellationToken)
+        {
+            await contentHashResolver.EnsureAsync(local, options, cancellationToken).ConfigureAwait(false);
+            return !missingPlaceholderHashes.Contains(local.ContentHash);
+        }
+
+        private async Task<NodeFileManifestDto?> UploadNewContentAsync(
+            SyncPair syncPair,
+            LocalFileSnapshot local,
+            SyncRunOptions options,
+            Task<bool> isNewContent,
+            CancellationToken cancellationToken)
+        {
+            if (!await isNewContent.ConfigureAwait(false))
+            {
+                return null;
+            }
+
+            return await fileTransfer.UploadFileWithProgressAsync(
+                    syncPair.RemoteRootNodeId,
+                    local.RelativePath,
+                    local,
+                    existingRemoteFile: null,
+                    options,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         public async Task UploadAsync(
             SyncPair syncPair,
             SyncRunOptions options,
@@ -42,6 +134,13 @@ namespace Cotton.Sync
                     relativePath,
                     local,
                     existingRemoteFile,
+                    () => fileTransfer.UploadFileWithProgressAsync(
+                        syncPair.RemoteRootNodeId,
+                        relativePath,
+                        local,
+                        existingRemoteFile,
+                        options,
+                        cancellationToken),
                     cancellationToken)
                 .ConfigureAwait(false);
             if (uploaded is null)
@@ -49,11 +148,7 @@ namespace Cotton.Sync
                 return;
             }
 
-            string localContentHash = ResolveUploadedLocalContentHash(local, uploaded);
-            local.ContentHash = localContentHash;
-            await stateStore.UpsertAsync(
-                    BuildBaseline(syncPair, relativePath, localContentHash, local.LastWriteUtc, local.SizeBytes, uploaded),
-                    cancellationToken)
+            await stateStore.UpsertAsync(CreateUploadedState(syncPair, relativePath, local, uploaded), cancellationToken)
                 .ConfigureAwait(false);
             SyncActivityReporter.ReportActivity(result, options, SyncActivityKind.Uploaded, relativePath, null);
         }
@@ -65,17 +160,12 @@ namespace Cotton.Sync
             string relativePath,
             LocalFileSnapshot local,
             NodeFileManifestDto? existingRemoteFile,
+            Func<Task<NodeFileManifestDto>> upload,
             CancellationToken cancellationToken)
         {
             try
             {
-                return await fileTransfer.UploadFileWithProgressAsync(
-                    syncPair.RemoteRootNodeId,
-                    relativePath,
-                    local,
-                    existingRemoteFile,
-                    options,
-                    cancellationToken).ConfigureAwait(false);
+                return await upload().ConfigureAwait(false);
             }
             catch (HttpRequestException exception) when (existingRemoteFile is not null && IsPreconditionFailed(exception))
             {

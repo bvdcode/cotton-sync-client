@@ -246,6 +246,7 @@ namespace Cotton.Sync
                 _logger);
             _filePhaseRunner = new SyncFilePhaseRunner(
                 _fileReconciler,
+                new SyncNewFileUploader(_fileUploadExecutor, _stateStore),
                 _initialVirtualFilesFileBatchProcessor,
                 _remoteFilePlaceholderPopulationObserver,
                 _logger);
