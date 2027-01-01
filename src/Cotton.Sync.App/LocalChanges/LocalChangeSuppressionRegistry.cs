@@ -260,7 +260,8 @@ namespace Cotton.Sync.App.LocalChanges
             LocalSyncRootChange change,
             Func<string, bool> onlineOnlyPlaceholderProbe)
         {
-            if (!_providerWriteBurstsByPair.TryGetValue(change.SyncPairId, out ProviderWriteBurstScope? scope)
+            if (change.Kind == LocalSyncRootChangeKind.Created
+                || !_providerWriteBurstsByPair.TryGetValue(change.SyncPairId, out ProviderWriteBurstScope? scope)
                 || !LocalChangeSuppressionPath.IsInsideRoot(scope.RootPath, change.FullPath))
             {
                 return false;
