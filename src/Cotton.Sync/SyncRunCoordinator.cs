@@ -207,6 +207,7 @@ namespace Cotton.Sync
                 BuildExactScopedPathKeys(context.Options.Scope.LocalDeletedPaths);
             SyncDeleteGuard deleteGuard = BuildDeleteGuard(
                 context.Options,
+                context.Result,
                 context.LocalFilesByPath,
                 context.RemoteFilesByPath,
                 context.FileStateByPath,

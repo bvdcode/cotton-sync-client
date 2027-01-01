@@ -15,6 +15,7 @@ namespace Cotton.Sync
 
         public static SyncDeleteGuard BuildDeleteGuard(
             SyncRunOptions options,
+            SyncRunResult result,
             IReadOnlyDictionary<string, LocalFileSnapshot> localByPath,
             IReadOnlyDictionary<string, RemoteFileSnapshot> remoteByPath,
             IReadOnlyDictionary<string, SyncStateEntry> stateByPath,
@@ -36,6 +37,7 @@ namespace Cotton.Sync
             IReadOnlySet<string> confirmedRemoteDeletePaths = RemoteDeleteConfirmation.CreatePathKeys(
                 options.RemoteChanges, stateByPath, directoryStateByPath);
             (int LocalDeletes, IReadOnlyList<string> RemoteDeleteItems) fileDeletes = CountPlannedFileDeletes(
+                result,
                 stateByPath,
                 localByPath,
                 remoteByPath,
@@ -79,6 +81,7 @@ namespace Cotton.Sync
         }
 
         private static (int LocalDeletes, IReadOnlyList<string> RemoteDeleteItems) CountPlannedFileDeletes(
+            SyncRunResult result,
             IReadOnlyDictionary<string, SyncStateEntry> stateByPath,
             IReadOnlyDictionary<string, LocalFileSnapshot> localByPath,
             IReadOnlyDictionary<string, RemoteFileSnapshot> remoteByPath,
@@ -91,7 +94,8 @@ namespace Cotton.Sync
             List<string> remoteDeleteItems = [];
             foreach (KeyValuePair<string, SyncStateEntry> state in stateByPath)
             {
-                if (scopedDirectoryDelete?.CoversFile(state.Key) == true)
+                if (scopedDirectoryDelete?.CoversFile(state.Key) == true
+                    || result.IsLocalPathDeferred(state.Value.RelativePath))
                 {
                     continue;
                 }

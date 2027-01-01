@@ -55,9 +55,10 @@ namespace Cotton.Sync
                 return;
             }
 
+            IReadOnlyDictionary<string, Guid?> targetIds = ReadTargetIds(context, targets);
             IReadOnlyList<OnlineOnlyPlaceholderMoveMatch> matches = fileIdReader is null
                 ? FindUnambiguousOnlineOnlyPlaceholderMoveMatches(options, scopedKeys, sources, targets)
-                : FindIdentifiedMoves(context, fileIdReader, deletedKeys, sources, targets);
+                : FindIdentifiedMoves(context, targetIds, deletedKeys, sources, targets);
             foreach (OnlineOnlyPlaceholderMoveMatch match in matches)
             {
                 await ApplyOnlineOnlyPlaceholderMoveAsync(context, match).ConfigureAwait(false);
@@ -66,22 +67,45 @@ namespace Cotton.Sync
             HashSet<string> movedKeys = matches.Select(match => match.TargetKey).ToHashSet(StringComparer.OrdinalIgnoreCase);
             RecordDeferredDeletedPlaceholders(
                 context,
-                fileIdReader,
+                targetIds,
                 deletedKeys,
                 targets.Where(target => !movedKeys.Contains(target.TargetKey)).ToArray());
         }
 
+        private IReadOnlyDictionary<string, Guid?> ReadTargetIds(
+            OnlineOnlyPlaceholderMoveContext context,
+            IReadOnlyList<OnlineOnlyPlaceholderMoveTarget> targets)
+        {
+            Dictionary<string, Guid?> targetIds = new(PathComparer);
+            if (fileIdReader is null)
+            {
+                return targetIds;
+            }
+
+            foreach (OnlineOnlyPlaceholderMoveTarget target in targets)
+            {
+                context.CancellationToken.ThrowIfCancellationRequested();
+                targetIds[target.TargetKey] = fileIdReader.ReadFileId(context.SyncPair, target.Local.RelativePath);
+            }
+
+            return targetIds;
+        }
+
         private static void RecordDeferredDeletedPlaceholders(
             OnlineOnlyPlaceholderMoveContext context,
-            ILocalPlaceholderFileIdReader? fileIdReader,
+            IReadOnlyDictionary<string, Guid?> targetIds,
             IReadOnlySet<string> deletedKeys,
             IReadOnlyList<OnlineOnlyPlaceholderMoveTarget> targets)
         {
-            if (fileIdReader is null || targets.Count == 0)
+            if (targetIds.Count == 0 || targets.Count == 0)
             {
                 return;
             }
 
+            HashSet<long> unidentifiedSizes = targets
+                .Where(target => !targetIds[target.TargetKey].HasValue)
+                .Select(target => target.Local.SizeBytes)
+                .ToHashSet();
             foreach (KeyValuePair<string, SyncStateEntry> state in context.StateByPath)
             {
                 if (!deletedKeys.Contains(state.Key)
@@ -93,37 +117,25 @@ namespace Cotton.Sync
                     continue;
                 }
 
-                bool hasAdoptingTarget = targets.Any(target =>
-                    VirtualFilesPlaceholderAdoptionPolicy.CanAdopt(target.Local, remote.File));
-                if (!hasAdoptingTarget)
+                bool hasSingleForeignTarget = targets is [{ } target]
+                    && targetIds[target.TargetKey] is { } foreignId
+                    && foreignId != remote.File.Id
+                    && VirtualFilesPlaceholderAdoptionPolicy.CanAdopt(target.Local, remote.File);
+                if (hasSingleForeignTarget || unidentifiedSizes.Contains(remote.File.SizeBytes))
                 {
-                    continue;
+                    context.Result.RecordDeferredLocalPath(state.Value.RelativePath);
                 }
-
-                Guid?[] targetIds = targets
-                    .Select(target => fileIdReader.ReadFileId(context.SyncPair, target.Local.RelativePath))
-                    .ToArray();
-                bool hasDuplicateIdentity = targetIds.Count(id => id == remote.File.Id) > 1;
-                bool hasNoIdentity = targetIds.All(static id => !id.HasValue);
-                bool hasSingleForeignIdentity = targetIds is [{ } foreignId]
-                    && foreignId != remote.File.Id;
-                if (!hasDuplicateIdentity && !hasNoIdentity && !hasSingleForeignIdentity)
-                {
-                    continue;
-                }
-
-                context.Result.RecordDeferredLocalPath(state.Value.RelativePath);
             }
         }
 
         private static IReadOnlyList<OnlineOnlyPlaceholderMoveMatch> FindIdentifiedMoves(
             OnlineOnlyPlaceholderMoveContext context,
-            ILocalPlaceholderFileIdReader reader,
+            IReadOnlyDictionary<string, Guid?> targetIds,
             IReadOnlySet<string> deletedKeys,
             IReadOnlyList<OnlineOnlyPlaceholderMoveSource> sources,
             IReadOnlyList<OnlineOnlyPlaceholderMoveTarget> targets)
         {
-            Dictionary<Guid, OnlineOnlyPlaceholderMoveTarget?> destinations = IndexMoveTargets(context, reader, targets);
+            Dictionary<Guid, OnlineOnlyPlaceholderMoveTarget?> destinations = IndexMoveTargets(targetIds, targets);
             List<OnlineOnlyPlaceholderMoveMatch> matches = [];
             foreach (IGrouping<Guid, OnlineOnlyPlaceholderMoveSource> group in sources.GroupBy(source => source.Remote.File.Id))
             {
@@ -139,8 +151,7 @@ namespace Cotton.Sync
                 }
 
                 if (candidate is not { } target || group.Count() != 1
-                    || source.State.RemoteFileId != group.Key
-                    || !VirtualFilesPlaceholderAdoptionPolicy.CanAdopt(target.Local, source.Remote.File))
+                    || source.State.RemoteFileId != group.Key)
                 {
                     foreach (OnlineOnlyPlaceholderMoveSource unresolved in group)
                     {
@@ -158,15 +169,13 @@ namespace Cotton.Sync
         }
 
         private static Dictionary<Guid, OnlineOnlyPlaceholderMoveTarget?> IndexMoveTargets(
-            OnlineOnlyPlaceholderMoveContext context,
-            ILocalPlaceholderFileIdReader reader,
+            IReadOnlyDictionary<string, Guid?> targetIds,
             IReadOnlyList<OnlineOnlyPlaceholderMoveTarget> targets)
         {
             Dictionary<Guid, OnlineOnlyPlaceholderMoveTarget?> destinations = [];
             foreach (OnlineOnlyPlaceholderMoveTarget target in targets)
             {
-                context.CancellationToken.ThrowIfCancellationRequested();
-                Guid? id = reader.ReadFileId(context.SyncPair, target.Local.RelativePath);
+                Guid? id = targetIds[target.TargetKey];
                 if (id.HasValue && !destinations.TryAdd(id.Value, target))
                 {
                     destinations[id.Value] = null;
