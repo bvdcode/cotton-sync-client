@@ -49,14 +49,21 @@ namespace Cotton.Sync.State
 
         public async IAsyncEnumerable<string> LoadPendingPlaceholderConversionPathsAsync(
             string syncPairId,
+            string[]? relativePathKeys,
             [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(syncPairId);
             await initializer.EnsureInitializedAsync(cancellationToken).ConfigureAwait(false);
             await using SyncStateDbContext context = contextFactory.Create();
-            IAsyncEnumerable<string> paths = context.SyncEntries.AsNoTracking()
-                .Where(entry => entry.SyncPairId == syncPairId
-                    && entry.Kind == SyncEntryKind.File
+            IQueryable<SyncStateEntity> entries = context.SyncEntries.AsNoTracking()
+                .Where(entry => entry.SyncPairId == syncPairId);
+            if (relativePathKeys is not null)
+            {
+                entries = entries.Where(entry => relativePathKeys.Contains(entry.RelativePathKey));
+            }
+
+            IAsyncEnumerable<string> paths = entries
+                .Where(entry => entry.Kind == SyncEntryKind.File
                     && entry.PlaceholderIdentity == null
                     && entry.RemoteNodeId.HasValue
                     && entry.RemoteFileId.HasValue

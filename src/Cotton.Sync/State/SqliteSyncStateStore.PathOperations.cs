@@ -56,9 +56,11 @@ namespace Cotton.Sync.State
 
                 await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                _pendingConversions.RemoveSaved(replacementsByKey.Values);
             }
             finally
             {
+                _pendingConversions.AddCandidates(replacementsByKey.Values);
                 gate.Release();
             }
         }

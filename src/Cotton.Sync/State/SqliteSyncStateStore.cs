@@ -34,6 +34,9 @@ namespace Cotton.Sync.State
             _lookupReader = new SyncStateLookupReader(_contextFactory, _initializer);
             _diagnosticsReader = new SqliteSyncStateDiagnosticsReader(_contextFactory, _initializer);
             _compactor = new SqliteSyncStateCompactor(_contextFactory);
+            _pendingConversions = PendingConversionTrackers.GetOrAdd(
+                Path.GetFullPath(databasePath),
+                static _ => new PendingPlaceholderConversionTracker());
         }
 
         /// <inheritdoc />
@@ -56,14 +59,6 @@ namespace Cotton.Sync.State
             CancellationToken cancellationToken = default)
         {
             return _reader.LoadPairEntriesAsync(syncPairId, cancellationToken);
-        }
-
-        /// <inheritdoc />
-        public IAsyncEnumerable<string> LoadPendingPlaceholderConversionPathsAsync(
-            string syncPairId,
-            CancellationToken cancellationToken = default)
-        {
-            return _reader.LoadPendingPlaceholderConversionPathsAsync(syncPairId, cancellationToken);
         }
 
         /// <inheritdoc />
@@ -197,9 +192,11 @@ namespace Cotton.Sync.State
 
                 SyncStateEntityMapper.Update(entity, entry, key);
                 await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                _pendingConversions.RemoveSaved([entry]);
             }
             finally
             {
+                _pendingConversions.AddCandidates([entry]);
                 gate.Release();
             }
         }
@@ -277,9 +274,11 @@ namespace Cotton.Sync.State
                 context.ChangeTracker.DetectChanges();
                 await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                _pendingConversions.RemoveSaved(entries);
             }
             finally
             {
+                _pendingConversions.AddCandidates(entries);
                 gate.Release();
             }
         }
@@ -433,9 +432,11 @@ namespace Cotton.Sync.State
 
                 await context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+                _pendingConversions.RemoveSaved(entries);
             }
             finally
             {
+                _pendingConversions.AddCandidates(entries);
                 gate.Release();
             }
         }
