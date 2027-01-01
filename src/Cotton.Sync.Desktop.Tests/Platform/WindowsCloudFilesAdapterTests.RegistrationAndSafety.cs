@@ -342,6 +342,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 
         [TestCase(HResultPathNotFound)]
         [TestCase(unchecked((int)0x80070186))]
+        [TestCase(unchecked((int)0x80070001))]
         public void UnregisterSyncRoot_UnregistersStorageProviderWhenNativeRootIsAlreadyMissing(int missingRootResult)
         {
             List<string> operations = new List<string>();

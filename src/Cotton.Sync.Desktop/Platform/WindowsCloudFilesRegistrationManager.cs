@@ -358,7 +358,7 @@ namespace Cotton.Sync.Desktop.Platform
         private static bool IsMissingSyncRoot(WindowsCloudFilesNativeException exception)
         {
             return exception.Operation == "CfUnregisterSyncRoot"
-                && (exception.IsMissingPath || exception.HResult == WindowsCloudFilesNativeException.HResultNotUnderSyncRoot);
+                && (exception.IsMissingPath || WindowsCloudFilesNativeException.IndicatesNoSyncRoot(exception.HResult));
         }
     }
 }

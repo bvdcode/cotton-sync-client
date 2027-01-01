@@ -57,7 +57,7 @@ namespace Cotton.Sync.Desktop.Platform
                 out _,
                 sizeof(long),
                 out _);
-            if (result == WindowsCloudFilesNativeException.HResultNotUnderSyncRoot)
+            if (WindowsCloudFilesNativeException.IndicatesNoSyncRoot(result))
             {
                 return false;
             }

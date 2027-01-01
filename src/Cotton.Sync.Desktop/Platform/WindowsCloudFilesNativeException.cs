@@ -7,7 +7,8 @@ namespace Cotton.Sync.Desktop.Platform
 {
     internal class WindowsCloudFilesNativeException : Exception
     {
-        public const int HResultNotUnderSyncRoot = unchecked((int)0x80070186);
+        private const int HResultNotUnderSyncRoot = unchecked((int)0x80070186);
+        private const int HResultVolumeWithoutSyncRoots = unchecked((int)0x80070001);
         private const int HResultFileNotFound = unchecked((int)0x80070002);
         private const int HResultPathNotFound = unchecked((int)0x80070003);
 
@@ -21,6 +22,9 @@ namespace Cotton.Sync.Desktop.Platform
         public string Operation { get; }
 
         public bool IsMissingPath => HResult is HResultFileNotFound or HResultPathNotFound;
+
+        public static bool IndicatesNoSyncRoot(int hresult) =>
+            hresult is HResultNotUnderSyncRoot or HResultVolumeWithoutSyncRoots;
 
         public static bool IndicatesMissingPath(Exception exception) =>
             exception is WindowsCloudFilesNativeException { IsMissingPath: true }
