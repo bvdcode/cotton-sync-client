@@ -150,6 +150,11 @@ namespace Cotton.Sync.Desktop.Platform
             _registrationManager.Unregister(syncPair);
         }
 
+        public bool IsSyncRootRegistered(SyncPairSettings syncPair)
+        {
+            return _registrationManager.IsRegistered(syncPair);
+        }
+
         public void CreateDirectoryPlaceholder(RemoteDirectoryMaterializationRequest request)
         {
             _directoryPlaceholderService.CreateDirectoryPlaceholder(request);

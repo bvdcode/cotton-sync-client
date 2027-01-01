@@ -48,6 +48,24 @@ namespace Cotton.Sync.Desktop.Platform
             ThrowIfFailed(result, nameof(CfUnregisterSyncRoot));
         }
 
+        public bool IsSyncRootRegistered(string localRootPath)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(localRootPath);
+            int result = CfGetSyncRootInfoByPath(
+                WindowsNativePath.ToWin32FilePath(localRootPath),
+                CfSyncRootInfoClass.Basic,
+                out _,
+                sizeof(long),
+                out _);
+            if (result == WindowsCloudFilesNativeException.HResultNotUnderSyncRoot)
+            {
+                return false;
+            }
+
+            ThrowIfFailed(result, nameof(CfGetSyncRootInfoByPath));
+            return true;
+        }
+
         public void CreatePlaceholder(WindowsCloudFilesNativePlaceholder placeholder)
         {
             ArgumentNullException.ThrowIfNull(placeholder);

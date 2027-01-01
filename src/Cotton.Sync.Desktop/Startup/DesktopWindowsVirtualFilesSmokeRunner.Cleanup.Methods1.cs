@@ -71,7 +71,8 @@ namespace Cotton.Sync.Desktop.Startup
             WindowsCloudFilesSyncRootConnectionCoordinator connectionCoordinator = new(
                 syncPairs,
                 cloudFiles,
-                callbackHandler);
+                callbackHandler,
+                new SqliteSyncStateStore(paths.SyncStateDatabasePath));
             int failures = 0;
 
             try

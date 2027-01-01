@@ -7,6 +7,7 @@ namespace Cotton.Sync.Desktop.Platform
 {
     internal class WindowsCloudFilesNativeException : Exception
     {
+        public const int HResultNotUnderSyncRoot = unchecked((int)0x80070186);
         private const int HResultFileNotFound = unchecked((int)0x80070002);
         private const int HResultPathNotFound = unchecked((int)0x80070003);
 

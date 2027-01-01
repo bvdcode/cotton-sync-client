@@ -38,6 +38,8 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                     FileManifestId = Guid.NewGuid(), Name = "report.txt", SizeBytes = 12,
                     ContentHash = "remote-content", ETag = "remote-version", CreatedAt = timestamp, UpdatedAt = timestamp,
                 });
+            bool registeredBeforeConnecting = nativeApi.IsSyncRootRegistered(root);
+            bool registeredAfterDisconnecting;
             try
             {
                 using WindowsCloudFilesConnection connection = adapter.ConnectSyncRoot(
@@ -108,12 +110,18 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             }
             finally
             {
+                registeredAfterDisconnecting = nativeApi.IsSyncRootRegistered(root);
                 nativeApi.UnregisterSyncRoot(root);
                 registrar.Unregister(pairId, root);
                 Directory.Delete(root, recursive: true);
             }
 
-            Assert.That(HasShellRegistration(pairId), Is.False);
+            Assert.Multiple(() =>
+            {
+                Assert.That(registeredBeforeConnecting, Is.False);
+                Assert.That(registeredAfterDisconnecting, Is.True);
+                Assert.That(HasShellRegistration(pairId), Is.False);
+            });
         }
 
         private static bool HasShellRegistration(Guid syncPairId)

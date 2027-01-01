@@ -11,6 +11,22 @@ namespace Cotton.Sync.Desktop.Tests.Platform
     [Platform(Include = "Win")]
     public class WindowsCloudFilesSyncRootConnectionCoordinatorTests
     {
+        private string _tempDirectory = null!;
+        private SqliteSyncStateStore _stateStore = null!;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _tempDirectory = Directory.CreateTempSubdirectory("cotton-root-connection-").FullName;
+            _stateStore = new SqliteSyncStateStore(Path.Combine(_tempDirectory, "state.db"));
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            Directory.Delete(_tempDirectory, recursive: true);
+        }
+
         [Test]
         public async Task StartAsync_ConnectsOnlyEnabledWindowsVirtualFilesPairs()
         {
@@ -22,7 +38,8 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             WindowsCloudFilesSyncRootConnectionCoordinator coordinator = new WindowsCloudFilesSyncRootConnectionCoordinator(
                 store,
                 adapter,
-                new RecordingCallbackHandler());
+                new RecordingCallbackHandler(),
+                _stateStore);
 
             await coordinator.StartAsync();
 
@@ -43,7 +60,8 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             WindowsCloudFilesSyncRootConnectionCoordinator coordinator = new WindowsCloudFilesSyncRootConnectionCoordinator(
                 new FakeSyncPairSettingsStore([first, second]),
                 adapter,
-                new RecordingCallbackHandler());
+                new RecordingCallbackHandler(),
+                _stateStore);
             await coordinator.StartAsync();
 
             await coordinator.StopAsync();
@@ -64,7 +82,8 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             WindowsCloudFilesSyncRootConnectionCoordinator coordinator = new WindowsCloudFilesSyncRootConnectionCoordinator(
                 new FakeSyncPairSettingsStore([syncPair]),
                 adapter,
-                new RecordingCallbackHandler());
+                new RecordingCallbackHandler(),
+                _stateStore);
             using CancellationTokenSource cancellation = new CancellationTokenSource();
             cancellation.Cancel();
 
@@ -89,7 +108,8 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             WindowsCloudFilesSyncRootConnectionCoordinator coordinator = new WindowsCloudFilesSyncRootConnectionCoordinator(
                 new FakeSyncPairSettingsStore([first, second]),
                 adapter,
-                new RecordingCallbackHandler());
+                new RecordingCallbackHandler(),
+                _stateStore);
 
             InvalidOperationException error = Assert.ThrowsAsync<InvalidOperationException>(
                 () => coordinator.StartAsync())!;
@@ -115,7 +135,8 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             WindowsCloudFilesSyncRootConnectionCoordinator coordinator = new(
                 new FakeSyncPairSettingsStore([missing, available]),
                 adapter,
-                new RecordingCallbackHandler());
+                new RecordingCallbackHandler(),
+                _stateStore);
 
             await coordinator.StartAsync();
             await coordinator.StopAsync();
@@ -124,6 +145,37 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             {
                 Assert.That(adapter.ConnectedPairs.Select(static pair => pair.Id), Is.EqualTo(new[] { missing.Id, available.Id }));
                 Assert.That(adapter.DisconnectedKeys, Has.Count.EqualTo(1));
+            });
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task StartAsync_ReplacedLocalFolderRequiresFullReconcile(bool isRegistered)
+        {
+            SyncPairSettings syncPair = CreatePair("Virtual", _tempDirectory, SyncPairMode.WindowsVirtualFiles);
+            string syncPairId = syncPair.Id.ToString("D");
+            await _stateStore.InitializeAsync();
+            await _stateStore.SaveChangeCursorAsync(new SyncChangeCursor
+            {
+                SyncPairId = syncPairId,
+                LastCursor = 42,
+                HasCompletedFullReconcile = true,
+            });
+            FakeCloudFilesAdapter adapter = new() { IsRegistered = isRegistered };
+            WindowsCloudFilesSyncRootConnectionCoordinator coordinator = new(
+                new FakeSyncPairSettingsStore([syncPair]),
+                adapter,
+                new RecordingCallbackHandler(),
+                _stateStore);
+
+            await coordinator.StartAsync();
+
+            SyncChangeCursor cursor = await _stateStore.GetChangeCursorAsync(syncPairId);
+            Assert.Multiple(() =>
+            {
+                Assert.That(cursor.HasCompletedFullReconcile, Is.EqualTo(isRegistered));
+                Assert.That(cursor.LastCursor, Is.EqualTo(42));
+                Assert.That(adapter.ConnectedPairs, Has.Count.EqualTo(1));
             });
         }
 
@@ -193,6 +245,13 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             public int? ThrowOnConnectionNumber { get; init; }
 
             public Exception? ConnectException { get; init; }
+
+            public bool IsRegistered { get; init; }
+
+            public bool IsSyncRootRegistered(SyncPairSettings syncPair)
+            {
+                return IsRegistered;
+            }
 
             public RemoteFilePlaceholderResult CreateFilePlaceholder(RemoteFilePlaceholderRequest request)
             {

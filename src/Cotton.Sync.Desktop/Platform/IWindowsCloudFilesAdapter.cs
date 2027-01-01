@@ -34,6 +34,11 @@ namespace Cotton.Sync.Desktop.Platform
 
         void UnregisterSyncRoot(SyncPairSettings syncPair);
 
+        bool IsSyncRootRegistered(SyncPairSettings syncPair)
+        {
+            throw new NotSupportedException("Sync root inspection is not supported by this adapter.");
+        }
+
         void CreateDirectoryPlaceholder(RemoteDirectoryMaterializationRequest request)
         {
             MarkDirectoryInSync(request);

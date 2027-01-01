@@ -180,6 +180,11 @@ namespace Cotton.Sync.Desktop.Platform
             WriteAccess = 0x00000002,
         }
 
+        private enum CfSyncRootInfoClass
+        {
+            Basic = 0,
+        }
+
         private enum CfPlaceholderInfoClass
         {
             Basic = 0,

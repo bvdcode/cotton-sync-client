@@ -9,6 +9,11 @@ namespace Cotton.Sync.Desktop.Platform
 
         void UnregisterSyncRoot(string localRootPath);
 
+        bool IsSyncRootRegistered(string localRootPath)
+        {
+            throw new NotSupportedException("Sync root inspection is not supported by this native API.");
+        }
+
         void CreatePlaceholder(WindowsCloudFilesNativePlaceholder placeholder);
 
         void CreatePlaceholders(IReadOnlyList<WindowsCloudFilesNativePlaceholder> placeholders)

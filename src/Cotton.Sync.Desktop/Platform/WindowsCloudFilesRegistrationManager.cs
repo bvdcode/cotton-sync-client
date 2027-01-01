@@ -12,7 +12,6 @@ namespace Cotton.Sync.Desktop.Platform
         IWindowsCloudFilesDiagnostics diagnostics)
     {
         private const int HResultCloudFileInvalidOperation = unchecked((int)0x8007017C);
-        private const int HResultCloudFileNotUnderSyncRoot = unchecked((int)0x80070186);
         private readonly object _registrationGate = new();
         private readonly HashSet<string> _registeredRootPaths = new(StringComparer.OrdinalIgnoreCase);
 
@@ -139,6 +138,11 @@ namespace Cotton.Sync.Desktop.Platform
         private void RegisterStorageProviderRoot(Guid syncPairId, string localRootPath)
         {
             storageProviderRegistrar!.Register(CreateStorageProviderRegistration(syncPairId, localRootPath));
+        }
+
+        public bool IsRegistered(SyncPairSettings syncPair)
+        {
+            return nativeApi.IsSyncRootRegistered(CreateRegistration(syncPair).LocalRootPath);
         }
 
         public void Unregister(SyncPairSettings syncPair)
@@ -354,7 +358,7 @@ namespace Cotton.Sync.Desktop.Platform
         private static bool IsMissingSyncRoot(WindowsCloudFilesNativeException exception)
         {
             return exception.Operation == "CfUnregisterSyncRoot"
-                && (exception.IsMissingPath || exception.HResult == HResultCloudFileNotUnderSyncRoot);
+                && (exception.IsMissingPath || exception.HResult == WindowsCloudFilesNativeException.HResultNotUnderSyncRoot);
         }
     }
 }

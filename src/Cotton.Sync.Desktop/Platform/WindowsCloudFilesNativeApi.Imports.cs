@@ -36,6 +36,14 @@ namespace Cotton.Sync.Desktop.Platform
         private static extern int CfUnregisterSyncRoot(string SyncRootPath);
 
         [DllImport("CldApi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        private static extern int CfGetSyncRootInfoByPath(
+            string FilePath,
+            CfSyncRootInfoClass InfoClass,
+            out long SyncRootFileId,
+            uint InfoBufferLength,
+            out uint ReturnedLength);
+
+        [DllImport("CldApi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
         private static extern int CfCreatePlaceholders(
             string BaseDirectoryPath,
             [In, Out] CfPlaceholderCreateInfo[] PlaceholderArray,

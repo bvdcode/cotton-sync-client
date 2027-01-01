@@ -91,6 +91,7 @@ namespace Cotton.Sync.Desktop.Composition
                 syncPairStore,
                 cloudFilesAdapter,
                 cloudFilesHydration,
+                stateStore,
                 _loggerFactory.CreateLogger<WindowsCloudFilesSyncRootConnectionCoordinator>());
             WindowsCloudFilesSyncPairDeletionHandler cloudFilesDeletionHandler = new(
                 cloudFilesAdapter,

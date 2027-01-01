@@ -3,6 +3,7 @@
 
 using Cotton.Sync.App.SyncApplication;
 using Cotton.Sync.App.SyncPairs;
+using Cotton.Sync.State;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -12,6 +13,7 @@ namespace Cotton.Sync.Desktop.Platform
         ISyncPairSettingsStore syncPairs,
         IWindowsCloudFilesAdapter cloudFiles,
         IWindowsCloudFilesCallbackHandler callbackHandler,
+        ISyncStateStore stateStore,
         ILogger<WindowsCloudFilesSyncRootConnectionCoordinator>? logger = null) : ISyncCoreLifecycleComponent
     {
         public string Name => "Windows Cloud Files connection coordinator";
@@ -20,6 +22,7 @@ namespace Cotton.Sync.Desktop.Platform
         private readonly IWindowsCloudFilesAdapter _cloudFiles = cloudFiles ?? throw new ArgumentNullException(nameof(cloudFiles));
         private readonly IWindowsCloudFilesCallbackHandler _callbackHandler = callbackHandler ?? throw new ArgumentNullException(nameof(callbackHandler));
         private readonly ILogger<WindowsCloudFilesSyncRootConnectionCoordinator> _logger = logger ?? NullLogger<WindowsCloudFilesSyncRootConnectionCoordinator>.Instance;
+        private readonly ISyncStateStore _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
         private readonly ISyncPairSettingsStore _syncPairs = syncPairs ?? throw new ArgumentNullException(nameof(syncPairs));
         private readonly Dictionary<Guid, WindowsCloudFilesConnection> _connections = [];
 
@@ -38,6 +41,7 @@ namespace Cotton.Sync.Desktop.Platform
                     foreach (SyncPairSettings syncPair in syncPairs.Where(RequiresCloudFilesConnection))
                     {
                         cancellationToken.ThrowIfCancellationRequested();
+                        await RequireReconcileIfRootWasReplacedAsync(syncPair, cancellationToken).ConfigureAwait(false);
                         ConnectIfAvailable(syncPair);
                     }
                 }
@@ -64,6 +68,33 @@ namespace Cotton.Sync.Desktop.Platform
             {
                 _lifecycleGate.Release();
             }
+        }
+
+        private async Task RequireReconcileIfRootWasReplacedAsync(
+            SyncPairSettings syncPair,
+            CancellationToken cancellationToken)
+        {
+            if (!Directory.Exists(syncPair.LocalRootPath)
+                || _cloudFiles.IsSyncRootRegistered(syncPair))
+            {
+                return;
+            }
+
+            string syncPairId = syncPair.Id.ToString("D");
+            await _stateStore.InitializeAsync(cancellationToken).ConfigureAwait(false);
+            SyncChangeCursor cursor = await _stateStore
+                .GetChangeCursorAsync(syncPairId, cancellationToken)
+                .ConfigureAwait(false);
+            if (!cursor.HasCompletedFullReconcile)
+            {
+                return;
+            }
+
+            await _stateStore.RequireFullReconcileAsync(syncPairId, cancellationToken).ConfigureAwait(false);
+            _logger.LogWarning(
+                "Local folder {LocalRootPath} for {SyncPairId} is no longer the connected sync root. Its files will be restored.",
+                syncPair.LocalRootPath,
+                syncPair.Id);
         }
 
         private void ConnectIfAvailable(SyncPairSettings syncPair)

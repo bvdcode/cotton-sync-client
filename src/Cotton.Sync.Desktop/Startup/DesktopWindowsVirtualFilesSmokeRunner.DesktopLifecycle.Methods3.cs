@@ -53,7 +53,8 @@ namespace Cotton.Sync.Desktop.Startup
             WindowsCloudFilesSyncRootConnectionCoordinator connectionCoordinator = new(
                 pairStore,
                 cloudFiles,
-                callbackHandler);
+                callbackHandler,
+                stateStore);
             return new SyncApplicationService(
                 pairStore,
                 NoopSyncPairPrerequisiteValidator.Instance,
