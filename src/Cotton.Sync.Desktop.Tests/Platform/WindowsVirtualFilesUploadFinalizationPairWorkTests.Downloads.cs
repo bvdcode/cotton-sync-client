@@ -113,17 +113,19 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             stateStore.UpsertFile(syncPair, "Docs/report.txt");
             SyncStateEntry state = (await stateStore.GetAsync(syncPair.Id.ToString("D"), "Docs/report.txt"))!;
             state.LocalContentHash = state.RemoteContentHash;
-            LocalFileUnavailableException expectedException = new(
-                "Docs/report.txt", Path.Combine(syncPair.LocalRootPath, "Docs", "report.txt"), "The file changed.");
-            RecordingCloudFilesAdapter cloudFiles = new() { Exception = expectedException };
+            RecordingCloudFilesAdapter cloudFiles = new()
+            {
+                Exception = new LocalFileUnavailableException(
+                    "Docs/report.txt", Path.Combine(syncPair.LocalRootPath, "Docs", "report.txt"), "The file changed."),
+            };
             WindowsVirtualFilesUploadFinalizationPairWork work = new(inner, activityPublisher, stateStore, cloudFiles);
 
-            LocalFileUnavailableException? exception = Assert.ThrowsAsync<LocalFileUnavailableException>(
+            LocalFilesPendingException? exception = Assert.ThrowsAsync<LocalFilesPendingException>(
                 () => work.RunOnceAsync(syncPair, SyncRunRequest.Full));
 
             Assert.Multiple(() =>
             {
-                Assert.That(exception, Is.SameAs(expectedException));
+                Assert.That(exception?.RetryRequest.LocalChangedPaths, Is.EqualTo(new[] { "Docs/report.txt" }));
                 Assert.That(state.PlaceholderIdentity, Is.Null);
                 Assert.That(state.PlaceholderHydrationState, Is.EqualTo(SyncPlaceholderHydrationState.None));
                 Assert.That(cloudFiles.DirectoryPlaceholders, Is.Empty);

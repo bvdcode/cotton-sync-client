@@ -6,13 +6,14 @@ using Cotton.Sync.App.LocalChanges;
 using Cotton.Sync.App.Progress;
 using Cotton.Sync.App.Runners;
 using Cotton.Sync.App.SyncPairs;
+using Cotton.Sync.Local;
 using Cotton.Sync.State;
 using Cotton.Sync.VirtualFiles;
 using System.Collections.Concurrent;
 
 namespace Cotton.Sync.Desktop.Platform
 {
-    internal class WindowsVirtualFilesUploadFinalizationPairWork(
+    internal partial class WindowsVirtualFilesUploadFinalizationPairWork(
         ISyncPairWork inner,
         IAppActivityPublisher activityPublisher,
         ISyncStateStore stateStore,
@@ -117,11 +118,11 @@ namespace Cotton.Sync.Desktop.Platform
 
             try
             {
-                (List<string> failures, bool canResumeFromState) = await FinalizePathsAsync(
+                (List<string> failures, List<string> busyPaths, bool canResumeFromState) = await FinalizePathsAsync(
                     syncPair, finalizationPaths, finalizedPaths, pendingPaths, RecordFinalizedPath, cancellationToken).ConfigureAwait(false);
 
                 cancellationToken.ThrowIfCancellationRequested();
-                ThrowIfFinalizationFailed(failures, canResumeFromState, syncFailure);
+                ThrowIfFinalizationFailed(failures, canResumeFromState, IncludeBusyPaths(syncFailure, busyPaths));
 
                 foreach (string relativePath in finalizationPaths)
                 {
@@ -131,6 +132,11 @@ namespace Cotton.Sync.Desktop.Platform
                 }
 
                 cancellationToken.ThrowIfCancellationRequested();
+                if (busyPaths.Count > 0)
+                {
+                    throw CreatePendingFailure(busyPaths);
+                }
+
                 if (pendingPaths.Count == 0)
                 {
                     _cloudFiles.SetSyncRootInSyncState(syncPair);
@@ -149,37 +155,13 @@ namespace Cotton.Sync.Desktop.Platform
             }
         }
 
-        private static void ThrowIfFinalizationFailed(
-            List<string> failures, bool canResumeFromState, Exception? syncFailure)
-        {
-            if (failures.Count > 0)
-            {
-                string message = VirtualFileUserFacingCopy.CreateMetadataIncompleteMessage(failures);
-                if (syncFailure is not null)
-                {
-                    message = syncFailure.Message + Environment.NewLine + Environment.NewLine + message;
-                }
-
-                if (syncFailure is null && canResumeFromState)
-                {
-                    throw new SyncFileMetadataPendingException(message);
-                }
-
-                throw new SyncActionRequiredException(message);
-            }
-
-            if (syncFailure is not null)
-            {
-                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(syncFailure).Throw();
-            }
-        }
-
-        private async Task<(List<string> Failures, bool CanResumeFromState)> FinalizePathsAsync(
+        private async Task<(List<string> Failures, List<string> BusyPaths, bool CanResumeFromState)> FinalizePathsAsync(
             SyncPairSettings syncPair, IReadOnlyList<string> finalizationPaths, ISet<string> finalizedPaths,
             HashSet<string> pendingPaths,
             Action recordFinalizedPath, CancellationToken cancellationToken)
         {
             List<string> failures = [];
+            List<string> busyPaths = [];
             List<SyncStateEntry> finalizedStates = [];
             bool canResumeFromState = true;
             try
@@ -207,6 +189,13 @@ namespace Cotton.Sync.Desktop.Platform
                             .ConfigureAwait(false);
                         canResumeFromState &= failedState?.NeedsPlaceholderConversion == true;
                     }
+                    catch (LocalFileUnavailableException exception)
+                    {
+                        System.Diagnostics.Trace.TraceInformation(
+                            "Postponing Cloud Files finalization for {0}: {1}", relativePath, exception.Message);
+                        busyPaths.Add(relativePath);
+                        AddPendingPath(pendingPaths, relativePath);
+                    }
 
                     if (finalizedStates.Count >= StateBatchSize)
                     {
@@ -219,7 +208,7 @@ namespace Cotton.Sync.Desktop.Platform
                 await SaveFinalizedStatesAsync(finalizedStates, CancellationToken.None).ConfigureAwait(false);
             }
 
-            return (failures, canResumeFromState);
+            return (failures, busyPaths, canResumeFromState);
         }
 
         private async Task SaveFinalizedStatesAsync(
@@ -310,9 +299,14 @@ namespace Cotton.Sync.Desktop.Platform
                     relativePath, exception.Message);
             }
 
+            AddPendingPath(pendingPaths, relativePath);
+            return false;
+        }
+
+        private static void AddPendingPath(HashSet<string> pendingPaths, string relativePath)
+        {
             pendingPaths.Add(relativePath);
             pendingPaths.UnionWith(CreateAncestorDirectoryPaths(relativePath));
-            return false;
         }
 
         private async Task FinalizeFilePlaceholderAsync(
