@@ -62,9 +62,9 @@ namespace Cotton.Sync.App.Tests.Runners
         }
 
         [Test]
-        public void RunOnceAsync_KeepsTheRequestWhenFolderMovesDuringSync()
+        public void RunOnceAsync_RetriesWithTheNewPlaceWhenFolderMovesDuringSync()
         {
-            FakeSyncEngine engine = new() { Failure = new LocalFolderMovedException("Books") };
+            FakeSyncEngine engine = new() { Failure = new LocalFolderMovedException("Archive") };
             SyncEnginePairWork work = new(engine);
             SyncRunRequest request = SyncRunRequest.ForLocalChangedPaths(
                 ["Books"], [], localRenames: [new LocalPathRename("Drafts", "Books")]);
@@ -74,8 +74,9 @@ namespace Cotton.Sync.App.Tests.Runners
 
             Assert.Multiple(() =>
             {
-                Assert.That(exception!.RelativePath, Is.EqualTo("Books"));
-                Assert.That(exception.RetryRequest, Is.SameAs(request));
+                Assert.That(exception!.RelativePath, Is.EqualTo("Archive"));
+                Assert.That(exception.RetryRequest.LocalChangedPaths, Is.EqualTo(new[] { "Archive", "Books" }));
+                Assert.That(exception.RetryRequest.LocalRenames, Is.EqualTo(request.LocalRenames));
             });
         }
     }

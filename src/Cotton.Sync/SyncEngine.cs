@@ -266,6 +266,7 @@ namespace Cotton.Sync
                     _logger),
                 new ObservedDirectoryRenameCoordinator(_remoteDirectories, _stateStore,
                     _remoteFilePlaceholderWriter as ILocalPlaceholderDirectoryIdReader, _localMetadataPathLookupScanner,
+                    localScanner as ILocalFolderContentsScanner,
                     _remotePathLookupCrawler, _directoryReconciler, _logger),
                 _directoryReconciler,
                 _stateFileHashLoader,
@@ -275,6 +276,8 @@ namespace Cotton.Sync
                 _directoryDeleteReconciler,
                 new SyncPathTypeConflictResolver(_localWriter, _stateStore, _logger),
                 new MissingLocalItemRestorer(_stateStore, _directoryReconciler),
+                new MovedItemDetector(_treeScanner, _remoteFilePlaceholderWriter as ILocalPlaceholderDirectoryIdReader,
+                    _remoteFilePlaceholderWriter as ILocalPlaceholderFileIdReader),
                 _logger);
         }
 

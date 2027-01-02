@@ -16,6 +16,7 @@ namespace Cotton.Sync
         ISyncStateStore stateStore,
         ILocalPlaceholderDirectoryIdReader? directoryIdentityReader,
         ILocalFileMetadataPathLookupScanner? localScanner,
+        ILocalFolderContentsScanner? folderScanner,
         IRemotePathLookupCrawler? remoteScanner,
         SyncDirectoryReconciler directoryReconciler,
         ILogger logger)

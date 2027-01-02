@@ -42,31 +42,30 @@ namespace Cotton.Sync.Tests
             string[] fileChanges = [oldPath + oldName, oldPath + newName];
             string[] deleted = renameReported ? [] : [oldPath];
             List<LocalPathRename> folderRenames = renameReported ? [new LocalPathRename(oldPath, newPath)] : [];
-            List<SyncRunResult> results = [];
             if (separatePasses)
             {
-                SyncRunResult first = await engine.RunOnceAsync(pair, new SyncRunOptions
-                {
-                    Scope = SyncRunScope.ForLocalChangedPaths(fileChanges, [], [fileRename]),
-                });
-                Assert.That(first.DeferredLocalPaths, Does.Contain(oldPath + oldName));
-                results.Add(first);
+                LocalFolderMovedException? moved = Assert.ThrowsAsync<LocalFolderMovedException>(
+                    () => engine.RunOnceAsync(pair, new SyncRunOptions
+                    {
+                        Scope = SyncRunScope.ForLocalChangedPaths(fileChanges, [], [fileRename]),
+                    }));
+                Assert.That(moved!.RelativePath, Is.EqualTo(newPath));
             }
 
-            results.Add(await engine.RunOnceAsync(pair, new SyncRunOptions
+            SyncRunResult result = await engine.RunOnceAsync(pair, new SyncRunOptions
             {
                 Scope = SyncRunScope.ForLocalChangedPaths(
                     [.. fileChanges, oldPath, newPath], deleted, [fileRename, .. folderRenames]),
-            }));
+            });
 
             SyncStateEntry? movedFile = await store.GetAsync("pair-a", newPath + newName);
             Assert.Multiple(() =>
             {
                 Assert.That(movedFile?.RemoteFileId, Is.EqualTo(file.Id),
-                    string.Join("; ", results.SelectMany(result => result.DeferredLocalPaths)));
+                    string.Join("; ", result.DeferredLocalPaths));
                 Assert.That(files.Uploads, Is.Empty);
                 Assert.That(files.Deletes, Is.Empty);
-                Assert.That(results.Any(result => result.RequiresUserAction), Is.False);
+                Assert.That(result.RequiresUserAction, Is.False);
             });
         }
 
@@ -103,17 +102,18 @@ namespace Cotton.Sync.Tests
                 remoteFilePlaceholderWriter: new DirectoryIdentityPlaceholderWriter(
                     new Dictionary<string, Guid> { [newPath] = folder.Node.Id }));
 
-            SyncRunResult result = await engine.RunOnceAsync(Pair(SyncPairMaterializationMode.WindowsVirtualFiles), new SyncRunOptions
-            {
-                Scope = SyncRunScope.ForLocalChangedPaths(
-                    [oldPath, passedPath], [], [new LocalPathRename(oldPath, passedPath)]),
-            });
+            LocalFolderMovedException? moved = Assert.ThrowsAsync<LocalFolderMovedException>(
+                () => engine.RunOnceAsync(Pair(SyncPairMaterializationMode.WindowsVirtualFiles), new SyncRunOptions
+                {
+                    Scope = SyncRunScope.ForLocalChangedPaths(
+                        [oldPath, passedPath], [], [new LocalPathRename(oldPath, passedPath)]),
+                }));
 
             Assert.Multiple(() =>
             {
                 Assert.That(directories.Deletes, Is.Empty);
                 Assert.That(files.Deletes, Is.Empty);
-                Assert.That(result.RequiresUserAction, Is.False);
+                Assert.That(moved!.RelativePath, Is.EqualTo(newPath));
             });
         }
     }

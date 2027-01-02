@@ -124,7 +124,10 @@ namespace Cotton.Sync.App.Runners
             }
             catch (LocalFolderMovedException exception)
             {
-                throw new LocalFilesPendingException(exception.RelativePath, request, exception.Message);
+                SyncRunRequest retry = request.IsFull
+                    ? request
+                    : request.Merge(SyncRunRequest.ForLocalChangedPaths([exception.RelativePath]));
+                throw new LocalFilesPendingException(exception.RelativePath, retry, exception.Message);
             }
             finally
             {

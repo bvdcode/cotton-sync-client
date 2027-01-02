@@ -27,6 +27,7 @@ namespace Cotton.Sync
         SyncDirectoryDeleteReconciler directoryDeleteReconciler,
         SyncPathTypeConflictResolver pathTypeConflictResolver,
         MissingLocalItemRestorer missingLocalItemRestorer,
+        MovedItemDetector movedItemDetector,
         ILogger logger)
     {
         public async Task<SyncRunContext> PrepareAsync(
@@ -147,6 +148,7 @@ namespace Cotton.Sync
                     context.CancellationToken)
                 .ConfigureAwait(false);
             MissingLocalFolders.DeferCloudFiles(context);
+            await movedItemDetector.ThrowIfMissingItemMovedAsync(context).ConfigureAwait(false);
             if (context.Options.RestoreMissingLocalFiles || context.Options.RestoreUnexpectedlyMissingItems)
             {
                 await missingLocalItemRestorer.RestoreAsync(context).ConfigureAwait(false);

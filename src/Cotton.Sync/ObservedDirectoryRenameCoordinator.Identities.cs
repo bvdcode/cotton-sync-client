@@ -29,6 +29,11 @@ namespace Cotton.Sync
             }
 
             List<SyncStateEntry> sources = await LoadSourcesAsync(context, candidates).ConfigureAwait(false);
+            if (await ScanUnknownDirectoriesAsync(context, candidates, sources).ConfigureAwait(false))
+            {
+                candidates = FindDisplacedDirectories(context, directoryIdentityReader);
+                sources = await LoadSourcesAsync(context, candidates).ConfigureAwait(false);
+            }
             if (!context.Options.Scope.IsFull && await ExpandInferredTargetsAsync(
                     context, candidates, sources, directoryIdentityReader).ConfigureAwait(false))
             {

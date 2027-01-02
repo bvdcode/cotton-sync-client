@@ -16,6 +16,7 @@ namespace Cotton.Sync.Local
         ILocalFileMetadataTreeProgressScanner,
         ILocalFileMetadataTreeLookupScanner,
         ILocalFileMetadataPathLookupScanner,
+        ILocalFolderContentsScanner,
         ILocalFilePresenceProbe,
         ILocalFileContentHashProgressHasher
     {
@@ -168,6 +169,28 @@ namespace Cotton.Sync.Local
             }
 
             progress?.Report(new LocalTreeScanProgress(filesScanned, directoriesScanned, currentPath: null));
+            return tree;
+        }
+
+        /// <inheritdoc />
+        public async Task<LocalTreeLookupSnapshot> ScanFolderContentsAsync(
+            string rootPath,
+            string relativePath,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(rootPath);
+            ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
+            string fullRoot = Path.GetFullPath(rootPath);
+            LocalTreeLookupSnapshot tree = new();
+            await LocalTreeTraversal.ScanAsync(
+                    fullRoot,
+                    GetScopedFullPath(fullRoot, SyncPath.Normalize(relativePath)),
+                    computeHashes: false,
+                    progress: null,
+                    directory => AddDirectory(tree, directory),
+                    file => AddFile(tree, file),
+                    cancellationToken)
+                .ConfigureAwait(false);
             return tree;
         }
 

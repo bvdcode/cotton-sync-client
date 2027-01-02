@@ -29,6 +29,37 @@ namespace Cotton.Sync
             LocalTreeLookupSnapshot local = await localScanner.ScanPathMetadataLookupsAsync(
                 context.SyncPair.LocalRootPath, followed, progress: null,
                 includeDirectoryDescendants: true, context.CancellationToken).ConfigureAwait(false);
+            AddLocalItems(context, local);
+        }
+
+        // The scan of changed paths skips the contents of marked folders, which are all new when the folder is not tracked.
+        private async Task<bool> ScanUnknownDirectoriesAsync(
+            SyncRunContext context, Dictionary<Guid, string> candidates, List<SyncStateEntry> sources)
+        {
+            if (context.Options.Scope.IsFull || folderScanner is null)
+            {
+                return false;
+            }
+
+            int initialCount = context.LocalDirectoriesByPath.Count;
+            HashSet<Guid> known = sources.Select(static source => source.RemoteNodeId).OfType<Guid>().ToHashSet();
+            foreach ((Guid id, string key) in candidates)
+            {
+                if (known.Contains(id) || context.DirectoryStateByPath.ContainsKey(key))
+                {
+                    continue;
+                }
+
+                LocalTreeLookupSnapshot contents = await folderScanner.ScanFolderContentsAsync(
+                    context.SyncPair.LocalRootPath, context.LocalDirectoriesByPath[key].RelativePath,
+                    context.CancellationToken).ConfigureAwait(false);
+                AddLocalItems(context, contents);
+            }
+            return context.LocalDirectoriesByPath.Count != initialCount;
+        }
+
+        private static void AddLocalItems(SyncRunContext context, LocalTreeLookupSnapshot local)
+        {
             foreach ((string key, LocalDirectorySnapshot directory) in local.DirectoriesByPath)
             {
                 context.LocalDirectoriesByPath.TryAdd(key, directory);
