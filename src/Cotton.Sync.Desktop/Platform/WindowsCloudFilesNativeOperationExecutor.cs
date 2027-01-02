@@ -11,6 +11,7 @@ namespace Cotton.Sync.Desktop.Platform
         private const int HResultLockViolation = unchecked((int)0x80070021);
         private const int HResultFileSystemLimitation = unchecked((int)0x80070299);
         private const int HResultCloudFileUnsuccessful = unchecked((int)0x80070185);
+        private const int HResultCloudFileInUse = unchecked((int)0x80070187);
         private static readonly TimeSpan[] TransientPathRetryDelays =
         [
             TimeSpan.FromMilliseconds(25),
@@ -107,7 +108,7 @@ namespace Cotton.Sync.Desktop.Platform
                 exception is WindowsCloudFilesNativeException nativeException ? nativeException.HResult : null);
         }
 
-        public static bool IsSharingViolation(WindowsCloudFilesNativeException exception)
+        public static bool IsSharingViolation(Exception exception)
         {
             return exception.HResult is HResultSharingViolation or HResultLockViolation;
         }
@@ -115,6 +116,11 @@ namespace Cotton.Sync.Desktop.Platform
         public static bool IsFileSystemLimitation(WindowsCloudFilesNativeException exception)
         {
             return exception.HResult == HResultFileSystemLimitation;
+        }
+
+        public static bool IsPlaceholderBusy(WindowsCloudFilesNativeException exception)
+        {
+            return exception.HResult is HResultCloudFileInUse or WindowsCloudFilesNativeApi.CloudFileNotInSync;
         }
 
         private static bool IsTransientPathOpenFailure(WindowsCloudFilesNativeException exception)

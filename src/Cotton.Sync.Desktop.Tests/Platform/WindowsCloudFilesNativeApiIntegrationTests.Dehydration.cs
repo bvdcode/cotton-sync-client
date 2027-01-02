@@ -8,7 +8,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
     {
         [Test]
         [Explicit("Registers a temporary Windows Cloud Files sync root.")]
-        public async Task DehydratePlaceholderIfContentMatches_UsesProtectedCloudFileHandle()
+        public async Task DehydratePlaceholderIfContentMatches_FreesSpaceOnceFileIsNoLongerOpen()
         {
             string root = Path.Combine(Path.GetTempPath(), "cotton-cloud-files-dehydrate-" + Guid.NewGuid().ToString("N"));
             Guid pairId = Guid.NewGuid();
@@ -53,6 +53,15 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 await File.WriteAllBytesAsync(filePath, content);
                 nativeApi.ConvertToPlaceholder(filePath, identity, isDirectory: false, markInSync: true);
                 nativeApi.SetPinState(filePath, WindowsCloudFilesPinState.Unpinned);
+
+                await using (FileStream reader = new(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                {
+                    WindowsCloudFilesNativeException? busy = Assert.ThrowsAsync<WindowsCloudFilesNativeException>(
+                        () => nativeApi.DehydratePlaceholderIfContentMatchesAsync(filePath, contentHash, contentValidated: null));
+                    Assert.That(WindowsCloudFilesNativeOperationExecutor.IsPlaceholderBusy(busy!), Is.True);
+                }
+
+                Assert.That(await File.ReadAllBytesAsync(filePath), Is.EqualTo(content));
 
                 bool dehydrated = await nativeApi.DehydratePlaceholderIfContentMatchesAsync(
                     filePath,

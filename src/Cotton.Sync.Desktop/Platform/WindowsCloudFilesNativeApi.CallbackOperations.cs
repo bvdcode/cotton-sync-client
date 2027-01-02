@@ -211,41 +211,29 @@ namespace Cotton.Sync.Desktop.Platform
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
             ArgumentException.ThrowIfNullOrWhiteSpace(expectedContentHash);
-            int openResult = CfOpenFileWithOplock(
-                WindowsNativePath.ToWin32FilePath(filePath),
-                CfOpenFileFlags.Exclusive,
-                out IntPtr protectedHandle);
-            ThrowIfFailed(openResult, nameof(CfOpenFileWithOplock));
-            try
+            await using FileStream stream = new(
+                filePath,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.Read | FileShare.Delete,
+                IntegrityHashBufferSize,
+                FileOptions.SequentialScan);
+            byte[] hash = await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
+            string contentHash = Convert.ToHexStringLower(hash);
+            if (!string.Equals(contentHash, expectedContentHash, StringComparison.OrdinalIgnoreCase))
             {
-                await using FileStream stream = new(
-                    filePath,
-                    FileMode.Open,
-                    FileAccess.Read,
-                    FileShare.Read | FileShare.Delete,
-                    IntegrityHashBufferSize,
-                    FileOptions.SequentialScan);
-                byte[] hash = await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
-                string contentHash = Convert.ToHexStringLower(hash);
-                if (!string.Equals(contentHash, expectedContentHash, StringComparison.OrdinalIgnoreCase))
-                {
-                    return false;
-                }
+                return false;
+            }
 
-                contentValidated?.Invoke();
-                int dehydrateResult = CfDehydratePlaceholder(
-                    protectedHandle,
-                    0,
-                    -1,
-                    CfDehydrateFlags.None,
-                    IntPtr.Zero);
-                ThrowIfFailed(dehydrateResult, nameof(CfDehydratePlaceholder));
-                return true;
-            }
-            finally
-            {
-                CfCloseHandle(protectedHandle);
-            }
+            contentValidated?.Invoke();
+            int dehydrateResult = CfDehydratePlaceholder(
+                stream.SafeFileHandle.DangerousGetHandle(),
+                0,
+                -1,
+                CfDehydrateFlags.None,
+                IntPtr.Zero);
+            ThrowIfFailed(dehydrateResult, nameof(CfDehydratePlaceholder));
+            return true;
         }
     }
 }

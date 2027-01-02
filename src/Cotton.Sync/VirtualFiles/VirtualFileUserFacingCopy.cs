@@ -53,7 +53,7 @@ namespace Cotton.Sync.VirtualFiles
         public const string CloudFilesDehydrationIncompleteTitle = "Free up space incomplete";
 
         public const string CloudFilesDehydrationIncompleteMessage =
-            "Windows could not free up space for the files below (0x80070299). "
+            "Windows could not free up space for the files below. "
             + "File synchronization can continue.";
 
         public static string CreateMissingOnlineOnlyMessage(IReadOnlyList<string> paths)

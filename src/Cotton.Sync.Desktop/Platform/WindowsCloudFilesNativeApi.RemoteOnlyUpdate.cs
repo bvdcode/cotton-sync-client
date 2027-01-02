@@ -8,7 +8,7 @@ namespace Cotton.Sync.Desktop.Platform
 {
     internal partial class WindowsCloudFilesNativeApi
     {
-        private const int CloudFileNotInSync = unchecked((int)0x80070179);
+        internal const int CloudFileNotInSync = unchecked((int)0x80070179);
         private static readonly int StandardIdentityOffset =
             Marshal.OffsetOf<CfPlaceholderStandardInfo>(nameof(CfPlaceholderStandardInfo.FileIdentity)).ToInt32();
 

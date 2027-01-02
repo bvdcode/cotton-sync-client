@@ -10,9 +10,10 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 {
     public partial class WindowsVirtualFilesDehydrationPairWorkTests
     {
-        [TestCase(false)]
-        [TestCase(true)]
-        public void RunOnceAsync_DehydrationLimitationPreservesStateAndContinuesOtherFilesAndSync(bool full)
+        [TestCase(false, unchecked((int)0x80070299))]
+        [TestCase(true, unchecked((int)0x80070299))]
+        [TestCase(true, unchecked((int)0x80070006))]
+        public void RunOnceAsync_DehydrationFailurePreservesStateAndContinuesOtherFilesAndSync(bool full, int hresult)
         {
             const string failedPath = "Lessons/01.mp4";
             const string nextPath = "Lessons/02.mp4";
@@ -33,7 +34,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 {
                     if (path == failedPath)
                     {
-                        throw new WindowsCloudFilesNativeException("CfDehydratePlaceholder", unchecked((int)0x80070299));
+                        throw new WindowsCloudFilesNativeException("CfDehydratePlaceholder", hresult);
                     }
                 },
             };
@@ -71,14 +72,46 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 Assert.That(inner.Requests[0].LocalChangedPaths, Does.Contain(changedPath).And.Contain(failedPath));
                 Assert.That(inner.Requests[0].LocalChangedPaths, Does.Not.Contain(nextPath));
                 Assert.That(diagnostic.RelativePath, Is.EqualTo(failedPath));
-                Assert.That(diagnostic.HResult, Is.EqualTo(unchecked((int)0x80070299)));
+                Assert.That(diagnostic.HResult, Is.EqualTo(hresult));
                 Assert.That(progress.Progress.Last().FilesCompleted, Is.EqualTo(1));
                 Assert.That(progress.Progress.Last().FilesTotal, Is.EqualTo(2));
                 Assert.That(progress.Progress.Last().IsCompleted, Is.True);
             });
         }
 
-        [TestCase("CfDehydratePlaceholder", unchecked((int)0x80070005))]
+        [TestCase(unchecked((int)0x80070187), true)]
+        [TestCase(unchecked((int)0x80070179), true)]
+        [TestCase(unchecked((int)0x80070020), false)]
+        public async Task RunOnceAsync_BusyFileStaysLocalWithoutInterruptingSync(int hresult, bool native)
+        {
+            const string busyPath = "Lessons/file.mp4";
+            const string changedPath = "Projects/new.txt";
+            SyncPairSettings pair = CreateVirtualFilesPair();
+            FakeSyncStateStore store = new();
+            SyncStateEntry state = CreatePlaceholderState(pair, busyPath);
+            state.PlaceholderHydrationState = SyncPlaceholderHydrationState.Hydrated;
+            store.UpsertEntry(state);
+            Exception failure = native
+                ? new WindowsCloudFilesNativeException("CfDehydratePlaceholder", hresult)
+                : new IOException("The file is used by another process.", hresult);
+            FakeCloudFilesAdapter cloudFiles = new() { Dehydrating = _ => throw failure };
+            WindowsCloudFilesDiagnostics diagnostics = new();
+            RecordingSyncPairWork inner = new();
+            WindowsVirtualFilesDehydrationPairWork work = CreateWork(
+                inner, store, cloudFiles, diagnostics: diagnostics,
+                readDiskState: _ => CreateUnpinnedHydratedDiskState());
+
+            await work.RunOnceAsync(pair, SyncRunRequest.ForLocalChangedPaths([busyPath, changedPath]));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(inner.Requests.Single().LocalChangedPaths, Is.EquivalentTo(new[] { busyPath, changedPath }));
+                Assert.That(store.GetRequired(pair.Id, busyPath).PlaceholderHydrationState,
+                    Is.EqualTo(SyncPlaceholderHydrationState.Hydrated));
+                Assert.That(diagnostics.Snapshot().Single(item => item.Status == "deferred").HResult, Is.EqualTo(hresult));
+            });
+        }
+
         [TestCase("CfSetInSyncState", unchecked((int)0x80070299))]
         public void RunOnceAsync_UnrelatedNativeFailureIsNotReclassified(string operation, int hresult)
         {

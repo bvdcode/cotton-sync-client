@@ -20,22 +20,51 @@ namespace Cotton.Sync.Desktop.Platform
                         syncPair, relativePath, dehydrationStarting, cancellationToken)
                     .ConfigureAwait(false);
             }
-            catch (WindowsCloudFilesNativeException exception)
-                when (exception.Operation == "CfDehydratePlaceholder"
-                    && WindowsCloudFilesNativeOperationExecutor.IsFileSystemLimitation(exception))
+            catch (Exception exception) when (IsLocalFileBusy(exception))
             {
-                _diagnostics.Record(
-                    "manual-free-up-space",
-                    "deferred",
-                    syncPair.Id.ToString("D"),
-                    syncPair.LocalRootPath,
+                RecordDehydrationPostponed(
+                    syncPair, relativePath, "The file is in use and stays available on this device. ", exception);
+                return false;
+            }
+            catch (WindowsCloudFilesNativeException exception)
+                when (exception.Operation == "CfDehydratePlaceholder" && !exception.IsMissingPath)
+            {
+                RecordDehydrationPostponed(
+                    syncPair,
                     relativePath,
-                    "Windows could not free up local space. Tracked file state was preserved; continuing synchronization. "
-                    + exception.Message,
-                    exception.HResult);
+                    "Windows could not free up local space. Tracked file state was preserved; continuing synchronization. ",
+                    exception);
                 run.DeferredDehydrationPaths.Add(relativePath);
                 return false;
             }
+        }
+
+        private static bool IsLocalFileBusy(Exception exception)
+        {
+            return exception switch
+            {
+                WindowsCloudFilesNativeException { Operation: "CfDehydratePlaceholder" } native =>
+                    WindowsCloudFilesNativeOperationExecutor.IsPlaceholderBusy(native)
+                    || WindowsCloudFilesNativeOperationExecutor.IsSharingViolation(native),
+                IOException => WindowsCloudFilesNativeOperationExecutor.IsSharingViolation(exception),
+                _ => false,
+            };
+        }
+
+        private void RecordDehydrationPostponed(
+            SyncPairSettings syncPair,
+            string relativePath,
+            string details,
+            Exception exception)
+        {
+            _diagnostics.Record(
+                "manual-free-up-space",
+                "deferred",
+                syncPair.Id.ToString("D"),
+                syncPair.LocalRootPath,
+                relativePath,
+                details + exception.Message,
+                exception.HResult);
         }
     }
 }

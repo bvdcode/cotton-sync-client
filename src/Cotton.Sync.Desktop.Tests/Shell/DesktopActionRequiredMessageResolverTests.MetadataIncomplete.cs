@@ -17,6 +17,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
             string message = dehydration
                 ? VirtualFileUserFacingCopy.CreateDehydrationIncompleteMessage([path, "Lessons/second.mp4"])
                 : VirtualFileUserFacingCopy.CreateMetadataIncompleteMessage([path, "Lessons/second.mp4"]);
+            string cause = dehydration ? "Windows could not free up space" : "0x80070299";
             string title = dehydration ? "Free up space incomplete" : "Sync incomplete";
             DesktopSyncStatusSnapshot status = new([new(id, "Error", message)]);
             DesktopNotificationTracker tracker = new();
@@ -27,7 +28,7 @@ namespace Cotton.Sync.Desktop.Tests.Shell
                 Assert.That(DesktopActionRequiredMessageResolver.FromStatus(status), Is.EqualTo(message));
                 Assert.That(DesktopActionRequiredMessageResolver.FromException(new SyncActionRequiredException(message)), Is.EqualTo(message));
                 Assert.That(notification.Title, Is.EqualTo(title));
-                Assert.That(notification.Message, Does.Contain("0x80070299"));
+                Assert.That(notification.Message, Does.Contain(cause));
                 Assert.That(notification.Message.Length, Is.LessThanOrEqualTo(DesktopUserMessageFormatter.DefaultMaxLength));
             });
         }
