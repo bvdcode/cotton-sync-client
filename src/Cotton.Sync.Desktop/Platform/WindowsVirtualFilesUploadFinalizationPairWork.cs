@@ -283,9 +283,12 @@ namespace Cotton.Sync.Desktop.Platform
                 }
                 else
                 {
-                    if (finalizedStates is not null && state is not { Kind: SyncEntryKind.Directory })
+                    if (finalizedStates is not null && state is null)
                     {
-                        throw CreateMissingFinalizationStateException(relativePath);
+                        System.Diagnostics.Trace.TraceInformation(
+                            "Skipping Cloud Files finalization for a path that is no longer tracked: {0}", relativePath);
+                        AddPendingPath(pendingPaths, relativePath);
+                        return false;
                     }
 
                     _cloudFiles.SetInSyncState(syncPair, relativePath);
@@ -358,14 +361,6 @@ namespace Cotton.Sync.Desktop.Platform
                 syncPair.Id,
                 syncPair.LocalRootPath,
                 relativePath);
-        }
-
-        private static InvalidOperationException CreateMissingFinalizationStateException(string relativePath)
-        {
-            return new InvalidOperationException(
-                "Uploaded Cloud Files finalization requires synced file or directory state for "
-                + relativePath
-                + ".");
         }
 
         private void PublishFinalizationProgress(

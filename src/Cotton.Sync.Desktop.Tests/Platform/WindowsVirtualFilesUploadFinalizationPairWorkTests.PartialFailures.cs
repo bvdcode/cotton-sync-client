@@ -47,6 +47,24 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         }
 
         [Test]
+        public async Task RunOnceAsync_UploadedFolderWasMovedAgain_FinishesTheOtherFiles()
+        {
+            SyncPairSettings syncPair = CreateSyncPair(SyncPairMode.WindowsVirtualFiles);
+            InMemoryAppActivityPublisher publisher = new();
+            const string retained = "Notes/report.txt";
+            PublishingSyncPairWork inner = new(publisher, "Archive") { AdditionalUploadedPaths = [retained] };
+            FakeSyncStateStore store = new();
+            store.UpsertFile(syncPair, retained);
+            RecordingCloudFilesAdapter adapter = new();
+            WindowsVirtualFilesUploadFinalizationPairWork work = new(inner, publisher, store, adapter);
+
+            await work.RunOnceAsync(syncPair, SyncRunRequest.Full);
+
+            Assert.That(adapter.InSyncPaths, Is.EquivalentTo(new[] { retained, "Notes" }));
+            Assert.That(adapter.SyncRootInSyncPairs, Is.Empty);
+        }
+
+        [Test]
         public async Task RunOnceAsync_PendingParentDoesNotCountAsFinalized()
         {
             SyncPairSettings syncPair = CreateSyncPair(SyncPairMode.WindowsVirtualFiles);
