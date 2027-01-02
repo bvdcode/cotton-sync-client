@@ -20,10 +20,7 @@ namespace Cotton.Sync
                 return missing;
             }
 
-            HashSet<string> removed = BuildExactScopedPathKeys(
-                    context.Options.Scope.LocalDeletedPaths.Concat(
-                        context.Options.Scope.LocalRenames.Select(static rename => rename.SourcePath)))
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> removed = LocalRemovals.Find(context.Options.Scope, context.LocalDirectoriesByPath);
             foreach ((string key, SyncStateEntry state) in context.DirectoryStateByPath)
             {
                 if (!context.LocalDirectoriesByPath.ContainsKey(key)

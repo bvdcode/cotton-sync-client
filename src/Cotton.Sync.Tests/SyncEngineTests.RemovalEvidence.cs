@@ -63,5 +63,51 @@ namespace Cotton.Sync.Tests
             SyncRunResult result = await engine.RunOnceAsync(Pair(mode), new SyncRunOptions { Scope = scope });
             return (result, files);
         }
+
+        [Test]
+        public async Task RunOnceAsync_FolderNameIsReused_KeepsTheFilesOfTheNewFolder()
+        {
+            const string path = "Drafts/plan.txt";
+            WriteFile("Drafts/other.txt", "other");
+            NodeFileManifestDto file = RemoteFile(path, HashText("plan"), sizeBytes: 4);
+            SqliteSyncStateStore store = new(_databasePath);
+            await InsertBaselineAsync(store, path, file.ContentHash, file, 4);
+            FakeRemoteFileSynchronizer files = new();
+            SyncEngine engine = new(new LocalFileScanner(), new DescendantPathRemoteTreeCrawler(RemoteTree(file)), files, store);
+
+            await engine.RunOnceAsync(Pair(SyncPairMaterializationMode.WindowsVirtualFiles), new SyncRunOptions
+            {
+                Scope = SyncRunScope.ForLocalChangedPaths(["Drafts", "Books", path], ["Books"], [new("Drafts", "Books")]),
+            });
+
+            Assert.That(files.Deletes, Is.Empty);
+        }
+
+        [Test]
+        public async Task RunOnceAsync_RenamedFileLeavesWithItsFolder_MovesItInTheCloud()
+        {
+            const string oldPath = "Drafts/plan.txt";
+            const string renamedPath = "Drafts/final.txt";
+            const string newPath = "Books/final.txt";
+            WriteFile(newPath, "plan");
+            NodeFileManifestDto file = RemoteFile(oldPath, HashText("plan"), sizeBytes: 4);
+            SqliteSyncStateStore store = new(_databasePath);
+            await InsertBaselineAsync(store, oldPath, file.ContentHash, file, 4);
+            FakeRemoteFileSynchronizer files = new();
+            SyncEngine engine = new(new LocalFileScanner(), new DescendantPathRemoteTreeCrawler(RemoteTree(file)), files, store);
+
+            await engine.RunOnceAsync(Pair(SyncPairMaterializationMode.WindowsVirtualFiles), new SyncRunOptions
+            {
+                Scope = SyncRunScope.ForLocalChangedPaths(
+                    [oldPath, renamedPath, "Drafts", "Books"], ["Drafts"], [new(oldPath, renamedPath)]),
+            });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(files.Moves.Select(move => move.RelativePath), Is.EqualTo(new[] { newPath }));
+                Assert.That(files.Deletes, Is.Empty);
+                Assert.That(files.Uploads, Is.Empty);
+            });
+        }
     }
 }

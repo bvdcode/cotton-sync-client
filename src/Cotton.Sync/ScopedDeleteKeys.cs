@@ -10,7 +10,7 @@ namespace Cotton.Sync
     {
         public static IReadOnlySet<string>? ForFiles(SyncRunContext context)
         {
-            return Build(context.Options, key =>
+            return Build(context, key =>
                 !context.LocalFilesByPath.ContainsKey(key)
                 && context.FileStateByPath.TryGetValue(key, out SyncStateEntry? state)
                 && SyncDeletePlanner.GetPlannedDeleteDirection(
@@ -22,39 +22,25 @@ namespace Cotton.Sync
 
         public static IReadOnlySet<string>? ForDirectories(SyncRunContext context)
         {
-            return Build(context.Options, key =>
+            return Build(context, key =>
                 !context.LocalDirectoriesByPath.ContainsKey(key)
                 && context.RemoteDirectoriesByPath.ContainsKey(key));
         }
 
         // Cloud changes share the scope with local events, so a missing local item alone does not prove a deletion.
-        private static IReadOnlySet<string>? Build(SyncRunOptions options, Func<string, bool> isCloudDeletePlanned)
+        private static IReadOnlySet<string>? Build(SyncRunContext context, Func<string, bool> isCloudDeletePlanned)
         {
-            if (options.Scope.IsFull)
+            SyncRunScope scope = context.Options.Scope;
+            if (scope.IsFull)
             {
                 return null;
             }
 
-            IReadOnlySet<string> keys = BuildExactScopedPathKeys(options.Scope.LocalChangedPaths);
-            IReadOnlySet<string> removedKeys = BuildExactScopedPathKeys(
-                options.Scope.LocalDeletedPaths.Concat(
-                    options.Scope.LocalRenames.Select(static rename => rename.SourcePath)));
+            IReadOnlySet<string> keys = BuildExactScopedPathKeys(scope.LocalChangedPaths);
+            HashSet<string> removedKeys = LocalRemovals.Find(scope, context.LocalDirectoriesByPath);
             return keys
-                .Where(key => !isCloudDeletePlanned(key) || IsSameOrDescendantOfAny(key, removedKeys))
+                .Where(key => !isCloudDeletePlanned(key) || HeldSyncPaths.IsHeld(key, removedKeys))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        }
-
-        private static bool IsSameOrDescendantOfAny(string key, IReadOnlySet<string> parentKeys)
-        {
-            for (string path = key; !string.IsNullOrEmpty(path); path = GetParentPath(path))
-            {
-                if (parentKeys.Contains(path))
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
     }
 }

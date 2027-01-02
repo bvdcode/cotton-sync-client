@@ -13,6 +13,7 @@ namespace Cotton.Sync
         // A renamed file whose new place is empty has moved on, and the event about that is still to come.
         private static void DeferMovesWithMissingTargets(
             SyncRunScope scope,
+            HashSet<string> removedKeys,
             SyncRunResult result,
             IReadOnlyList<KeyValuePair<string, SyncStateEntry>> moveSources,
             IReadOnlyDictionary<string, string> knownTargets,
@@ -24,16 +25,13 @@ namespace Cotton.Sync
                 return;
             }
 
-            HashSet<string> removed = BuildExactScopedPathKeys(
-                    scope.LocalDeletedPaths.Concat(scope.LocalRenames.Select(static rename => rename.SourcePath)))
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (KeyValuePair<string, SyncStateEntry> source in moveSources)
             {
                 if (stateByPath.ContainsKey(source.Key)
                     && knownTargets.TryGetValue(source.Key, out string? target)
                     && !localByPath.ContainsKey(target)
                     && !SyncPathIgnoreRules.ShouldIgnore(target)
-                    && !HeldSyncPaths.IsHeld(target, removed))
+                    && !HeldSyncPaths.IsHeld(target, removedKeys))
                 {
                     result.RecordDeferredLocalPath(source.Value.RelativePath);
                 }

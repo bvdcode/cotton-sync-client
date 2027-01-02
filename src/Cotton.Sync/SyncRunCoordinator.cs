@@ -140,6 +140,7 @@ namespace Cotton.Sync
                     context.SyncPair,
                     context.Options,
                     context.Result,
+                    LocalRemovals.Find(context.Options.Scope, context.LocalDirectoriesByPath),
                     context.LocalFilesByPath,
                     context.RemoteFilesByPath,
                     context.FileStateByPath,
