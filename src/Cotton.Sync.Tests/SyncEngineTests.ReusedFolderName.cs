@@ -59,5 +59,74 @@ namespace Cotton.Sync.Tests
                 Assert.That(result.RequiresUserAction, Is.False);
             });
         }
+
+        [TestCase(false, true)]
+        [TestCase(false, false)]
+        [TestCase(true, true)]
+        [TestCase(true, false)]
+        public async Task RunOnceAsync_CompletedRenameIsRepeated_KeepsBothFoldersApart(bool full, bool secondIsMarked)
+        {
+            WriteFile("Second/first.txt", "first");
+            WriteFile("Third/draft.txt", "draft");
+            RemoteDirectorySnapshot moved = RemoteDirectory("First");
+            RemoteDirectorySnapshot reused = RemoteDirectory("New folder");
+            NodeFileManifestDto movedFile = RemoteFile("First/first.txt", HashText("first"), sizeBytes: 5);
+            movedFile.NodeId = moved.Node.Id;
+            NodeFileManifestDto reusedFile = RemoteFile("New folder/draft.txt", HashText("draft"), sizeBytes: 5);
+            reusedFile.NodeId = reused.Node.Id;
+            RemoteTreeSnapshot tree = RemoteTree(movedFile, reusedFile);
+            tree.Directories.Add(moved);
+            tree.Directories.Add(reused);
+            SqliteSyncStateStore store = new(_databasePath);
+            await InsertDirectoryBaselineAsync(store, "First", moved.Node);
+            await InsertDirectoryBaselineAsync(store, "New folder", reused.Node);
+            await InsertBaselineAsync(store, "First/first.txt", movedFile.ContentHash, movedFile, 5);
+            await InsertBaselineAsync(store, "New folder/draft.txt", reusedFile.ContentHash, reusedFile, 5);
+            FakeRemoteDirectorySynchronizer directories = new();
+            directories.ExistingDirectories.Add(moved.Node);
+            directories.ExistingDirectories.Add(reused.Node);
+            FakeRemoteFileSynchronizer files = new();
+            Dictionary<string, Guid> identities = new() { ["Second"] = moved.Node.Id };
+            if (secondIsMarked)
+            {
+                identities["Third"] = reused.Node.Id;
+            }
+            SyncEngine engine = new(new LocalFileScanner(), new DescendantPathRemoteTreeCrawler(tree), files, store,
+                remoteDirectories: directories,
+                remoteFilePlaceholderWriter: new DirectoryIdentityPlaceholderWriter(identities));
+            string[] changed = ["First", "New folder", "Second", "Third"];
+            LocalPathRename[] renames =
+            [
+                new("New folder", "First"),
+                new("First", "Second"),
+                new("New folder", "Third"),
+            ];
+
+            await engine.RunOnceAsync(Pair(SyncPairMaterializationMode.WindowsVirtualFiles), new SyncRunOptions
+            {
+                Scope = full
+                    ? SyncRunScope.ForFull(changed, [], renames)
+                    : SyncRunScope.ForLocalChangedPaths(changed, [], renames),
+            });
+
+            SyncStateEntry? movedFolder = await store.GetAsync("pair-a", "Second");
+            SyncStateEntry? movedState = await store.GetAsync("pair-a", "Second/first.txt");
+            SyncStateEntry? reusedFolder = await store.GetAsync("pair-a", "Third");
+            SyncStateEntry? reusedState = await store.GetAsync("pair-a", "Third/draft.txt");
+            Assert.Multiple(() =>
+            {
+                Assert.That(movedFolder?.RemoteNodeId, Is.EqualTo(moved.Node.Id));
+                Assert.That(movedState?.RemoteFileId, Is.EqualTo(movedFile.Id));
+                Assert.That(files.Deletes.Select(delete => delete.NodeFileId), Has.No.Member(movedFile.Id));
+                Assert.That(reusedState?.RemoteFileId, Is.Not.Null);
+                if (secondIsMarked)
+                {
+                    Assert.That(reusedFolder?.RemoteNodeId, Is.EqualTo(reused.Node.Id));
+                    Assert.That(reusedState?.RemoteFileId, Is.EqualTo(reusedFile.Id));
+                    Assert.That(files.Deletes, Is.Empty);
+                    Assert.That(files.Uploads, Is.Empty);
+                }
+            });
+        }
     }
 }

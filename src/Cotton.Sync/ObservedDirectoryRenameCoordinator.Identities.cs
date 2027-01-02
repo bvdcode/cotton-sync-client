@@ -36,6 +36,7 @@ namespace Cotton.Sync
             }
 
             await ResolveTrackedMovesAsync(context, candidates, sources, targets).ConfigureAwait(false);
+            RemoveStaleTargets(candidates, sources, targets);
             HashSet<Guid> seen = [];
             Dictionary<string, string> verified = new(StringComparer.OrdinalIgnoreCase);
             foreach (SyncStateEntry source in sources.OrderBy(entry => GetPathDepth(entry.RelativePath)))
@@ -45,9 +46,7 @@ namespace Cotton.Sync
                 string sourceKey = SyncPath.ToKey(source.RelativePath);
                 string key = candidates[id];
                 string path = context.LocalDirectoriesByPath[key].RelativePath;
-                if (!seen.Add(id) || IsOccupied(context, source, sourceKey, key)
-                    || (targets.TryGetValue(sourceKey, out string? existing)
-                        && !string.Equals(existing, key, StringComparison.OrdinalIgnoreCase)))
+                if (!seen.Add(id) || IsOccupied(context, source, sourceKey, key))
                 {
                     throw UnconfirmedMove(source, path);
                 }
@@ -71,6 +70,28 @@ namespace Cotton.Sync
                 }
             }
             return inferred;
+        }
+
+        // A repeated pass can carry renames that were already applied, so the folder identity decides.
+        private static void RemoveStaleTargets(Dictionary<Guid, string> candidates, List<SyncStateEntry> sources,
+            IDictionary<string, string> targets)
+        {
+            Dictionary<string, string> sourceByTarget = new(StringComparer.OrdinalIgnoreCase);
+            foreach (SyncStateEntry source in sources)
+            {
+                sourceByTarget[candidates[source.RemoteNodeId!.Value]] = SyncPath.ToKey(source.RelativePath);
+            }
+            Dictionary<string, string> targetBySource = sourceByTarget.ToDictionary(
+                static item => item.Value, static item => item.Key, StringComparer.OrdinalIgnoreCase);
+
+            foreach ((string source, string target) in targets.ToArray())
+            {
+                if (!string.Equals(targetBySource.GetValueOrDefault(source, target), target, StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals(sourceByTarget.GetValueOrDefault(target, source), source, StringComparison.OrdinalIgnoreCase))
+                {
+                    targets.Remove(source);
+                }
+            }
         }
 
         private async Task LoadScopedChildDirectoriesAsync(SyncRunContext context)
