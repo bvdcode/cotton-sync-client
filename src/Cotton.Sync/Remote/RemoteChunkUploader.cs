@@ -4,6 +4,7 @@
 using System.Buffers;
 using System.Security.Cryptography;
 using Cotton.Sdk.Chunks;
+using Cotton.Sync.Local;
 
 namespace Cotton.Sync.Remote
 {
@@ -39,13 +40,7 @@ namespace Cotton.Sync.Remote
             using IncrementalHash contentHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             try
             {
-                await using FileStream stream = new(
-                    filePath,
-                    FileMode.Open,
-                    FileAccess.Read,
-                    FileShare.ReadWrite | FileShare.Delete,
-                    bufferSize: Math.Min(chunkSize, 1024 * 128),
-                    FileOptions.Asynchronous | FileOptions.SequentialScan);
+                await using FileStream stream = OpenFile(relativePath, filePath, chunkSize);
                 while (true)
                 {
                     int read = await ReadChunkAsync(stream, buffer, chunkSize, cancellationToken).ConfigureAwait(false);
@@ -216,6 +211,28 @@ namespace Cotton.Sync.Remote
                 relativePath,
                 transferredBytes,
                 totalBytes));
+        }
+
+        private static FileStream OpenFile(string relativePath, string filePath, int chunkSize)
+        {
+            try
+            {
+                return new FileStream(
+                    filePath,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete,
+                    bufferSize: Math.Min(chunkSize, 1024 * 128),
+                    FileOptions.Asynchronous | FileOptions.SequentialScan);
+            }
+            catch (UnauthorizedAccessException exception)
+            {
+                throw new LocalFilePermissionDeniedException(relativePath, filePath, exception);
+            }
+            catch (IOException exception)
+            {
+                throw new LocalFileUnavailableException(relativePath, filePath, exception);
+            }
         }
 
         private static async Task<int> ReadChunkAsync(
