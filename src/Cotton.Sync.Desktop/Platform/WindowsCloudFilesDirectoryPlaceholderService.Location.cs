@@ -30,8 +30,9 @@ namespace Cotton.Sync.Desktop.Platform
 
             SyncStateEntry? entry = await stateStore.GetAsync(request.SyncPairId, path, cancellationToken)
                 .ConfigureAwait(false);
+            // After the clock moves back, a sync time in the future says nothing about which folder is newer.
             return entry is not null
-                && Directory.GetCreationTimeUtc(fullPath) > entry.SyncedAtUtc
+                && (Directory.GetCreationTimeUtc(fullPath) > entry.SyncedAtUtc || entry.SyncedAtUtc > DateTime.UtcNow)
                 && ExistsElsewhere(request, cancellationToken);
         }
 

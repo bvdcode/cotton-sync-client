@@ -9,9 +9,12 @@ namespace Cotton.Sync.Desktop.Tests.Platform
 {
     public partial class WindowsCloudFilesAdapterTests
     {
-        [TestCase(true, false)]
-        [TestCase(false, true)]
-        public async Task FinalizeTrackedDirectory_NewFolderTakesTheNameOfMovedFolder(bool movedInsideRoot, bool completed)
+        [TestCase(true, -1, false)]
+        [TestCase(false, -1, true)]
+        [TestCase(true, 18, false)]
+        [TestCase(false, 18, true)]
+        public async Task FinalizeTrackedDirectory_NewFolderTakesTheNameOfMovedFolder(
+            bool movedInsideRoot, int syncedHoursFromNow, bool completed)
         {
             const string path = "New folder";
             const string movedPath = "Archive/Books";
@@ -33,7 +36,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 Kind = SyncEntryKind.Directory,
                 RelativePath = path,
                 RemoteNodeId = request.RemoteDirectory.Id,
-                SyncedAtUtc = DateTime.UtcNow.AddHours(-1),
+                SyncedAtUtc = DateTime.UtcNow.AddHours(syncedHoursFromNow),
             });
             WindowsCloudFilesAdapter adapter = new(CreatePolicy(), native,
                 isReparsePoint: candidate => candidate == moved,
