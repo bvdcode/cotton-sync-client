@@ -119,12 +119,13 @@ namespace Cotton.Sync.App.Tests.LocalChanges
             public Task SyncNowAsync(Guid syncPairId, SyncRunRequest request, CancellationToken cancellationToken = default)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                bool block = BlockSyncNow;
                 SyncNowCallCount++;
                 LastSyncNowPairId = syncPairId;
                 LastRequest = request;
                 Requests.Add(request);
                 _syncRequested.TrySetResult();
-                if (BlockSyncNow)
+                if (block)
                 {
                     return _releaseSyncNow.Task;
                 }
