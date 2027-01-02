@@ -44,8 +44,17 @@ namespace Cotton.Sync
                 remoteFilesById,
                 context.CancellationToken);
             HashSet<string> held = new(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> missingFolders = MissingLocalFolders.Find(context);
             foreach (RemoteDirectoryMoveCandidate candidate in accepted)
             {
+                if (IsHeld(candidate.TargetKey, missingFolders))
+                {
+                    held.Add(candidate.SourceKey);
+                    held.Add(candidate.TargetKey);
+                    BusyLocalItemDeferral.HoldSubtrees(context, held);
+                    continue;
+                }
+
                 if (IsHeld(candidate.SourceKey, held)
                     || !await TryMoveLocalDirectoryAsync(context, candidate, held).ConfigureAwait(false))
                 {

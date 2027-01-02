@@ -23,9 +23,17 @@ namespace Cotton.Sync
                 context.RemoteFilesByPath,
                 context.FileStateByPath,
                 remoteFilesById);
+            HashSet<string> missingFolders = MissingLocalFolders.Find(context);
             foreach (RemoteFileMoveCandidate candidate in candidates)
             {
                 context.CancellationToken.ThrowIfCancellationRequested();
+                if (HeldSyncPaths.IsHeld(candidate.TargetKey, missingFolders))
+                {
+                    context.Result.RecordDeferredLocalPath(candidate.SourcePath);
+                    context.Result.RecordDeferredLocalPath(candidate.TargetPath);
+                    continue;
+                }
+
                 await ApplyAsync(context, candidate).ConfigureAwait(false);
             }
         }

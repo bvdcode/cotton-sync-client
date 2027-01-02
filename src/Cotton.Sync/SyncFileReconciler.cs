@@ -122,7 +122,8 @@ namespace Cotton.Sync
                         result,
                         relativePath,
                         remoteFile,
-                        cancellationToken)
+                        cancellationToken,
+                        mustExist: true)
                     .ConfigureAwait(false);
                 return;
             }

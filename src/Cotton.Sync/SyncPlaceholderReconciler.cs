@@ -31,7 +31,8 @@ namespace Cotton.Sync
                     context.RelativePath,
                     context.Remote.File,
                     context.CancellationToken,
-                    context.State.PlaceholderHydrationState)
+                    context.State.PlaceholderHydrationState,
+                    mustExist: true)
                 .ConfigureAwait(false);
             return true;
         }
@@ -172,7 +173,8 @@ namespace Cotton.Sync
                             context.RelativePath,
                             context.Remote.File,
                             context.CancellationToken,
-                            context.State.PlaceholderHydrationState)
+                            context.State.PlaceholderHydrationState,
+                            mustExist: true)
                         .ConfigureAwait(false);
                 }
 

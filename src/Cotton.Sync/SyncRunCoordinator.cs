@@ -106,7 +106,7 @@ namespace Cotton.Sync
                 context.SyncPair,
                 context.Options,
                 context.Result,
-                directoryPathKeys,
+                MissingLocalFolders.DeferNewDirectories(context, directoryPathKeys),
                 context.LocalDirectoriesByPath,
                 context.RemoteDirectoriesByPath,
                 context.DirectoryStateByPath,
@@ -145,6 +145,7 @@ namespace Cotton.Sync
                     context.FileStateByPath,
                     context.CancellationToken)
                 .ConfigureAwait(false);
+            MissingLocalFolders.DeferCloudFiles(context);
             if (context.Options.RestoreMissingLocalFiles || context.Options.RestoreUnexpectedlyMissingItems)
             {
                 await missingLocalItemRestorer.RestoreAsync(context).ConfigureAwait(false);

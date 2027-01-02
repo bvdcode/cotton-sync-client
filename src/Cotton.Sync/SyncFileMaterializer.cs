@@ -5,6 +5,7 @@ using Cotton.Files;
 using Cotton.Sync.Local;
 using Cotton.Sync.State;
 using Cotton.Sync.VirtualFiles;
+using Microsoft.Extensions.Logging;
 using static Cotton.Sync.SyncBaselineFactory;
 using static Cotton.Sync.SyncTransferPlanner;
 
@@ -13,7 +14,8 @@ namespace Cotton.Sync
     internal class SyncFileMaterializer(
         IRemoteFilePlaceholderWriter? placeholderWriter,
         ISyncStateStore stateStore,
-        SyncRemoteFileTransfer fileTransfer)
+        SyncRemoteFileTransfer fileTransfer,
+        ILogger logger)
     {
         public async Task DownloadAsync(
             SyncPair syncPair,
@@ -96,7 +98,8 @@ namespace Cotton.Sync
             string relativePath,
             NodeFileManifestDto remoteFile,
             CancellationToken cancellationToken,
-            SyncPlaceholderHydrationState? existingHydrationState = null)
+            SyncPlaceholderHydrationState? existingHydrationState = null,
+            bool mustExist = false)
         {
             if (syncPair.MaterializationMode != SyncPairMaterializationMode.WindowsVirtualFiles)
             {
@@ -114,8 +117,18 @@ namespace Cotton.Sync
                         relativePath,
                         remoteFile,
                         cancellationToken,
-                        existingHydrationState)
+                        existingHydrationState,
+                        mustExist)
                     .ConfigureAwait(false);
+            }
+            catch (LocalPlaceholderMissingException exception)
+            {
+                logger.LogInformation(
+                    exception,
+                    "The placeholder left {RelativePath} before it was refreshed.",
+                    relativePath);
+                result.RecordDeferredLocalPath(relativePath);
+                return;
             }
             catch (RemoteFilePlaceholderUnavailableException exception)
             {

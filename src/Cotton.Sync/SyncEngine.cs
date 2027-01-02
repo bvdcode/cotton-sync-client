@@ -180,7 +180,8 @@ namespace Cotton.Sync
             _fileMaterializer = new SyncFileMaterializer(
                 _remoteFilePlaceholderWriter,
                 _stateStore,
-                _fileTransfer);
+                _fileTransfer,
+                _logger);
             _conflictResolver = new SyncFileConflictResolver(
                 _fileMaterializer,
                 _fileTransfer,

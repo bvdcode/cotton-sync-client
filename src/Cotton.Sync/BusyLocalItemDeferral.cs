@@ -29,6 +29,11 @@ namespace Cotton.Sync
             LocalFileUnavailableException exception)
         {
             Defer(context.Result, context.Options, logger, relativePath, exception);
+            HoldSubtrees(context, held);
+        }
+
+        public static void HoldSubtrees(SyncRunContext context, HashSet<string> held)
+        {
             IncludeRelatedMoves(context, held);
             RecordHeld(context.Result, held, context.LocalDirectoriesByPath, static item => item.RelativePath);
             RecordHeld(context.Result, held, context.RemoteDirectoriesByPath, static item => item.RelativePath);
