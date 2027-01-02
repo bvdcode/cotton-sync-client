@@ -12,6 +12,12 @@ namespace Cotton.Sync.Desktop.Platform
             ISyncStateStore stateStore, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (await HasLeftItsPlaceAsync(request, stateStore, cancellationToken).ConfigureAwait(false))
+            {
+                RecordPendingDirectory(request);
+                return false;
+            }
+
             (bool completed, byte[]? displacedIdentity, string? pendingPath) = EnsureDirectoryPlaceholder(request, createIfMissing: false);
             if (pendingPath is not null)
             {
