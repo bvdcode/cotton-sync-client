@@ -56,6 +56,31 @@ namespace Cotton.Sync.App.Tests.Runners
         }
 
         [Test]
+        public async Task FailedLocalChanges_AreClearedByDifferentPasses()
+        {
+            FakeSyncPairWork work = CreateWorkFailingOnce();
+            SyncPairRunner runner = CreateVirtualFilesRunner(work);
+            LocalPathRename rename = new("Docs/a.txt", "Docs/b.txt");
+            Assert.ThrowsAsync<CottonApiException>(async () => await runner.SyncNowAsync(
+                SyncRunRequest.ForLocalChangedPaths(
+                    ["Docs/a.txt", "Docs/b.txt", "Docs/c.txt", "Docs/d.txt"], ["Docs/d.txt"], localRenames: [rename])));
+
+            await runner.SyncNowAsync(SyncRunRequest.ForLocalChangedPaths(["Docs/a.txt", "Docs/b.txt", "Docs/c.txt", "Docs/d.txt"]));
+            SyncPairStatus statusAfterPartialPass = runner.Status;
+            await runner.SyncNowAsync(SyncRunRequest.ForLocalChangedPaths(
+                ["Docs/a.txt", "Docs/b.txt"], [], localRenames: [rename]));
+            SyncPairStatus statusAfterRename = runner.Status;
+            await runner.SyncNowAsync(SyncRunRequest.ForLocalChangedPaths(["Docs/d.txt"], ["Docs/d.txt"]));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(statusAfterPartialPass.State, Is.EqualTo(SyncPairRunState.Error));
+                Assert.That(statusAfterRename.State, Is.EqualTo(SyncPairRunState.Error));
+                Assert.That(runner.Status.State, Is.EqualTo(SyncPairRunState.Idle));
+            });
+        }
+
+        [Test]
         public async Task FailedLocalChange_IsKeptWhileItsRetryFails()
         {
             FakeSyncPairWork work = CreateWorkFailingOnce();

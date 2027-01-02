@@ -17,10 +17,9 @@ namespace Cotton.Sync.App.Runners
                 bool coversWholeFolder = completed.IsFull
                     && (mode == SyncPairMode.FullMirror
                         || !RemoteChangeScopedSyncPlanner.CanScopeFullRequest(completed.Causes));
-                if (coversWholeFolder || (_unresolvedChanges is not null && ContainsChanges(completed, _unresolvedChanges)))
-                {
-                    _unresolvedChanges = null;
-                }
+                _unresolvedChanges = coversWholeFolder || _unresolvedChanges is null
+                    ? null
+                    : ExceptCompleted(_unresolvedChanges, completed);
 
                 if (coversWholeFolder
                     || (completed.IsFull && _unresolvedFolderPass is not null
@@ -69,12 +68,21 @@ namespace Cotton.Sync.App.Runners
             _unresolvedFolderPass = null;
         }
 
-        private static bool ContainsChanges(SyncRunRequest completed, SyncRunRequest changes)
+        private static SyncRunRequest? ExceptCompleted(SyncRunRequest changes, SyncRunRequest completed)
         {
-            return changes.LocalChangedPaths.Count <= completed.LocalChangedPaths.Count
-                && changes.LocalChangedPaths.All(
-                    completed.LocalChangedPaths.ToHashSet(StringComparer.OrdinalIgnoreCase).Contains)
-                && changes.LocalRenames.All(completed.LocalRenames.Contains);
+            LocalPathRename[] renames = changes.LocalRenames.Except(completed.LocalRenames).ToArray();
+            HashSet<string> completedPaths = new(completed.LocalChangedPaths, StringComparer.OrdinalIgnoreCase);
+            completedPaths.ExceptWith(changes.LocalDeletedPaths.Except(
+                completed.LocalDeletedPaths, StringComparer.OrdinalIgnoreCase));
+            completedPaths.ExceptWith(renames.SelectMany(static rename => new[] { rename.SourcePath, rename.TargetPath }));
+            string[] paths = changes.LocalChangedPaths.Where(path => !completedPaths.Contains(path)).ToArray();
+            return paths.Length == 0
+                ? null
+                : SyncRunRequest.ForLocalChangedPaths(
+                    paths,
+                    changes.LocalDeletedPaths.Where(path => !completedPaths.Contains(path)),
+                    changes.Causes,
+                    renames);
         }
     }
 }
