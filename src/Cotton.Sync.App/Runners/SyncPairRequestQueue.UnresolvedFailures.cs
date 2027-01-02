@@ -59,7 +59,7 @@ namespace Cotton.Sync.App.Runners
                 || request.ApprovedRemoteDeletePlan is not null
                 || (request.Causes & retryCauses) == SyncRunCause.None
                 ? request
-                : BoundPendingRequest(request.Merge(_unresolvedChanges));
+                : BoundPendingRequest(_unresolvedChanges.Merge(request));
         }
 
         private void ClearUnresolvedFailures()

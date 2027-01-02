@@ -109,5 +109,52 @@ namespace Cotton.Sync.App.Tests.Runners
                 Assert.That(pending.LocalRenames, Is.EqualTo(new[] { rename }));
             });
         }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void RetainedChanges_AreAppliedBeforeNewerRenames(bool filesWerePending)
+        {
+            SyncPairRequestQueue queue = new(isBlocked: false);
+            LocalPathRename first = new("Folder", "Books");
+            LocalPathRename second = new("Books", "Library");
+            SyncRunRequest earlier = SyncRunRequest.ForLocalChangedPaths(["Folder", "Books"], [], localRenames: [first]);
+            queue.TryStart(earlier);
+            if (filesWerePending)
+            {
+                queue.RetainPendingFiles(SyncRunRequest.ForLocalChangedPaths(["Books"], [], localRenames: [first]));
+                queue.CompletePassOrTakeQueued();
+            }
+            else
+            {
+                queue.FinishAfterFailure(new InvalidOperationException());
+            }
+
+            queue.TryStart(SyncRunRequest.ForLocalChangedPaths(["Books", "Library"], [], localRenames: [second])
+                .Merge(SyncRunRequest.ForFull(SyncRunCause.Periodic)));
+
+            Assert.That(queue.GetActiveRequest().LocalRenames, Is.EqualTo(new[] { first, second }));
+        }
+
+        [Test]
+        public void RepeatedRequestAfterLostConnection_RunsOnlyOnce()
+        {
+            SyncPairRequestQueue queue = new(isBlocked: false);
+            LocalPathRename first = new("Folder", "Books");
+            LocalPathRename second = new("Books", "Library");
+            SyncRunRequest failed = SyncRunRequest.ForLocalChangedPaths(["Folder", "Books"], [], localRenames: [first]);
+            queue.TryStart(failed);
+            queue.FinishAfterFailure(new HttpRequestException());
+
+            queue.TryStart(SyncRunRequest.ForLocalChangedPaths(
+                ["Folder", "Books", "Library"], [], localRenames: [first, second]));
+
+            SyncRunRequest retry = queue.GetActiveRequest();
+            Assert.Multiple(() =>
+            {
+                Assert.That(retry.LocalRenames, Is.EqualTo(new[] { first, second }));
+                Assert.That(retry.LocalChangedPaths, Is.EquivalentTo(new[] { "Folder", "Books", "Library" }));
+                Assert.That(queue.CompletePassOrTakeQueued(), Is.False);
+            });
+        }
     }
 }

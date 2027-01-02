@@ -74,8 +74,10 @@ namespace Cotton.Sync.App.Runners
             }
 
             SyncRunRequest failedRequest = _failedRequest;
-            bool mergeRequest = failedRequest.IsFull && request.IsFull;
-            _activeRequest = mergeRequest ? failedRequest.Merge(request) : failedRequest;
+            bool mergeRequest = failedRequest.IsFull == request.IsFull
+                && failedRequest.MissingOnlineOnlyPaths.Count == 0
+                && request.MissingOnlineOnlyPaths.Count == 0;
+            _activeRequest = mergeRequest ? BoundPendingRequest(failedRequest.Merge(request)) : failedRequest;
             _failedRequest = null;
             if (!mergeRequest)
             {

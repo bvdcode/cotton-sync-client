@@ -67,7 +67,7 @@ namespace Cotton.Sync.App.Runners
                 return request;
             }
 
-            SyncRunRequest combined = request.Merge(_pendingFilesRequest);
+            SyncRunRequest combined = _pendingFilesRequest.Merge(request);
             _pendingFilesRequest = null;
             return combined;
         }
