@@ -4,6 +4,7 @@
 using Cotton.Sync.App.Activities;
 using Cotton.Sync.App.Progress;
 using Cotton.Sync.App.SyncPairs;
+using Cotton.Sync.Local;
 using CoreSyncEngine = Cotton.Sync.ISyncEngine;
 using CoreSyncPair = Cotton.Sync.SyncPair;
 using CoreSyncPairMaterializationMode = Cotton.Sync.SyncPairMaterializationMode;
@@ -120,6 +121,10 @@ namespace Cotton.Sync.App.Runners
                 return await _syncEngine
                     .RunOnceAsync(ToCorePair(syncPair), options, cancellationToken)
                     .ConfigureAwait(false);
+            }
+            catch (LocalFolderMovedException exception)
+            {
+                throw new LocalFilesPendingException(exception.RelativePath, request, exception.Message);
             }
             finally
             {

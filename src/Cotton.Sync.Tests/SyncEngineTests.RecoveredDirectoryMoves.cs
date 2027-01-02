@@ -186,7 +186,8 @@ namespace Cotton.Sync.Tests
                 store, remoteDirectories: directories, remoteFilePlaceholderWriter: writer);
             SyncRunOptions options = new() { Scope = SyncRunScope.ForLocalChangedPaths([target]) };
 
-            Assert.ThrowsAsync<InvalidDataException>(() =>
+            Type expected = sourceExists ? typeof(InvalidDataException) : typeof(LocalFolderMovedException);
+            Assert.ThrowsAsync(expected, () =>
                 engine.RunOnceAsync(Pair(SyncPairMaterializationMode.WindowsVirtualFiles), options));
             Assert.That(directories.DirectoryMoves, Is.Empty);
             Assert.That(directories.Creates, Is.Empty);

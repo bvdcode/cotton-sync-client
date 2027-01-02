@@ -2,6 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Sync.App.Runners;
+using Cotton.Sync.Local;
 
 namespace Cotton.Sync.App.Tests.Runners
 {
@@ -57,6 +58,24 @@ namespace Cotton.Sync.App.Tests.Runners
                     Is.All.EqualTo(postponed));
                 Assert.That(exception!.RetryRequest.LocalDeletedPaths, Is.EqualTo(postponed));
                 Assert.That(exception.RetryRequest.LocalChangedPaths, Does.Not.Contain("Documents/done.txt"));
+            });
+        }
+
+        [Test]
+        public void RunOnceAsync_KeepsTheRequestWhenFolderMovesDuringSync()
+        {
+            FakeSyncEngine engine = new() { Failure = new LocalFolderMovedException("Books") };
+            SyncEnginePairWork work = new(engine);
+            SyncRunRequest request = SyncRunRequest.ForLocalChangedPaths(
+                ["Books"], [], localRenames: [new LocalPathRename("Drafts", "Books")]);
+
+            LocalFilesPendingException? exception = Assert.ThrowsAsync<LocalFilesPendingException>(
+                () => work.RunOnceAsync(CreateSyncPair(Guid.NewGuid()), request));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(exception!.RelativePath, Is.EqualTo("Books"));
+                Assert.That(exception.RetryRequest, Is.SameAs(request));
             });
         }
     }

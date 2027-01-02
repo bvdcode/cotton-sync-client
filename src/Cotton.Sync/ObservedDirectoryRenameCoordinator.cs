@@ -72,7 +72,7 @@ namespace Cotton.Sync
                 if (inferred.Contains(originalKey)
                     && directoryIdentityReader!.ReadDirectoryId(context.SyncPair, target.RelativePath) != source.RemoteNodeId)
                 {
-                    throw UnconfirmedMove(source, target.RelativePath);
+                    throw new LocalFolderMovedException(target.RelativePath);
                 }
                 await EnsureDestinationParentAsync(context, target.RelativePath).ConfigureAwait(false);
                 NodeDto renamed = await RelocateAsync(context, remoteDirectories, remote, target).ConfigureAwait(false);
@@ -136,7 +136,7 @@ namespace Cotton.Sync
                 includeDirectoryDescendants: true, context.CancellationToken).ConfigureAwait(false);
             if (!snapshot.DirectoriesByPath.ContainsKey(SyncPath.ToKey(targetPath)))
             {
-                throw new IOException("The local destination folder disappeared before the cloud move.");
+                throw new LocalFolderMovedException(targetPath);
             }
             foreach ((string key, LocalDirectorySnapshot directory) in snapshot.DirectoriesByPath)
             {
