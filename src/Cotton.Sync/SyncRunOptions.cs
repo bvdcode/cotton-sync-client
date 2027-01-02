@@ -125,5 +125,12 @@ namespace Cotton.Sync
         /// Tests can inject a deterministic callback to verify batch boundaries without timing sleeps.
         /// </summary>
         public Func<CancellationToken, ValueTask>? CooperativeYieldAsync { get; set; }
+
+        internal SyncRunOptions WithScope(SyncRunScope scope)
+        {
+            SyncRunOptions options = (SyncRunOptions)MemberwiseClone();
+            options.Scope = scope;
+            return options;
+        }
     }
 }

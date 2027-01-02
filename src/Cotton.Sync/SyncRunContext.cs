@@ -18,6 +18,8 @@ namespace Cotton.Sync
         DateTime StartedAtUtc,
         CancellationToken CancellationToken)
     {
+        public SyncRunOptions Options { get; set; } = Options;
+
         public Dictionary<string, LocalDirectorySnapshot> LocalDirectoriesByPath =>
             TreeLookups.LocalDirectoriesByPath;
 

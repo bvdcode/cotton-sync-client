@@ -91,6 +91,7 @@ namespace Cotton.Sync
                     (entry, path) => new RemoteFileSnapshot { RelativePath = path, File = entry.File },
                     entry => entry.RelativePath);
                 relocated.Add(originalKey, targetKey);
+                await FollowEarlierChangesAsync(context, sourcePath, targetPath).ConfigureAwait(false);
                 SyncActivityReporter.Record(context.Result, context.Options, SyncActivityKind.Moved,
                     target.RelativePath, "Moved remote folder while preserving its identity.");
             }

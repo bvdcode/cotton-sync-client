@@ -33,7 +33,7 @@ namespace Cotton.Sync.Tests
             FakeRemoteDirectorySynchronizer directories = new();
             directories.ExistingDirectories.Add(folder.Node);
             FakeRemoteFileSynchronizer files = new();
-            SyncEngine engine = new(new LocalFileScanner(), new DescendantPathRemoteTreeCrawler(tree), files, store,
+            SyncEngine engine = new(new MarkedFolderScanner(newPath), new DescendantPathRemoteTreeCrawler(tree), files, store,
                 remoteDirectories: directories,
                 remoteFilePlaceholderWriter: new DirectoryIdentityPlaceholderWriter(
                     new Dictionary<string, Guid> { [newPath] = folder.Node.Id }));
@@ -45,23 +45,19 @@ namespace Cotton.Sync.Tests
             List<SyncRunResult> results = [];
             if (separatePasses)
             {
-                results.Add(await engine.RunOnceAsync(pair, new SyncRunOptions
+                SyncRunResult first = await engine.RunOnceAsync(pair, new SyncRunOptions
                 {
                     Scope = SyncRunScope.ForLocalChangedPaths(fileChanges, [], [fileRename]),
-                }));
-                results.Add(await engine.RunOnceAsync(pair, new SyncRunOptions
-                {
-                    Scope = SyncRunScope.ForLocalChangedPaths([oldPath, newPath], deleted, folderRenames),
-                }));
+                });
+                Assert.That(first.DeferredLocalPaths, Does.Contain(oldPath + oldName));
+                results.Add(first);
             }
-            else
+
+            results.Add(await engine.RunOnceAsync(pair, new SyncRunOptions
             {
-                results.Add(await engine.RunOnceAsync(pair, new SyncRunOptions
-                {
-                    Scope = SyncRunScope.ForLocalChangedPaths(
-                        [.. fileChanges, oldPath, newPath], deleted, [fileRename, .. folderRenames]),
-                }));
-            }
+                Scope = SyncRunScope.ForLocalChangedPaths(
+                    [.. fileChanges, oldPath, newPath], deleted, [fileRename, .. folderRenames]),
+            }));
 
             SyncStateEntry? movedFile = await store.GetAsync("pair-a", newPath + newName);
             Assert.Multiple(() =>
@@ -102,7 +98,7 @@ namespace Cotton.Sync.Tests
             FakeRemoteDirectorySynchronizer directories = new();
             directories.ExistingDirectories.Add(folder.Node);
             FakeRemoteFileSynchronizer files = new();
-            SyncEngine engine = new(new LocalFileScanner(), new DescendantPathRemoteTreeCrawler(tree), files, store,
+            SyncEngine engine = new(new MarkedFolderScanner(newPath), new DescendantPathRemoteTreeCrawler(tree), files, store,
                 remoteDirectories: directories,
                 remoteFilePlaceholderWriter: new DirectoryIdentityPlaceholderWriter(
                     new Dictionary<string, Guid> { [newPath] = folder.Node.Id }));
