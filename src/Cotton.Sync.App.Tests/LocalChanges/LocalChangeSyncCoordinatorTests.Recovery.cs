@@ -52,5 +52,35 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 Assert.That(logger.Entries.Any(entry => entry.Level == LogLevel.Error), Is.False);
             });
         }
+
+        [Test]
+        public async Task ChangesMadeDuringFailedSyncAreRequestedAfterwards()
+        {
+            SyncPairSettings syncPair = CreatePair(isEnabled: true);
+            FakeWatcherFactory watcherFactory = new();
+            FakeSyncSupervisor supervisor = new() { BlockSyncNow = true };
+            LocalChangeSyncCoordinator coordinator = new(
+                new FakeSyncPairSettingsStore([syncPair]),
+                supervisor,
+                watcherFactory,
+                DebounceInterval);
+            await coordinator.StartAsync();
+
+            watcherFactory.CreatedWatchers[syncPair.Id].Raise("/home/user/Cotton/first.txt");
+            bool started = await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
+            watcherFactory.CreatedWatchers[syncPair.Id].Raise("/home/user/Cotton/second.txt");
+            supervisor.BlockSyncNow = false;
+            supervisor.FailSyncNow(new InvalidOperationException("The pass failed."));
+            bool repeated = await supervisor.WaitForSyncCallCountAsync(2, TestTimeouts.Completion);
+            await coordinator.StopAsync();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(started, Is.True);
+                Assert.That(repeated, Is.True);
+                Assert.That(supervisor.SyncNowCallCount, Is.EqualTo(2));
+                Assert.That(supervisor.LastRequest?.LocalChangedPaths, Does.Contain("second.txt"));
+            });
+        }
     }
 }

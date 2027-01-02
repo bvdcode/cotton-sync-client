@@ -151,6 +151,11 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 return SyncNowCallCount >= expectedCount;
             }
 
+            public void FailSyncNow(Exception exception)
+            {
+                _releaseSyncNow.TrySetException(exception);
+            }
+
             public void ReleaseSyncNow()
             {
                 _releaseSyncNow.TrySetResult();
