@@ -72,10 +72,12 @@ namespace Cotton.Sync
                 return;
             }
 
+            IReadOnlySet<string> deletedKeys = BuildExactScopedPathKeys(context.Options.Scope.LocalDeletedPaths);
             foreach ((string key, RemoteFileSnapshot remote) in context.RemoteFilesByPath)
             {
                 if (!context.LocalFilesByPath.ContainsKey(key)
-                    && (!context.FileStateByPath.TryGetValue(key, out SyncStateEntry? state)
+                    && (!deletedKeys.Contains(key)
+                        || !context.FileStateByPath.TryGetValue(key, out SyncStateEntry? state)
                         || !RemoteMatchesBaseline(remote.File, state))
                     && IsHeld(key, missing))
                 {
