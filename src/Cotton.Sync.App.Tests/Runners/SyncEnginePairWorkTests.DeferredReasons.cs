@@ -77,6 +77,7 @@ namespace Cotton.Sync.App.Tests.Runners
                 Assert.That(exception!.RelativePath, Is.EqualTo("Archive"));
                 Assert.That(exception.RetryRequest.LocalChangedPaths, Is.EqualTo(new[] { "Archive", "Books" }));
                 Assert.That(exception.RetryRequest.LocalRenames, Is.EqualTo(request.LocalRenames));
+                Assert.That(exception.InnerException, Is.SameAs(engine.Failure));
             });
         }
     }

@@ -127,7 +127,7 @@ namespace Cotton.Sync.App.Runners
                 SyncRunRequest retry = request.IsFull
                     ? request
                     : request.Merge(SyncRunRequest.ForLocalChangedPaths([exception.RelativePath]));
-                throw new LocalFilesPendingException(exception.RelativePath, retry, exception.Message);
+                throw new LocalFilesPendingException(exception.RelativePath, retry, exception.Message, exception);
             }
             finally
             {

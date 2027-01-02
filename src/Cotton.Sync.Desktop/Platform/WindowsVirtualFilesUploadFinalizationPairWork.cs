@@ -95,6 +95,12 @@ namespace Cotton.Sync.Desktop.Platform
             HashSet<string> pendingPaths = new(StringComparer.OrdinalIgnoreCase);
             IReadOnlyList<string> finalizationPaths = await GetFinalizationPathsAsync(syncPair, activities.ToArray(), cancellationToken)
                 .ConfigureAwait(false);
+            if (syncFailure is LocalFilesPendingException { InnerException: LocalFolderMovedException } interrupted)
+            {
+                (finalizationPaths, syncFailure) = await PostponeFoldersAsync(
+                    syncPair, finalizationPaths, interrupted, cancellationToken).ConfigureAwait(false);
+            }
+
             if (finalizationPaths.Count == 0)
             {
                 if (syncFailure is not null)

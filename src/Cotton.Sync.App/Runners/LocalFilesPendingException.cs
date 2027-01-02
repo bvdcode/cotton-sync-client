@@ -4,10 +4,14 @@
 namespace Cotton.Sync.App.Runners
 {
     /// <summary>
-    /// Reports a finished pass that left unavailable local files for an automatic retry.
+    /// Reports a pass that left local files for an automatic retry.
     /// </summary>
-    public class LocalFilesPendingException(string relativePath, SyncRunRequest retryRequest, string message)
-        : Exception(message)
+    public class LocalFilesPendingException(
+        string relativePath,
+        SyncRunRequest retryRequest,
+        string message,
+        Exception? innerException = null)
+        : Exception(message, innerException)
     {
         /// <summary>
         /// Gets the first local path that was not ready.

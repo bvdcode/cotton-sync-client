@@ -55,5 +55,38 @@ namespace Cotton.Sync.Desktop.Tests.Platform
                 Assert.That(adapter.SyncRootInSyncPairs, Is.Empty);
             });
         }
+
+        [Test]
+        public async Task RunOnceAsync_PassInterruptedByMovedFolder_RetriesNewFolderWithoutMarkingIt()
+        {
+            const string folder = "Archive/New";
+            const string completed = "Notes/b.txt";
+            SyncPairSettings syncPair = CreateSyncPair(SyncPairMode.WindowsVirtualFiles);
+            InMemoryAppActivityPublisher publisher = new();
+            PublishingSyncPairWork inner = new(publisher, folder)
+            {
+                AdditionalUploadedPaths = [completed],
+                Failure = new LocalFilesPendingException(
+                    "Other", SyncRunRequest.ForLocalChangedPaths(["Other"]), "Moved.", new LocalFolderMovedException("Other")),
+            };
+            FakeSyncStateStore store = new();
+            store.UpsertDirectory(syncPair, "Archive", Guid.NewGuid());
+            store.UpsertDirectory(syncPair, folder, Guid.NewGuid());
+            store.UpsertFile(syncPair, completed);
+            RecordingCloudFilesAdapter adapter = new();
+            WindowsVirtualFilesUploadFinalizationPairWork work = new(inner, publisher, store, adapter);
+
+            LocalFilesPendingException? pending = Assert.ThrowsAsync<LocalFilesPendingException>(
+                () => work.RunOnceAsync(syncPair, SyncRunRequest.Full));
+
+            SyncStateEntry? completedState = await store.GetAsync(syncPair.Id.ToString("D"), completed);
+            Assert.Multiple(() =>
+            {
+                Assert.That(pending?.RetryRequest.LocalChangedPaths, Is.EquivalentTo(new[] { "Other", folder }));
+                Assert.That(adapter.DirectoryPlaceholders, Is.Empty);
+                Assert.That(adapter.InSyncPaths, Does.Not.Contain(folder));
+                Assert.That(completedState!.PlaceholderIdentity, Is.Not.Empty);
+            });
+        }
     }
 }

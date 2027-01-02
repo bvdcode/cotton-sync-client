@@ -2,19 +2,42 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using Cotton.Sync.App.Runners;
+using Cotton.Sync.App.SyncPairs;
+using Cotton.Sync.State;
 using Cotton.Sync.VirtualFiles;
 
 namespace Cotton.Sync.Desktop.Platform
 {
     internal partial class WindowsVirtualFilesUploadFinalizationPairWork
     {
+        // The contents of a marked folder are not scanned again, so an interrupted pass leaves its new folders unmarked.
+        private async Task<(IReadOnlyList<string> Files, Exception? Failure)> PostponeFoldersAsync(
+            SyncPairSettings syncPair,
+            IReadOnlyList<string> paths,
+            LocalFilesPendingException interrupted,
+            CancellationToken cancellationToken)
+        {
+            List<string> files = [];
+            List<string> folders = [];
+            foreach (string path in paths)
+            {
+                SyncStateEntry? state = await _stateStore
+                    .GetAsync(syncPair.Id.ToString("D"), path, cancellationToken)
+                    .ConfigureAwait(false);
+                (state is { Kind: SyncEntryKind.Directory } ? folders : files).Add(path);
+            }
+
+            return (files, IncludeBusyPaths(interrupted, folders));
+        }
+
         private static Exception? IncludeBusyPaths(Exception? syncFailure, List<string> busyPaths)
         {
             return syncFailure is LocalFilesPendingException pending && busyPaths.Count > 0
                 ? new LocalFilesPendingException(
                     pending.RelativePath,
                     pending.RetryRequest.Merge(SyncRunRequest.ForLocalChangedPaths(busyPaths)),
-                    pending.Message)
+                    pending.Message,
+                    pending.InnerException)
                 : syncFailure;
         }
 
