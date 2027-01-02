@@ -45,7 +45,7 @@ namespace Cotton.Sync
                 string sourceKey = SyncPath.ToKey(source.RelativePath);
                 string key = candidates[id];
                 string path = context.LocalDirectoriesByPath[key].RelativePath;
-                if (!seen.Add(id) || IsOccupied(context, sourceKey, key)
+                if (!seen.Add(id) || IsOccupied(context, source, sourceKey, key)
                     || (targets.TryGetValue(sourceKey, out string? existing)
                         && !string.Equals(existing, key, StringComparison.OrdinalIgnoreCase)))
                 {
@@ -167,9 +167,15 @@ namespace Cotton.Sync
             return false;
         }
 
-        private static bool IsOccupied(SyncRunContext context, string sourceKey, string key)
+        private bool IsReplaced(SyncRunContext context, SyncStateEntry source)
         {
-            return context.LocalDirectoriesByPath.ContainsKey(sourceKey) || context.LocalFilesByPath.ContainsKey(sourceKey)
+            return directoryIdentityReader!.ReadDirectoryId(context.SyncPair, source.RelativePath) != source.RemoteNodeId;
+        }
+
+        private bool IsOccupied(SyncRunContext context, SyncStateEntry source, string sourceKey, string key)
+        {
+            return (context.LocalDirectoriesByPath.ContainsKey(sourceKey) && !IsReplaced(context, source))
+                || context.LocalFilesByPath.ContainsKey(sourceKey)
                 || context.DirectoryStateByPath.ContainsKey(key) || context.FileStateByPath.ContainsKey(key)
                 || context.RemoteDirectoriesByPath.ContainsKey(key) || context.RemoteFilesByPath.ContainsKey(key);
         }
@@ -235,7 +241,8 @@ namespace Cotton.Sync
                 context.SyncPair.LocalRootPath, [source.RelativePath], progress: null,
                 includeDirectoryDescendants: false, context.CancellationToken).ConfigureAwait(false);
             string parent = GetParentPath(source.RelativePath);
-            if (local.DirectoriesByPath.ContainsKey(sourceKey) || local.FilesByPath.ContainsKey(sourceKey)
+            if ((local.DirectoriesByPath.ContainsKey(sourceKey) && !IsReplaced(context, source))
+                || local.FilesByPath.ContainsKey(sourceKey)
                 || (parent.Length > 0 && !local.DirectoriesByPath.ContainsKey(SyncPath.ToKey(parent))))
             {
                 throw UnconfirmedMove(source, path);

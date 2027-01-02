@@ -173,7 +173,12 @@ namespace Cotton.Sync.Tests
             await InsertDirectoryBaselineAsync(store, source, original.Node);
             FakeRemoteDirectorySynchronizer directories = new();
             directories.ExistingDirectories.Add(original.Node);
-            DirectoryIdentityPlaceholderWriter writer = new(new Dictionary<string, Guid> { [target] = original.Node.Id })
+            Dictionary<string, Guid> ids = new() { [target] = original.Node.Id };
+            if (sourceExists)
+            {
+                ids[source] = original.Node.Id;
+            }
+            DirectoryIdentityPlaceholderWriter writer = new(ids)
             {
                 ChangeAfterRead = !sourceExists,
             };

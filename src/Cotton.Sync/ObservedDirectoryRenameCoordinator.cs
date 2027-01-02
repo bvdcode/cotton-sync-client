@@ -50,7 +50,8 @@ namespace Cotton.Sync
                         sourceKey,
                         out LocalDirectorySnapshot? localSource)
                     && string.Equals(localSource.RelativePath, source.RelativePath, StringComparison.Ordinal);
-                if (localSourcePathMatchesState
+                if ((localSourcePathMatchesState
+                        && !(inferred.Contains(originalKey) && IsReplaced(context, source)))
                     || (!isCaseOnlyRename
                         && (context.DirectoryStateByPath.ContainsKey(targetKey)
                             || context.RemoteDirectoriesByPath.ContainsKey(targetKey))))
