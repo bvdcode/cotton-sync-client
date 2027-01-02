@@ -24,6 +24,7 @@ namespace Cotton.Sync.Tests
             private const string UploadedEtagPrefix = "sha256-";
             private static readonly Guid UploadedOwnerId = Guid.Parse("22222222-2222-2222-2222-222222222222");
             private static readonly DateTime UploadedAt = new(2026, 6, 2, 14, 0, 0, DateTimeKind.Utc);
+            private readonly Lock _uploadGate = new();
 
             public List<UploadCall> Uploads { get; } = [];
 
@@ -79,7 +80,11 @@ namespace Cotton.Sync.Tests
                 CancellationToken cancellationToken = default)
             {
                 ThrowIfUploadShouldFail(relativePath, localFile, existingRemoteFile);
-                UploadInputContentHashes.Add(localFile.ContentHash);
+                lock (_uploadGate)
+                {
+                    UploadInputContentHashes.Add(localFile.ContentHash);
+                }
+
                 string uploadedContentHash = ResolveUploadedContentHash(localFile);
                 NodeFileManifestDto uploaded = CreateUploadedManifest(
                     rootNodeId,
@@ -87,7 +92,11 @@ namespace Cotton.Sync.Tests
                     localFile,
                     existingRemoteFile,
                     uploadedContentHash);
-                Uploads.Add(new UploadCall(rootNodeId, relativePath, localFile, existingRemoteFile, uploaded));
+                lock (_uploadGate)
+                {
+                    Uploads.Add(new UploadCall(rootNodeId, relativePath, localFile, existingRemoteFile, uploaded));
+                }
+
                 return Task.FromResult(uploaded);
             }
 

@@ -151,6 +151,8 @@ namespace Cotton.Sync.Tests
 
         private class RecordingRemoteFileSynchronizer : IRemoteFileSynchronizer
         {
+            private readonly Lock _uploadGate = new();
+
             public List<UploadCall> Uploads { get; } = [];
 
             public List<string> UploadInputContentHashes { get; } = [];
@@ -174,9 +176,13 @@ namespace Cotton.Sync.Tests
                 NodeFileManifestDto? existingRemoteFile = null,
                 CancellationToken cancellationToken = default)
             {
-                UploadCalls++;
-                UploadInputContentHashes.Add(localFile.ContentHash);
-                UploadStartedAt.Add(MeasurementStopwatch?.Elapsed ?? TimeSpan.Zero);
+                lock (_uploadGate)
+                {
+                    UploadCalls++;
+                    UploadInputContentHashes.Add(localFile.ContentHash);
+                    UploadStartedAt.Add(MeasurementStopwatch?.Elapsed ?? TimeSpan.Zero);
+                }
+
                 string contentHash = string.IsNullOrWhiteSpace(localFile.ContentHash)
                     ? await HashFileAsync(localFile.FullPath, cancellationToken).ConfigureAwait(false)
                     : localFile.ContentHash;
@@ -184,7 +190,11 @@ namespace Cotton.Sync.Tests
                 uploaded.Id = existingRemoteFile?.Id ?? uploaded.Id;
                 uploaded.NodeId = existingRemoteFile?.NodeId ?? rootNodeId;
                 uploaded.UpdatedAt = localFile.LastWriteUtc;
-                Uploads.Add(new UploadCall(rootNodeId, relativePath, localFile, existingRemoteFile, uploaded));
+                lock (_uploadGate)
+                {
+                    Uploads.Add(new UploadCall(rootNodeId, relativePath, localFile, existingRemoteFile, uploaded));
+                }
+
                 return uploaded;
             }
 
