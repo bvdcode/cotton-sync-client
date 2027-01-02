@@ -16,6 +16,7 @@ namespace Cotton.Sync
 {
     internal class RemoteDirectoryMoveCoordinator(
         RemoteDirectoryMovePlanner planner,
+        AppliedFolderMoves appliedFolderMoves,
         ILocalFileSyncWriter localWriter,
         ISyncStateStore stateStore,
         IRemoteDirectoryTreePopulationObserver? directoryPopulationObserver,
@@ -96,6 +97,7 @@ namespace Cotton.Sync
                     candidate.SourcePath,
                     candidate.TargetPath,
                     context.CancellationToken).ConfigureAwait(false);
+                appliedFolderMoves.Record(context.SyncPair.SyncPairId, candidate.SourcePath, candidate.TargetPath);
                 return true;
             }
             catch (LocalFileUnavailableException exception)

@@ -14,6 +14,7 @@ namespace Cotton.Sync
     internal partial class ObservedDirectoryRenameCoordinator(
         IRemoteDirectorySynchronizer? remoteDirectories,
         ISyncStateStore stateStore,
+        AppliedFolderMoves appliedFolderMoves,
         ILocalPlaceholderDirectoryIdReader? directoryIdentityReader,
         ILocalFileMetadataPathLookupScanner? localScanner,
         ILocalFolderContentsScanner? folderScanner,
@@ -81,6 +82,7 @@ namespace Cotton.Sync
                 string sourcePath = source.RelativePath;
                 string targetPath = target.RelativePath;
                 await MoveStoredSubtreeAsync(context, sourcePath, targetPath).ConfigureAwait(false);
+                appliedFolderMoves.Record(context.SyncPair.SyncPairId, sourcePath, targetPath);
                 MoveRemoteSubtree(context.RemoteDirectoriesByPath, sourceKey, sourcePath, targetPath,
                     (entry, path) => new RemoteDirectorySnapshot
                     {

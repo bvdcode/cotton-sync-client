@@ -12,6 +12,7 @@ using static Cotton.Sync.SyncPathOperations;
 namespace Cotton.Sync
 {
     internal class SyncRunCoordinator(
+        MovedFolderChangeFollower movedFolderChangeFollower,
         SyncTreeScanner treeScanner,
         SyncStateSnapshotLoader stateSnapshotLoader,
         ScopedVirtualFilesDirectoryRenamePlanner scopedDirectoryRenamePlanner,
@@ -36,6 +37,7 @@ namespace Cotton.Sync
             DateTime startedAtUtc,
             CancellationToken cancellationToken)
         {
+            options = await movedFolderChangeFollower.FollowAsync(syncPair, options, cancellationToken).ConfigureAwait(false);
             SyncTreeLookups treeLookups = await treeScanner.ScanAsync(
                     syncPair,
                     options,

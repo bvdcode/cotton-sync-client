@@ -177,6 +177,7 @@ namespace Cotton.Sync.Tests
                 });
             }
 
+            Directory.CreateDirectory(Path.Combine(_root, directoryPath));
             FakeLocalFileScanner scanner = new(
                 LocalFile(newPaths[0], "new-one"),
                 LocalFile(newPaths[1], "new-two"));

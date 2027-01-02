@@ -133,8 +133,10 @@ namespace Cotton.Sync
                 _localContentHasher,
                 _localContentHashProgressHasher);
             RemoteDirectoryMovePlanner remoteDirectoryMovePlanner = new(_logger);
+            AppliedFolderMoves appliedFolderMoves = new();
             _remoteDirectoryMoveCoordinator = new RemoteDirectoryMoveCoordinator(
                 remoteDirectoryMovePlanner,
+                appliedFolderMoves,
                 _localWriter,
                 _stateStore,
                 _remoteDirectoryTreePopulationObserver,
@@ -254,6 +256,7 @@ namespace Cotton.Sync
                 _logger);
             _stateFileHashLoader = new SyncStateFileHashLoader(_contentHashResolver);
             _runCoordinator = new SyncRunCoordinator(
+                new MovedFolderChangeFollower(_localMetadataPathLookupScanner, appliedFolderMoves),
                 _treeScanner,
                 _stateSnapshotLoader,
                 _scopedDirectoryRenamePlanner,
@@ -264,7 +267,7 @@ namespace Cotton.Sync
                     _localWriter,
                     _contentHashResolver,
                     _logger),
-                new ObservedDirectoryRenameCoordinator(_remoteDirectories, _stateStore,
+                new ObservedDirectoryRenameCoordinator(_remoteDirectories, _stateStore, appliedFolderMoves,
                     _remoteFilePlaceholderWriter as ILocalPlaceholderDirectoryIdReader, _localMetadataPathLookupScanner,
                     localScanner as ILocalFolderContentsScanner,
                     _remotePathLookupCrawler, _directoryReconciler, _logger),
@@ -276,7 +279,7 @@ namespace Cotton.Sync
                 _directoryDeleteReconciler,
                 new SyncPathTypeConflictResolver(_localWriter, _stateStore, _logger),
                 new MissingLocalItemRestorer(_stateStore, _directoryReconciler),
-                new MovedItemDetector(_treeScanner, _remoteFilePlaceholderWriter as ILocalPlaceholderDirectoryIdReader,
+                new MovedItemDetector(_treeScanner, _stateStore, _remoteFilePlaceholderWriter as ILocalPlaceholderDirectoryIdReader,
                     _remoteFilePlaceholderWriter as ILocalPlaceholderFileIdReader),
                 _logger);
         }
