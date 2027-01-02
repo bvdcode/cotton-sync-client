@@ -32,7 +32,7 @@ namespace Cotton.Sync.Tests
 
             SyncRunResult result = await engine.RunOnceAsync(
                 Pair(),
-                new SyncRunOptions { Scope = SyncRunScope.ForLocalChangedPaths([relativePath]) });
+                new SyncRunOptions { Scope = SyncRunScope.ForLocalChangedPaths([relativePath], [relativePath]) });
 
             SyncStateEntry? entry = await stateStore.GetAsync("pair-a", relativePath);
             Assert.Multiple(() =>
@@ -66,7 +66,7 @@ namespace Cotton.Sync.Tests
 
             SyncRunResult result = await engine.RunOnceAsync(
                 Pair(),
-                new SyncRunOptions { Scope = SyncRunScope.ForLocalChangedPaths([oldPath, newPath]) });
+                new SyncRunOptions { Scope = SyncRunScope.ForLocalChangedPaths([oldPath, newPath], [], [new(oldPath, newPath)]) });
 
             SyncStateEntry? oldEntry = await stateStore.GetAsync("pair-a", oldPath);
             SyncStateEntry? newEntry = await stateStore.GetAsync("pair-a", newPath);
@@ -157,7 +157,7 @@ namespace Cotton.Sync.Tests
                 Pair(SyncPairMaterializationMode.WindowsVirtualFiles),
                 new SyncRunOptions
                 {
-                    Scope = SyncRunScope.ForLocalChangedPaths([oldPath, newPath], [newPath]),
+                    Scope = SyncRunScope.ForLocalChangedPaths([oldPath, newPath], [newPath], [new(oldPath, newPath)]),
                 });
 
             SyncStateEntry? oldEntry = await stateStore.GetAsync("pair-a", oldPath);

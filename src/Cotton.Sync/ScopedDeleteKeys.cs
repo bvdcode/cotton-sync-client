@@ -36,11 +36,6 @@ namespace Cotton.Sync
             }
 
             IReadOnlySet<string> keys = BuildExactScopedPathKeys(options.Scope.LocalChangedPaths);
-            if (options.RemoteChanges.IsEmpty)
-            {
-                return keys;
-            }
-
             IReadOnlySet<string> removedKeys = BuildExactScopedPathKeys(
                 options.Scope.LocalDeletedPaths.Concat(
                     options.Scope.LocalRenames.Select(static rename => rename.SourcePath)));

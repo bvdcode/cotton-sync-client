@@ -15,7 +15,7 @@ using static Cotton.Sync.SyncPathOperations;
 
 namespace Cotton.Sync
 {
-    internal class SyncLocalFileMoveCoordinator(
+    internal partial class SyncLocalFileMoveCoordinator(
         SyncLocalContentHashResolver contentHashResolver,
         IRemoteFileSynchronizer remoteFiles,
         SyncRemoteFileTransfer fileTransfer,
@@ -84,31 +84,7 @@ namespace Cotton.Sync
             }
 
             DeferMovesWithUnavailableTargets(result, moveSources, localByPath, remoteByPath, stateByPath);
-        }
-
-        private static void DeferMovesWithUnavailableTargets(
-            SyncRunResult result,
-            IReadOnlyList<KeyValuePair<string, SyncStateEntry>> moveSources,
-            IReadOnlyDictionary<string, LocalFileSnapshot> localByPath,
-            IDictionary<string, RemoteFileSnapshot> remoteByPath,
-            IDictionary<string, SyncStateEntry> stateByPath)
-        {
-            bool hasUnavailableTarget = localByPath.Any(local =>
-                !stateByPath.ContainsKey(local.Key)
-                && !remoteByPath.ContainsKey(local.Key)
-                && result.IsLocalPathDeferred(local.Key));
-            if (!hasUnavailableTarget)
-            {
-                return;
-            }
-
-            foreach (KeyValuePair<string, SyncStateEntry> source in moveSources)
-            {
-                if (stateByPath.ContainsKey(source.Key))
-                {
-                    result.RecordDeferredLocalPath(source.Value.RelativePath);
-                }
-            }
+            DeferMovesWithMissingTargets(options.Scope, result, moveSources, knownTargets, localByPath, stateByPath);
         }
 
         private async Task CoalesceKnownTargetsAsync(
@@ -160,14 +136,17 @@ namespace Cotton.Sync
             IDictionary<string, SyncStateEntry> stateByPath)
         {
             List<KeyValuePair<string, SyncStateEntry>> result = new List<KeyValuePair<string, SyncStateEntry>>();
-            IReadOnlySet<string> removedKeys = BuildExactScopedPathKeys(
-                scope.LocalDeletedPaths.Concat(scope.LocalRenames.Select(static rename => rename.SourcePath)));
+            HashSet<string> removedKeys = BuildExactScopedPathKeys(
+                    scope.LocalDeletedPaths.Concat(scope.LocalRenames.Select(static rename => rename.SourcePath)))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            IReadOnlySet<string> changedKeys = BuildExactScopedPathKeys(scope.LocalChangedPaths);
             foreach (KeyValuePair<string, SyncStateEntry> state in stateByPath)
             {
                 bool localPathMatchesState = localByPath.TryGetValue(state.Key, out LocalFileSnapshot? local)
                     && string.Equals(local.RelativePath, state.Value.RelativePath, StringComparison.Ordinal);
                 if (state.Value.Kind != SyncEntryKind.File
                     || GetBaselineContent(state.Value) is null
+                    || (!scope.IsFull && !changedKeys.Contains(state.Key) && !HeldSyncPaths.IsHeld(state.Key, removedKeys))
                     || (IsOnlineOnlyPlaceholderState(state.Value) && !removedKeys.Contains(state.Key))
                     || localPathMatchesState
                     || !remoteByPath.TryGetValue(state.Key, out RemoteFileSnapshot? remote)

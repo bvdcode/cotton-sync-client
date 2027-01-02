@@ -88,9 +88,7 @@ namespace Cotton.Sync.Tests
             });
 
             remoteFiles.DeleteFailureStatuses.Clear();
-            SyncRunResult retried = await engine.RunOnceAsync(
-                Pair(materializationMode),
-                new SyncRunOptions { Scope = SyncRunScope.ForLocalChangedPaths(deferred.DeferredLocalPaths) });
+            SyncRunResult retried = await engine.RunOnceAsync(Pair(materializationMode));
             SyncStateEntry? retriedEntry = await stateStore.GetAsync("pair-a", relativePath);
 
             Assert.Multiple(() =>
