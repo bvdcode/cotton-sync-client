@@ -73,41 +73,6 @@ namespace Cotton.Sync.Tests
         }
 
         [Test]
-        public async Task RunOnceAsync_WithScopedWindowsVirtualFilesFolderChangeDoesNotExpandLocalDirectoryTarget()
-        {
-            const string relativePath = "LargeTree";
-            RemoteDirectorySnapshot remoteDirectory = RemoteDirectory(relativePath);
-            RemoteTreeSnapshot remoteTree = EmptyRemoteTree();
-            remoteTree.Directories.Add(remoteDirectory);
-            FakeLocalFileScanner scanner = new FakeLocalFileScanner();
-            scanner.Directories.Add(new LocalDirectorySnapshot
-            {
-                RelativePath = relativePath,
-                FullPath = Path.Combine(_root, relativePath),
-            });
-            scanner.Files.Add(LocalFile("LargeTree/Child/placeholder.txt", "placeholder-content"));
-            PathOnlyRemoteTreeCrawler crawler = new PathOnlyRemoteTreeCrawler(remoteTree);
-            FakeRemoteFileSynchronizer remoteFiles = new FakeRemoteFileSynchronizer();
-            SqliteSyncStateStore stateStore = new SqliteSyncStateStore(_databasePath);
-            SyncEngine engine = new SyncEngine(scanner, crawler, remoteFiles, stateStore);
-
-            SyncRunResult result = await engine.RunOnceAsync(
-                Pair(SyncPairMaterializationMode.WindowsVirtualFiles),
-                new SyncRunOptions { Scope = SyncRunScope.ForLocalChangedPaths([relativePath]) });
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(scanner.ScanCalls, Is.Zero);
-                Assert.That(scanner.PathLookupCalls, Is.EqualTo(1));
-                Assert.That(scanner.LastIncludeDirectoryDescendants, Is.False);
-                Assert.That(crawler.PathCrawlCalls, Is.EqualTo(1));
-                Assert.That(crawler.FullCrawlCalls, Is.Zero);
-                Assert.That(remoteFiles.Uploads, Is.Empty);
-                Assert.That(result.RequiresUserAction, Is.False);
-            });
-        }
-
-        [Test]
         public async Task RunOnceAsync_WithScopedWindowsVirtualFilesFolderChangeDoesNotPlanRemoteDeletesForUnscannedMaterializedDescendants()
         {
             const string relativePath = "Music";
@@ -145,7 +110,6 @@ namespace Cotton.Sync.Tests
             {
                 Assert.That(scanner.ScanCalls, Is.Zero);
                 Assert.That(scanner.PathLookupCalls, Is.EqualTo(1));
-                Assert.That(scanner.LastIncludeDirectoryDescendants, Is.False);
                 Assert.That(crawler.PathCrawlCalls, Is.EqualTo(1));
                 Assert.That(crawler.FullCrawlCalls, Is.Zero);
                 Assert.That(remoteFiles.Deletes, Is.Empty);
@@ -241,7 +205,6 @@ namespace Cotton.Sync.Tests
             {
                 Assert.That(scanner.ScanCalls, Is.Zero);
                 Assert.That(scanner.PathLookupCalls, Is.EqualTo(1));
-                Assert.That(scanner.LastIncludeDirectoryDescendants, Is.False);
                 Assert.That(crawler.PathCrawlCalls, Is.EqualTo(1));
                 Assert.That(crawler.FullCrawlCalls, Is.Zero);
                 Assert.That(remoteFiles.Deletes, Is.Empty);

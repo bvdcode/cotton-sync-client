@@ -201,13 +201,14 @@ namespace Cotton.Sync.Tests
                 });
 
             SyncStateEntry? oldDirectoryState = await stateStore.GetAsync("pair-a", oldDirectoryPath);
-            SyncStateEntry? oldTrackedFileState = await stateStore.GetAsync("pair-a", oldTrackedFilePath);
+            SyncStateEntry? movedFileState = await stateStore.GetAsync("pair-a", newTrackedFilePath);
             Assert.Multiple(() =>
             {
-                Assert.That(remoteFiles.Moves, Is.Empty);
+                Assert.That(remoteFiles.Moves.Select(move => move.RelativePath), Is.EqualTo(new[] { newTrackedFilePath }));
+                Assert.That(remoteFiles.Deletes, Is.Empty);
                 Assert.That(remoteDirectories.Deletes, Is.Empty);
                 Assert.That(oldDirectoryState, Is.Not.Null);
-                Assert.That(oldTrackedFileState, Is.Not.Null);
+                Assert.That(movedFileState?.RemoteFileId, Is.EqualTo(trackedRemoteFile.Id));
             });
         }
 

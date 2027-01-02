@@ -146,11 +146,6 @@ namespace Cotton.Sync
             return paths;
         }
 
-        public static bool ShouldIncludeScopedDirectoryDescendants(SyncPair syncPair)
-        {
-            return syncPair.MaterializationMode != SyncPairMaterializationMode.WindowsVirtualFiles;
-        }
-
         public static IEnumerable<string> BuildScopedPathKeys(IEnumerable<string> relativePaths)
         {
             HashSet<string> yielded = new(PathComparer);

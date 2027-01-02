@@ -3,6 +3,7 @@
 
 using Cotton.Files;
 using Cotton.Nodes;
+using Cotton.Sync.Local;
 using Cotton.Sync.Remote;
 using Cotton.Sync.State;
 
@@ -42,6 +43,64 @@ namespace Cotton.Sync.Tests
                 Assert.That(entry?.RemoteFileId, Is.EqualTo(remoteFile.Id));
                 Assert.That(entry?.PlaceholderHydrationState, Is.EqualTo(SyncPlaceholderHydrationState.RemoteOnly));
                 Assert.That(result.RequiresUserAction, Is.False);
+            });
+        }
+
+        [Test]
+        public async Task RunOnceAsync_FilledFolderIsMovedIn_UploadsItsContents()
+        {
+            WriteFile("Photos/beach.txt", "beach");
+            WriteFile("Photos/Trip/city.txt", "city");
+            FakeRemoteFileSynchronizer files = new();
+            FakeRemoteDirectorySynchronizer directories = new();
+            SyncEngine engine = new(new LocalFileScanner(), new DescendantPathRemoteTreeCrawler(RemoteTree()), files,
+                new SqliteSyncStateStore(_databasePath), remoteDirectories: directories,
+                remoteFilePlaceholderWriter: new DirectoryIdentityPlaceholderWriter(new Dictionary<string, Guid>()));
+
+            await engine.RunOnceAsync(Pair(SyncPairMaterializationMode.WindowsVirtualFiles), new SyncRunOptions
+            {
+                Scope = SyncRunScope.ForLocalChangedPaths(["Photos"]),
+            });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(directories.Creates.Select(folder => folder.Name), Is.EquivalentTo(new[] { "Photos", "Trip" }));
+                Assert.That(files.Uploads.Select(upload => upload.RelativePath),
+                    Is.EquivalentTo(new[] { "Photos/beach.txt", "Photos/Trip/city.txt" }));
+            });
+        }
+
+        [Test]
+        public async Task RunOnceAsync_UnmarkedFolderIsMoved_MovesItsFilesInTheCloud()
+        {
+            WriteFile("Archive/Notes/plan.txt", "plan");
+            WriteFile("Archive/Photos/beach.txt", "beach");
+            RemoteDirectorySnapshot source = RemoteDirectory("Drafts");
+            RemoteDirectorySnapshot archive = RemoteDirectory("Archive");
+            NodeFileManifestDto file = RemoteFile("Drafts/plan.txt", HashText("plan"), sizeBytes: 4);
+            file.NodeId = source.Node.Id;
+            RemoteTreeSnapshot tree = RemoteTree(file);
+            tree.Directories.Add(source);
+            tree.Directories.Add(archive);
+            SqliteSyncStateStore store = new(_databasePath);
+            await InsertDirectoryBaselineAsync(store, "Drafts", source.Node);
+            await InsertDirectoryBaselineAsync(store, "Archive", archive.Node);
+            await InsertBaselineAsync(store, "Drafts/plan.txt", file.ContentHash, file, 4);
+            FakeRemoteFileSynchronizer files = new();
+            SyncEngine engine = new(new LocalFileScanner(), new DescendantPathRemoteTreeCrawler(tree), files, store,
+                remoteDirectories: new FakeRemoteDirectorySynchronizer(),
+                remoteFilePlaceholderWriter: new DirectoryIdentityPlaceholderWriter(new Dictionary<string, Guid>()));
+
+            await engine.RunOnceAsync(Pair(SyncPairMaterializationMode.WindowsVirtualFiles), new SyncRunOptions
+            {
+                Scope = SyncRunScope.ForLocalChangedPaths(["Drafts", "Archive/Notes", "Archive/Photos"], ["Drafts"]),
+            });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(files.Moves.Select(move => move.RelativePath), Is.EqualTo(new[] { "Archive/Notes/plan.txt" }));
+                Assert.That(files.Uploads.Select(upload => upload.RelativePath), Is.EqualTo(new[] { "Archive/Photos/beach.txt" }));
+                Assert.That(files.Deletes, Is.Empty);
             });
         }
     }
