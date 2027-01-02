@@ -79,7 +79,35 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 Assert.That(started, Is.True);
                 Assert.That(repeated, Is.True);
                 Assert.That(supervisor.SyncNowCallCount, Is.EqualTo(2));
-                Assert.That(supervisor.LastRequest?.LocalChangedPaths, Does.Contain("second.txt"));
+                Assert.That(supervisor.LastRequest?.LocalChangedPaths, Is.EquivalentTo(new[] { "first.txt", "second.txt" }));
+            });
+        }
+
+        [Test]
+        public async Task ChangesMadeDuringSyncAreRequestedWithoutTheFinishedOnes()
+        {
+            SyncPairSettings syncPair = CreatePair(isEnabled: true);
+            FakeWatcherFactory watcherFactory = new();
+            FakeSyncSupervisor supervisor = new() { BlockSyncNow = true };
+            LocalChangeSyncCoordinator coordinator = new(
+                new FakeSyncPairSettingsStore([syncPair]),
+                supervisor,
+                watcherFactory,
+                DebounceInterval);
+            await coordinator.StartAsync();
+
+            watcherFactory.CreatedWatchers[syncPair.Id].Raise("/home/user/Cotton/first.txt");
+            await supervisor.WaitForSyncAsync(TestTimeouts.Completion);
+            watcherFactory.CreatedWatchers[syncPair.Id].Raise("/home/user/Cotton/second.txt");
+            supervisor.BlockSyncNow = false;
+            supervisor.ReleaseSyncNow();
+            bool repeated = await supervisor.WaitForSyncCallCountAsync(2, TestTimeouts.Completion);
+            await coordinator.StopAsync();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(repeated, Is.True);
+                Assert.That(supervisor.LastRequest?.LocalChangedPaths, Is.EqualTo(new[] { "second.txt" }));
             });
         }
     }

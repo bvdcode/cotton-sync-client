@@ -360,6 +360,13 @@ namespace Cotton.Sync.App.LocalChanges
                 _localRootPaths.TryGetValue(syncPairId, out string? localRootPath);
                 _syncPairModes.TryGetValue(syncPairId, out SyncPairMode mode);
                 syncRequest = LocalChangeRequestFactory.Create(localRootPath, mode, request);
+                if (request.FailedRequest is not null)
+                {
+                    syncRequest = syncRequest is null ? request.FailedRequest : request.FailedRequest.Merge(syncRequest);
+                    request.FailedRequest = null;
+                }
+
+                request.ClearChanges();
                 return true;
             }
         }
@@ -367,7 +374,8 @@ namespace Cotton.Sync.App.LocalChanges
         internal bool TryCompleteDispatch(
             Guid syncPairId,
             PendingLocalSyncRequest request,
-            int dispatchedChangeVersion)
+            int dispatchedChangeVersion,
+            SyncRunRequest? failedRequest)
         {
             lock (_pendingGate)
             {
@@ -379,6 +387,7 @@ namespace Cotton.Sync.App.LocalChanges
 
                 if (request.ChangeVersion != dispatchedChangeVersion)
                 {
+                    request.FailedRequest = failedRequest;
                     return false;
                 }
 

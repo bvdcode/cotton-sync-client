@@ -47,8 +47,13 @@ namespace Cotton.Sync.App.LocalChanges
                         return;
                     }
 
-                    await RequestSyncAsync(syncPairId, syncRequest, request.Cancellation.Token).ConfigureAwait(false);
-                    if (_owner.TryCompleteDispatch(syncPairId, request, dispatchedChangeVersion))
+                    bool accepted = await TryRequestSyncAsync(syncPairId, syncRequest, request.Cancellation.Token)
+                        .ConfigureAwait(false);
+                    if (_owner.TryCompleteDispatch(
+                            syncPairId,
+                            request,
+                            dispatchedChangeVersion,
+                            accepted ? null : syncRequest))
                     {
                         return;
                     }
@@ -68,7 +73,7 @@ namespace Cotton.Sync.App.LocalChanges
             }
         }
 
-        private async Task RequestSyncAsync(
+        private async Task<bool> TryRequestSyncAsync(
             Guid syncPairId,
             SyncRunRequest syncRequest,
             CancellationToken cancellationToken)
@@ -77,10 +82,17 @@ namespace Cotton.Sync.App.LocalChanges
             {
                 await _syncRequest.RequestAsync(syncPairId, syncRequest, "Local-change sync", cancellationToken)
                     .ConfigureAwait(false);
+                return true;
+            }
+            catch (LocalFilesPendingException exception)
+            {
+                _logger.LogInformation(exception, "Local-change sync for {SyncPairId} waits for local files.", syncPairId);
+                return true;
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
                 _logger.LogError(exception, "Local-change sync for {SyncPairId} failed.", syncPairId);
+                return false;
             }
         }
 

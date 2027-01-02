@@ -32,7 +32,19 @@ namespace Cotton.Sync.App.LocalChanges
 
         public bool RequiresFullSync { get; private set; }
 
+        public SyncRunRequest? FailedRequest { get; set; }
+
         public Task? Runner { get; set; }
+
+        public void ClearChanges()
+        {
+            ChangedPaths.Clear();
+            DeletedPaths.Clear();
+            Renames.Clear();
+            Causes = SyncRunCause.None;
+            FlushRequested = false;
+            RequiresFullSync = false;
+        }
 
         public void RecordChange(
             string changedPath,

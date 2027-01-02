@@ -116,9 +116,7 @@ namespace Cotton.Sync.App.Tests.LocalChanges
                 Assert.That(supervisor.Requests, Has.Count.EqualTo(3));
                 Assert.That(supervisor.Requests[0].LocalChangedPaths, Is.EqualTo(new[] { "first.txt" }));
                 Assert.That(supervisor.Requests[1].LocalChangedPaths, Is.EqualTo(new[] { "first.txt" }));
-                Assert.That(
-                    supervisor.Requests[2].LocalChangedPaths,
-                    Is.EqualTo(new[] { "first.txt", "second.txt" }));
+                Assert.That(supervisor.Requests[2].LocalChangedPaths, Is.EqualTo(new[] { "second.txt" }));
                 Assert.That(coordinator.PendingRequestCount, Is.Zero);
             });
         }
