@@ -41,8 +41,7 @@ namespace Cotton.Sync.Desktop.Platform
                     foreach (SyncPairSettings syncPair in syncPairs.Where(RequiresCloudFilesConnection))
                     {
                         cancellationToken.ThrowIfCancellationRequested();
-                        await RequireReconcileIfRootWasReplacedAsync(syncPair, cancellationToken).ConfigureAwait(false);
-                        ConnectIfAvailable(syncPair);
+                        await TryConnectAsync(syncPair, cancellationToken).ConfigureAwait(false);
                     }
                 }
                 catch
@@ -68,6 +67,50 @@ namespace Cotton.Sync.Desktop.Platform
             {
                 _lifecycleGate.Release();
             }
+        }
+
+        public async Task EnsureConnectedAsync(SyncPairSettings syncPair, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(syncPair);
+            if (!RequiresCloudFilesConnection(syncPair))
+            {
+                return;
+            }
+
+            await _lifecycleGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (!_connections.ContainsKey(syncPair.Id))
+                {
+                    await ConnectAsync(syncPair, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                _lifecycleGate.Release();
+            }
+        }
+
+        private async Task TryConnectAsync(SyncPairSettings syncPair, CancellationToken cancellationToken)
+        {
+            try
+            {
+                await ConnectAsync(syncPair, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                _logger.LogError(
+                    exception,
+                    "Failed to connect Windows Cloud Files sync root for {SyncPairId} at {LocalRootPath}.",
+                    syncPair.Id,
+                    syncPair.LocalRootPath);
+            }
+        }
+
+        private async Task ConnectAsync(SyncPairSettings syncPair, CancellationToken cancellationToken)
+        {
+            await RequireReconcileIfRootWasReplacedAsync(syncPair, cancellationToken).ConfigureAwait(false);
+            ConnectIfAvailable(syncPair);
         }
 
         private async Task RequireReconcileIfRootWasReplacedAsync(

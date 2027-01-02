@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Sync.App.Runners;
 using Cotton.Sync.App.SyncPairs;
 using Cotton.Sync.Desktop.Platform;
 using Cotton.Sync.State;
@@ -95,30 +96,35 @@ namespace Cotton.Sync.Desktop.Tests.Platform
         }
 
         [Test]
-        public void StartAsync_RollsBackConnectedRootsWhenLaterConnectFails()
+        public async Task StartAsync_FolderThatFailsToConnectDoesNotStopOtherFolders()
         {
-            SyncPairSettings first = CreatePair("First", @"S:\CottonFirst", SyncPairMode.WindowsVirtualFiles);
-            SyncPairSettings second = CreatePair("Second", @"S:\CottonSecond", SyncPairMode.WindowsVirtualFiles);
-            InvalidOperationException startupError = new InvalidOperationException("Cloud Files connect failed.");
-            FakeCloudFilesAdapter adapter = new FakeCloudFilesAdapter
-            {
-                ThrowOnConnectionNumber = 2,
-                ConnectException = startupError,
-            };
-            WindowsCloudFilesSyncRootConnectionCoordinator coordinator = new WindowsCloudFilesSyncRootConnectionCoordinator(
-                new FakeSyncPairSettingsStore([first, second]),
+            SyncPairSettings broken = CreatePair("Broken", @"S:\CottonBroken", SyncPairMode.WindowsVirtualFiles);
+            SyncPairSettings working = CreatePair("Working", @"S:\CottonWorking", SyncPairMode.WindowsVirtualFiles);
+            FakeCloudFilesAdapter adapter = new() { FailingPairId = broken.Id };
+            WindowsCloudFilesSyncRootConnectionCoordinator coordinator = new(
+                new FakeSyncPairSettingsStore([broken, working]),
                 adapter,
                 new RecordingCallbackHandler(),
                 _stateStore);
+            RecordingSyncPairWork inner = new();
+            WindowsCloudFilesConnectedPairWork work = new(inner, coordinator);
 
-            InvalidOperationException error = Assert.ThrowsAsync<InvalidOperationException>(
-                () => coordinator.StartAsync())!;
+            await coordinator.StartAsync();
+            await work.RunOnceAsync(working);
+            InvalidOperationException? error = Assert.ThrowsAsync<InvalidOperationException>(() => work.RunOnceAsync(broken));
+            Guid[] synchronizedBeforeRecovery = [.. inner.SyncPairs];
+            adapter.FailingPairId = null;
+            await work.RunOnceAsync(broken);
+            await work.RunOnceAsync(broken);
 
             Assert.Multiple(() =>
             {
-                Assert.That(error, Is.SameAs(startupError));
-                Assert.That(adapter.ConnectedPairs.Select(static pair => pair.Id), Is.EqualTo(new[] { first.Id, second.Id }));
-                Assert.That(adapter.DisconnectedKeys, Is.EqualTo(new[] { new WindowsCloudFilesConnectionKey(1) }));
+                Assert.That(error?.Message, Is.EqualTo("Connect failed."));
+                Assert.That(synchronizedBeforeRecovery, Is.EqualTo(new[] { working.Id }));
+                Assert.That(inner.SyncPairs, Is.EqualTo(new[] { working.Id, broken.Id, broken.Id }));
+                Assert.That(
+                    adapter.ConnectedPairs.Select(static pair => pair.Id),
+                    Is.EqualTo(new[] { broken.Id, working.Id, broken.Id, broken.Id }));
             });
         }
 
@@ -232,6 +238,22 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             }
         }
 
+        private class RecordingSyncPairWork : ISyncPairWork
+        {
+            public List<Guid> SyncPairs { get; } = [];
+
+            public Task RunOnceAsync(SyncPairSettings syncPair, CancellationToken cancellationToken = default)
+            {
+                return RunOnceAsync(syncPair, SyncRunRequest.Full, cancellationToken);
+            }
+
+            public Task RunOnceAsync(SyncPairSettings syncPair, SyncRunRequest request, CancellationToken cancellationToken = default)
+            {
+                SyncPairs.Add(syncPair.Id);
+                return Task.CompletedTask;
+            }
+        }
+
         private class FakeCloudFilesAdapter : IWindowsCloudFilesAdapter
         {
             private long _nextConnectionKey = 1;
@@ -245,6 +267,8 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             public int? ThrowOnConnectionNumber { get; init; }
 
             public Exception? ConnectException { get; init; }
+
+            public Guid? FailingPairId { get; set; }
 
             public bool IsRegistered { get; init; }
 
@@ -279,7 +303,7 @@ namespace Cotton.Sync.Desktop.Tests.Platform
             {
                 ConnectedPairs.Add(syncPair);
                 ConnectedHandlers.Add(callbackHandler);
-                if (ThrowOnConnectionNumber == ConnectedPairs.Count)
+                if (FailingPairId == syncPair.Id || ThrowOnConnectionNumber == ConnectedPairs.Count)
                 {
                     throw ConnectException ?? new InvalidOperationException("Connect failed.");
                 }

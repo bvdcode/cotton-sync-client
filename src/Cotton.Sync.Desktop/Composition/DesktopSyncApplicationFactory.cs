@@ -137,7 +137,9 @@ namespace Cotton.Sync.Desktop.Composition
                 new LocalFileScanner(),
                 localChangeSuppression: localChangeSuppression,
                 runProgressPublisher: runProgressPublisher);
-            SyncPairRunnerFactory runnerFactory = new(pairWork, loggerFactory: _loggerFactory);
+            SyncPairRunnerFactory runnerFactory = new(
+                new WindowsCloudFilesConnectedPairWork(pairWork, cloudFilesConnections),
+                loggerFactory: _loggerFactory);
             InMemoryAppStatusPublisher statusPublisher = new();
             SyncSupervisor supervisor = new(syncPairStore, runnerFactory, statusPublisher);
             LocalChangeSyncCoordinator localChanges = new(
