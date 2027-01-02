@@ -136,6 +136,40 @@ namespace Cotton.Sync.App.Tests.Runners
         }
 
         [Test]
+        public void PostponedAndFailedChanges_KeepTheRenameOrder()
+        {
+            SyncPairRequestQueue queue = new(isBlocked: false);
+            LocalPathRename first = new("draft.txt", "plan.txt");
+            LocalPathRename second = new("plan.txt", "final.txt");
+            queue.TryStart(SyncRunRequest.ForLocalChangedPaths(["final.txt"], [], localRenames: [second]));
+            queue.FinishAfterFailure(new InvalidOperationException());
+            queue.RetainPendingFiles(SyncRunRequest.ForLocalChangedPaths(["plan.txt"], [], localRenames: [first]));
+
+            queue.TryStart(SyncRunRequest.ForFull(SyncRunCause.Periodic));
+
+            Assert.That(queue.GetActiveRequest().LocalRenames, Is.EqualTo(new[] { first, second }));
+        }
+
+        [TestCase("Books/plan.txt", "Books/final.txt")]
+        [TestCase("Books", "Library")]
+        public void PostponedChange_IsAppliedTogetherWithItsNextRename(string source, string target)
+        {
+            SyncPairRequestQueue queue = new(isBlocked: false);
+            LocalPathRename first = new("Books/draft.txt", "Books/plan.txt");
+            LocalPathRename second = new(source, target);
+            queue.RetainPendingFiles(SyncRunRequest.ForLocalChangedPaths(
+                ["Books/draft.txt", "Books/plan.txt"], [], localRenames: [first]));
+
+            queue.TryStart(SyncRunRequest.ForLocalChangedPaths([source, target], [], localRenames: [second]));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(queue.GetActiveRequest().LocalRenames, Is.EqualTo(new[] { first, second }));
+                Assert.That(queue.HasPendingFiles, Is.False);
+            });
+        }
+
+        [Test]
         public void RepeatedRequestAfterLostConnection_RunsOnlyOnce()
         {
             SyncPairRequestQueue queue = new(isBlocked: false);

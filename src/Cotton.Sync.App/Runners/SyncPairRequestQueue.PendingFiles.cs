@@ -62,12 +62,14 @@ namespace Cotton.Sync.App.Runners
 
         private SyncRunRequest IncludePendingFiles(SyncRunRequest request)
         {
-            if (!request.IsFull || request.ApprovedRemoteDeletePlan is not null || _pendingFilesRequest is null)
+            if (_pendingFilesRequest is null
+                || request.ApprovedRemoteDeletePlan is not null
+                || (!request.IsFull && !request.ConcernsSamePlaces(_pendingFilesRequest)))
             {
                 return request;
             }
 
-            SyncRunRequest combined = _pendingFilesRequest.Merge(request);
+            SyncRunRequest combined = BoundPendingRequest(_pendingFilesRequest.Merge(request));
             _pendingFilesRequest = null;
             return combined;
         }

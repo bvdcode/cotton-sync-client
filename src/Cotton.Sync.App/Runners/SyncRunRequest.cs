@@ -1,7 +1,9 @@
 ﻿// SPDX-License-Identifier: MIT
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
+using Cotton.Sync.App.LocalChanges;
 using Cotton.Sync.Remote;
+using Cotton.Sync.State;
 
 namespace Cotton.Sync.App.Runners
 {
@@ -21,7 +23,7 @@ namespace Cotton.Sync.App.Runners
             IReadOnlyList<string> localDeletedPaths,
             SyncRunCause causes,
             RemoteDeletePlanApproval? approvedRemoteDeletePlan,
-            IReadOnlyList<LocalPathRename> localRenames)
+            IEnumerable<LocalPathRename> localRenames)
         {
             if (causes == SyncRunCause.None)
             {
@@ -33,7 +35,7 @@ namespace Cotton.Sync.App.Runners
             LocalDeletedPaths = localDeletedPaths;
             Causes = causes;
             ApprovedRemoteDeletePlan = approvedRemoteDeletePlan;
-            LocalRenames = localRenames;
+            LocalRenames = localRenames.Distinct().OrderBy(static rename => rename.Sequence).ToArray();
         }
 
         /// <summary>
@@ -113,7 +115,7 @@ namespace Cotton.Sync.App.Runners
                 Array.Empty<string>(),
                 causes,
                 approvedRemoteDeletePlan,
-                localRenames?.Distinct().ToArray() ?? []);
+                localRenames ?? []);
         }
 
         /// <summary>
@@ -146,7 +148,7 @@ namespace Cotton.Sync.App.Runners
             }
 
             return new SyncRunRequest(false, paths, deletedPaths, causes, approvedRemoteDeletePlan,
-                localRenames?.Distinct().ToArray() ?? []);
+                localRenames ?? []);
         }
 
         /// <summary>
@@ -172,7 +174,7 @@ namespace Cotton.Sync.App.Runners
                     mergedDeletedPaths,
                     Causes | other.Causes,
                     mergedApprovedRemoteDeletePlan,
-                    LocalRenames.Concat(other.LocalRenames).Distinct().ToArray());
+                    LocalRenames.Concat(other.LocalRenames));
             }
 
             return ForLocalChangedPaths(
@@ -181,6 +183,15 @@ namespace Cotton.Sync.App.Runners
                 Causes | other.Causes,
                 LocalRenames.Concat(other.LocalRenames),
                 mergedApprovedRemoteDeletePlan);
+        }
+
+        internal bool ConcernsSamePlaces(SyncRunRequest other)
+        {
+            HashSet<string> keys = GetPlaceKeys();
+            HashSet<string> otherKeys = other.GetPlaceKeys();
+            return keys.Overlaps(otherKeys)
+                || keys.Any(key => PathAncestry.HasAncestor(key, otherKeys))
+                || otherKeys.Any(key => PathAncestry.HasAncestor(key, keys));
         }
 
         internal SyncRunRequest WithApprovedRemoteDeletePlan(RemoteDeletePlanApproval approval)
@@ -193,6 +204,14 @@ namespace Cotton.Sync.App.Runners
                 Causes,
                 approval,
                 LocalRenames);
+        }
+
+        private HashSet<string> GetPlaceKeys()
+        {
+            return LocalChangedPaths
+                .Concat(LocalRenames.SelectMany(static rename => new[] { rename.SourcePath, rename.TargetPath }))
+                .Select(SyncPath.ToKey)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
         }
 
         private static IReadOnlyList<string> NormalizeLocalChangedPaths(IEnumerable<string> relativePaths)

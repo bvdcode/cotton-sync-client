@@ -261,24 +261,7 @@ namespace Cotton.Sync.App.LocalChanges
             HashSet<string> directoryKeys = directoryPaths
                 .Select(SyncPath.ToKey)
                 .ToHashSet(PathComparer);
-            paths.RemoveWhere(path => HasAncestorDirectory(SyncPath.ToKey(path), directoryKeys));
-        }
-
-        private static bool HasAncestorDirectory(string pathKey, IReadOnlySet<string> directoryKeys)
-        {
-            int separatorIndex = pathKey.LastIndexOf('/');
-            while (separatorIndex > 0)
-            {
-                string parentKey = pathKey[..separatorIndex];
-                if (directoryKeys.Contains(parentKey))
-                {
-                    return true;
-                }
-
-                separatorIndex = parentKey.LastIndexOf('/');
-            }
-
-            return false;
+            paths.RemoveWhere(path => PathAncestry.HasAncestor(SyncPath.ToKey(path), directoryKeys));
         }
     }
 }
