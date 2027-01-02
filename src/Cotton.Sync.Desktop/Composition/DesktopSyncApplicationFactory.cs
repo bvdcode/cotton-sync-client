@@ -63,7 +63,7 @@ namespace Cotton.Sync.Desktop.Composition
 
             SqliteSyncPairSettingsStore syncPairStore = new(_paths.AppDatabasePath);
             SqliteAppPreferencesStore preferencesStore = new(_paths.AppDatabasePath);
-            SqliteSyncStateStore stateStore = new(_paths.SyncStateDatabasePath);
+            SqliteSyncStateStore stateStore = new(_paths.SyncStateDatabasePath, keepsConnectionsOpen: true);
 
             RemoteTreeCrawler remoteTreeCrawler = new(cottonClient.Nodes);
             SdkRemoteFileSynchronizer remoteFileSynchronizer = new(cottonClient, new SdkRemoteFileSynchronizerOptions

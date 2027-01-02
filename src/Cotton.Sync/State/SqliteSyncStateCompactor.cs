@@ -2,6 +2,7 @@
 // Copyright (c) 2025–2026 Vadim Belov <https://belov.us>
 
 using System.Diagnostics;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cotton.Sync.State
@@ -32,6 +33,7 @@ namespace Cotton.Sync.State
         private async Task CompactAsync(CancellationToken cancellationToken)
         {
             string databasePath = Path.GetFullPath(_contextFactory.DatabasePath);
+            SqliteConnection.ClearAllPools();
             SqlitePageUsage usage = await SqliteDatabaseHeaderReader
                 .ReadAsync(databasePath, cancellationToken)
                 .ConfigureAwait(false);
@@ -44,6 +46,13 @@ namespace Cotton.Sync.State
             try
             {
                 await CopyCurrentStateAsync(compactedPath, cancellationToken).ConfigureAwait(false);
+                SqliteConnection.ClearAllPools();
+                if (File.Exists(databasePath + "-wal"))
+                {
+                    Trace.TraceInformation("Skipped compacting the sync state database because it is in use.");
+                    return;
+                }
+
                 File.Move(compactedPath, databasePath, overwrite: true);
             }
             finally

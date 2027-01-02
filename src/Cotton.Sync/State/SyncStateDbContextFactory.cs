@@ -10,13 +10,15 @@ namespace Cotton.Sync.State
     {
         private readonly string _databasePath;
         private readonly int _commandTimeoutSeconds;
+        private readonly bool _keepsConnectionsOpen;
 
-        public SyncStateDbContextFactory(string databasePath, int commandTimeoutSeconds)
+        public SyncStateDbContextFactory(string databasePath, int commandTimeoutSeconds, bool keepsConnectionsOpen = false)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(commandTimeoutSeconds);
             _databasePath = databasePath;
             _commandTimeoutSeconds = commandTimeoutSeconds;
+            _keepsConnectionsOpen = keepsConnectionsOpen;
         }
 
         public string DatabasePath => _databasePath;
@@ -54,7 +56,7 @@ namespace Cotton.Sync.State
             return new DbConnectionStringBuilder
             {
                 ["Data Source"] = _databasePath,
-                ["Pooling"] = false,
+                ["Pooling"] = _keepsConnectionsOpen,
                 ["Default Timeout"] = _commandTimeoutSeconds,
             }.ToString();
         }

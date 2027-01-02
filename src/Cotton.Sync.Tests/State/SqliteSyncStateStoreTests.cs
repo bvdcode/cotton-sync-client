@@ -3,6 +3,7 @@
 
 using System.Data.Common;
 using Cotton.Sync.State;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cotton.Sync.Tests.State
@@ -21,6 +22,7 @@ namespace Cotton.Sync.Tests.State
         [TearDown]
         public void TearDown()
         {
+            SqliteConnection.ClearAllPools();
             if (Directory.Exists(_tempDirectory))
             {
                 Directory.Delete(_tempDirectory, recursive: true);

@@ -259,10 +259,32 @@ namespace Cotton.Sync.Tests.State
         }
 
         [Test]
-        public async Task DeletePairAsync_CompactsLargeFreelistAfterRemovingLargePair()
+        public async Task UpsertAsync_KeepsTheWriteAheadLogWhileConnectionsStayOpen()
         {
             string databasePath = DatabasePath();
-            SqliteSyncStateStore store = new SqliteSyncStateStore(databasePath);
+            SqliteSyncStateStore store = new(databasePath, keepsConnectionsOpen: true);
+
+            await store.UpsertAsync(new SyncStateEntry
+            {
+                SyncPairId = "pair-a",
+                RelativePath = "plan.txt",
+                Kind = SyncEntryKind.File,
+            });
+
+            SyncStateEntry? saved = await CreateStore().GetAsync("pair-a", "plan.txt");
+            Assert.Multiple(() =>
+            {
+                Assert.That(File.Exists(databasePath + "-wal"), Is.True);
+                Assert.That(saved, Is.Not.Null);
+            });
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task DeletePairAsync_CompactsLargeFreelistAfterRemovingLargePair(bool keepsConnectionsOpen)
+        {
+            string databasePath = DatabasePath();
+            SqliteSyncStateStore store = new SqliteSyncStateStore(databasePath, keepsConnectionsOpen);
             await store.InitializeAsync();
             byte[] placeholderIdentity = Enumerable.Range(0, 16 * 1024)
                 .Select(index => (byte)(index % 251))

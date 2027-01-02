@@ -26,9 +26,13 @@ namespace Cotton.Sync.State
         /// <summary>
         /// Initializes a new instance of the <see cref="SqliteSyncStateStore" /> class.
         /// </summary>
-        public SqliteSyncStateStore(string databasePath)
+        /// <param name="databasePath">The path of the database file.</param>
+        /// <param name="keepsConnectionsOpen">
+        /// Whether idle connections stay open, so saving does not move the whole write-ahead log into the database every time.
+        /// </param>
+        public SqliteSyncStateStore(string databasePath, bool keepsConnectionsOpen = false)
         {
-            _contextFactory = new SyncStateDbContextFactory(databasePath, DefaultSqliteTimeoutSeconds);
+            _contextFactory = new SyncStateDbContextFactory(databasePath, DefaultSqliteTimeoutSeconds, keepsConnectionsOpen);
             _initializer = new SyncStateStoreInitializer(_contextFactory);
             _reader = new SyncStateStoreReader(_contextFactory, _initializer);
             _lookupReader = new SyncStateLookupReader(_contextFactory, _initializer);

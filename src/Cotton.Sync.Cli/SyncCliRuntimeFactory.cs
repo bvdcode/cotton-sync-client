@@ -103,7 +103,7 @@ namespace Cotton.Sync.Cli
         {
             Guid remoteRootNodeId = await ResolveRemoteRootNodeIdAsync(options, client, cancellationToken)
                 .ConfigureAwait(false);
-            SqliteSyncStateStore stateStore = new SqliteSyncStateStore(options.DatabasePath);
+            SqliteSyncStateStore stateStore = new SqliteSyncStateStore(options.DatabasePath, keepsConnectionsOpen: true);
             SyncEngine engine = new SyncEngine(
                 new LocalFileScanner(),
                 new RemoteTreeCrawler(client.Nodes),
